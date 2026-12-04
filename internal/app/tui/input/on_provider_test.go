@@ -760,6 +760,47 @@ func TestInteractiveAuthReusesStoredCredentials(t *testing.T) {
 	}
 }
 
+func TestKeylessProviderConnectsWithoutCredentialForm(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	providerName := llm.ProviderID(strings.ToLower(strings.ReplaceAll(t.Name(), "/", "-")))
+	authMethod := llm.AuthMethod("api-key")
+
+	llm.Register(llm.Meta{
+		Provider:    providerName,
+		AuthMethod:  authMethod,
+		EnvVars:     []string{"KEYLESS_TEST_KEY"},
+		DisplayName: "Keyless Test",
+		Keyless:     true,
+	}, func(context.Context) (llm.Provider, error) {
+		return &staticListProvider{
+			name:   string(providerName),
+			models: []llm.ModelInfo{{ID: "free-model", DisplayName: "Free Model"}},
+		}, nil
+	})
+	t.Cleanup(func() {
+		llm.Unregister(providerName, authMethod)
+	})
+
+	m := NewProviderSelector()
+	m.active = true
+	cmd := m.tryConnectOrPromptKey(providerAuthMethodItem{
+		Provider:   providerName,
+		AuthMethod: authMethod,
+		EnvVars:    []string{"KEYLESS_TEST_KEY"},
+		Keyless:    true,
+	}, 0, 0)
+	if m.credForm.active {
+		t.Fatal("a keyless provider prompted for a credential")
+	}
+	msg, ok := connectResultFromCmd(cmd)
+	if !ok {
+		t.Fatal("expected providerConnectResultMsg")
+	}
+	if !msg.Success {
+		t.Fatalf("keyless connect failed: %+v", msg)
+	}
+}
+
 func TestTabSwitchesBetweenTabs(t *testing.T) {
 	m := NewProviderSelector()
 	m.active = true

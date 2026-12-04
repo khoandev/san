@@ -5,6 +5,7 @@ import (
 
 	"context"
 	"errors"
+	"maps"
 
 	"github.com/genai-io/san/internal/core"
 )
@@ -18,20 +19,21 @@ import (
 type ProviderID string
 
 const (
-	AgnesAI    ProviderID = "agnesai"
-	Anthropic  ProviderID = "anthropic"
-	OpenAI     ProviderID = "openai"
-	Copilot    ProviderID = "copilot"
-	Google     ProviderID = "google"
-	Moonshot   ProviderID = "moonshot"
-	Alibaba    ProviderID = "alibaba"
-	MinMax     ProviderID = "minmax"
-	BigModel   ProviderID = "bigmodel"
-	DeepSeek   ProviderID = "deepseek"
-	SenseNova  ProviderID = "sensenova"
-	Ollama     ProviderID = "ollama"
-	Mimo       ProviderID = "mimo"
-	Volcengine ProviderID = "volcengine"
+	AgnesAI     ProviderID = "agnesai"
+	Anthropic   ProviderID = "anthropic"
+	OpenAI      ProviderID = "openai"
+	Copilot     ProviderID = "copilot"
+	Google      ProviderID = "google"
+	Moonshot    ProviderID = "moonshot"
+	Alibaba     ProviderID = "alibaba"
+	MinMax      ProviderID = "minmax"
+	BigModel    ProviderID = "bigmodel"
+	DeepSeek    ProviderID = "deepseek"
+	SenseNova   ProviderID = "sensenova"
+	Ollama      ProviderID = "ollama"
+	Mimo        ProviderID = "mimo"
+	Volcengine  ProviderID = "volcengine"
+	OpenCodeZen ProviderID = "opencode-zen"
 )
 
 // AuthMethod is how a provider is reached. The same models can be served
@@ -65,6 +67,10 @@ type Meta struct {
 	// variables alone is not the whole story — Vertex authenticates through
 	// gcloud, not through anything typed here.
 	Hint string
+	// Keyless marks a vendor that serves without an account credential: the
+	// endpoint is reached with a public one the adapter supplies, so there is
+	// nothing for the user to enter and the row is ready as soon as it exists.
+	Keyless bool
 }
 
 // ProviderDisplay is how a provider is presented, shared by its auth methods.
@@ -115,6 +121,14 @@ type CompletionOptions struct {
 	ToolChoice     ai.ToolChoice
 	CacheRetention ai.CacheRetention
 	Admission      CompletionAdmission
+	// SessionID names the conversation this turn answers for, for the vendor
+	// whose headers carry it — one gateway gates its free tier on the shape of
+	// the session id it is given. Empty means no conversation, and the
+	// provider falls back to this install's own identity.
+	SessionID string
+	// WorkingDir is where the turn is being answered, for the one vendor that
+	// requires it in the system prompt. Empty means ask the process.
+	WorkingDir string
 }
 
 // CompletionResponse aliases ai.Response so the streaming layer and the
@@ -181,6 +195,10 @@ type ModelInfo struct {
 // Complete sends one non-streaming call and returns the whole answer. The
 // collection it used to do by hand is ai.Client.Complete.
 func Complete(ctx context.Context, provider Provider, opts CompletionOptions) (CompletionResponse, error) {
+	// The turn is settled before the client is built: one vendor decides from
+	// the body's own shape whether it serves a request at all, and prefers to
+	// say so in the response than in a header.
+	ShapeRequest(provider, opts.Model, opts.SessionID, opts.WorkingDir, &opts.SystemPrompt, &opts.Tools)
 	callOpts := []ai.Option{ai.WithSystem(opts.SystemPrompt)}
 	if len(opts.Tools) > 0 {
 		callOpts = append(callOpts, ai.WithTools(opts.Tools...))
@@ -192,17 +210,17 @@ func Complete(ctx context.Context, provider Provider, opts CompletionOptions) (C
 		callOpts = append(callOpts, ai.WithCacheRetention(opts.CacheRetention))
 	}
 	callOpts = append(callOpts, callOptions(opts.MaxTokens, opts.ThinkingEffort, opts.Temperature)...)
-	return complete(ctx, provider, opts.Model, opts.Messages, opts.Admission, callOpts...)
+	return complete(ctx, provider, opts.Model, opts.Messages, opts.Admission, opts.SessionID, opts.WorkingDir, callOpts...)
 }
 
 // CompleteRequest makes an independent completion with a captured SDK request.
 // It does not continue the original inference or share its transport state.
 func CompleteRequest(ctx context.Context, provider Provider, model string, request *ai.Request, admission CompletionAdmission) (CompletionResponse, error) {
-	return complete(ctx, provider, model, request.Messages, admission, func(r *ai.Request) { *r = *request })
+	return complete(ctx, provider, model, request.Messages, admission, "", "", func(r *ai.Request) { *r = *request })
 }
 
-func complete(ctx context.Context, provider Provider, model string, messages []core.Message, admission CompletionAdmission, callOpts ...ai.Option) (CompletionResponse, error) {
-	headers := TurnHeaders(provider, messages)
+func complete(ctx context.Context, provider Provider, model string, messages []core.Message, admission CompletionAdmission, sessionID, workingDir string, callOpts ...ai.Option) (CompletionResponse, error) {
+	headers := mergeHeaders(TurnHeaders(provider, messages), SessionHeaders(provider, model, sessionID, workingDir))
 	var client *ai.Client
 	var err error
 	if vendor, ok := provider.(*vendorProvider); ok {
@@ -301,4 +319,51 @@ func TurnHeaders(p Provider, msgs []core.Message) map[string]string {
 		return nil
 	}
 	return th.TurnHeaders(msgs)
+}
+
+// SessionHeaderProvider is implemented by an endpoint whose headers depend on
+// the conversation a call answers for and the directory it runs in. Nil for
+// every other provider.
+type SessionHeaderProvider interface {
+	SessionHeaders(modelID, sessionID, cwd string) map[string]string
+}
+
+// SessionHeaders returns the headers this conversation needs beyond the
+// endpoint's fixed ones and the turn's own.
+func SessionHeaders(p Provider, modelID, sessionID, cwd string) map[string]string {
+	sh, ok := p.(SessionHeaderProvider)
+	if !ok {
+		return nil
+	}
+	return sh.SessionHeaders(modelID, sessionID, cwd)
+}
+
+// mergeHeaders layers over on top of base, later winning on a name both set.
+// Nil stays nil, so the common case allocates nothing.
+func mergeHeaders(base, over map[string]string) map[string]string {
+	if len(over) == 0 {
+		return base
+	}
+	out := make(map[string]string, len(base)+len(over))
+	maps.Copy(out, base)
+	maps.Copy(out, over)
+	return out
+}
+
+// RequestShaper is implemented by an endpoint that reads the turn's own shape
+// — the system prompt and the tool roster — before it reads the credential.
+// One gateway's free tier is gated that way. Nil for every other provider.
+//
+// A shaper rewrites the values in place and must be idempotent: the agent loop
+// asks once per inference, and a retried inference asks again.
+type RequestShaper interface {
+	ShapeRequest(modelID, sessionID, cwd string, system *string, tools *[]ToolSchema)
+}
+
+// ShapeRequest settles the turn's wire shape, for the provider that asks for
+// one. Every other provider is left alone.
+func ShapeRequest(p Provider, modelID, sessionID, cwd string, system *string, tools *[]ToolSchema) {
+	if s, ok := p.(RequestShaper); ok {
+		s.ShapeRequest(modelID, sessionID, cwd, system, tools)
+	}
 }

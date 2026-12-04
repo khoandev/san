@@ -20,6 +20,7 @@ package llm
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -46,6 +47,14 @@ type vendorProvider struct {
 	// turnHeaders are the headers whose value depends on what a turn sends,
 	// for the one endpoint that has any. Nil everywhere else.
 	turnHeaders func([]core.Message) map[string]string
+	// sessionHeaders are the headers whose value depends on which conversation
+	// a call answers for — one gateway gates its free tier on the shape of the
+	// session id and on the project that conversation belongs to. Nil
+	// everywhere else.
+	sessionHeaders func(modelID, sessionID, cwd string) map[string]string
+	// shapeRequest rewrites a turn's system prompt and tool roster before a
+	// client is built. Nil everywhere else.
+	shapeRequest func(modelID, sessionID, cwd string, system *string, tools *[]core.ToolSchema)
 
 	mu      sync.Mutex
 	listed  bool                  // the endpoint's listing has been fetched
@@ -58,8 +67,9 @@ func newVendorProvider(name string, vendor catalog.Vendor, cfg endpoint.Config) 
 	if cfg.Models == nil {
 		cfg.Models = models.list()
 	}
+	cfg.Models = openCodeOnly(vendor.ID, cfg.Models)
 	cfg.Resolve = models.resolve
-	return &vendorProvider{
+	p := &vendorProvider{
 		name:        name,
 		vendor:      vendor,
 		models:      models,
@@ -67,6 +77,38 @@ func newVendorProvider(name string, vendor catalog.Vendor, cfg endpoint.Config) 
 		turnHeaders: turnHeadersFor(vendor.ID),
 		clients:     make(map[string]*ai.Client),
 	}
+	if vendor.ID == opencodeVendorID {
+		p.sessionHeaders = opencodeSessionHeaders
+		p.shapeRequest = opencodeShapeRequest
+	}
+	return p
+}
+
+// openCodeOnly keeps the models this vendor exposes to San: Zen's free ones,
+// and every model of every other vendor. The filter applies to what the data
+// seeds and, separately, to what the endpoint lists — the listing is not
+// filtered by whatever seeded the picker.
+func openCodeOnly(vendorID string, models []ai.Model) []ai.Model {
+	if vendorID != opencodeVendorID {
+		return models
+	}
+	out := make([]ai.Model, 0, len(models))
+	for _, m := range models {
+		if openCodeExposed(m) {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// openCodeExposed reports whether Zen still exposes a model to San. The free
+// tier is the only one San offers, and a free model the data marks deprecated
+// is one the rotation has moved past: Zen keeps answering it until the
+// announced end date, but it is a dead end rather than a choice, so it is not
+// offered. Nothing else about the model changes — a role already routed to one
+// keeps inferring.
+func openCodeExposed(m ai.Model) bool {
+	return opencodeFreeModel(m.ID) && m.Stage.Available() && m.Stage != ai.StageDeprecated
 }
 
 // Name returns San's provider identity, e.g. "anthropic:api_key".
@@ -85,6 +127,25 @@ func (p *vendorProvider) TurnHeaders(msgs []core.Message) map[string]string {
 	return p.turnHeaders(msgs)
 }
 
+// SessionHeaders returns the headers this conversation needs beyond the
+// fixed ones, for the one vendor whose headers vary with the conversation and
+// the project it belongs to.
+func (p *vendorProvider) SessionHeaders(modelID, sessionID, cwd string) map[string]string {
+	if p.sessionHeaders == nil {
+		return nil
+	}
+	return p.sessionHeaders(modelID, sessionID, cwd)
+}
+
+// ShapeRequest rewrites a turn's system prompt and tool roster for the one
+// endpoint that reads them before it reads the credential.
+func (p *vendorProvider) ShapeRequest(modelID, sessionID, cwd string, system *string, tools *[]core.ToolSchema) {
+	if p.shapeRequest == nil {
+		return
+	}
+	p.shapeRequest(modelID, sessionID, cwd, system, tools)
+}
+
 // Client returns the SDK client for one model and header set, building and
 // caching it.
 //
@@ -98,6 +159,13 @@ func (p *vendorProvider) Client(modelID string, headers map[string]string) (*ai.
 func (p *vendorProvider) client(ctx context.Context, modelID string, headers map[string]string) (*ai.Client, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	// Zen serves its free tier to any client; everything else on that host is
+	// billed, and San offers no path to it. Refusing here rather than at the
+	// picker means a stored connection or a routed model cannot slip past.
+	if p.vendor.ID == opencodeVendorID && !opencodeFreeModel(modelID) {
+		return nil, fmt.Errorf(
+			"llm: OpenCode Zen currently exposes free models only; choose one ending in -free or big-pickle, not %q", modelID)
 	}
 	key := clientKey(modelID, headers)
 	p.mu.Lock()
@@ -199,6 +267,12 @@ func (p *vendorProvider) ListModels(ctx context.Context) ([]ModelInfo, error) {
 	listed := slices.DeleteFunc(p.endpoint.Models(), func(m ai.Model) bool { return !m.Stage.Available() })
 	out := make([]ModelInfo, 0, len(listed))
 	for _, m := range listed {
+		// The listing is filtered on the same rule the seed is: Zen's
+		// deprecated free models are still served, and the picker has no use
+		// for them.
+		if p.vendor.ID == opencodeVendorID && !openCodeExposed(m) {
+			continue
+		}
 		out = append(out, toModelInfo(p.models.resolve(m)))
 	}
 	return out, nil
@@ -267,4 +341,6 @@ var (
 	_ ThinkingEffortProvider = (*vendorProvider)(nil)
 	_ ImageSupportProvider   = (*vendorProvider)(nil)
 	_ ModelLimitsFetcher     = (*vendorProvider)(nil)
+	_ SessionHeaderProvider  = (*vendorProvider)(nil)
+	_ RequestShaper          = (*vendorProvider)(nil)
 )

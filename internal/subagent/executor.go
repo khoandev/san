@@ -698,10 +698,13 @@ func (e *Executor) buildAgent(ctx context.Context, run *preparedRun, onToolExec 
 	})
 
 	llmClient := llm.NewClient(rc.provider, rc.modelID, 0)
+	llmClient.SetSessionID(e.parentSessionID)
+	llmClient.SetWorkingDir(run.currentCwd)
 	agentConfig := core.Config{
 		Inference: core.InferenceConfig{
 			ResolveClient: llmClient.TurnClient,
 			Options:       llmClient.CallOptions,
+			Shape:         llmClient.ShapeInference,
 		},
 		Compaction: core.CompactionConfig{
 			Budget:    llmClient.ContextBudget,

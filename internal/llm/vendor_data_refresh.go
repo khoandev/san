@@ -58,6 +58,7 @@ var modelsDevSources = map[string]modelsDevSource{
 	"mimo":             {provider: "xiaomi"},
 	"volcengine":       {provider: "volcengine"},
 	"agnesai":          {provider: "agnes"},
+	"opencode":         {provider: "opencode"},
 }
 
 // modelDataCachePath is where the daily copy lives.

@@ -1181,6 +1181,10 @@ func extractToolArgs(input string) string {
 	if fp, ok := params["file_path"].(string); ok {
 		return fp
 	}
+	// The Zen free tier's schema spells the same argument `filePath`.
+	if fp, ok := params["filePath"].(string); ok {
+		return fp
+	}
 	if c, ok := params["command"].(string); ok {
 		return c
 	}

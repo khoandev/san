@@ -163,6 +163,7 @@ func (m *model) buildAgentParams() (agentruntime.BuildParams, error) {
 
 	params.Provider = m.env.LLMProvider
 	params.Recording = rec
+	params.SessionID = rec.ID()
 	params.ModelID = m.env.GetModelID()
 	params.MaxTokens = m.sessionMaxOutput()
 	params.ThinkingEffort = m.env.EffectiveThinkingEffort()
@@ -709,5 +710,20 @@ func (m *model) ReconfigureAgentTool() {
 func (m *model) buildLLMClient() *llm.Client {
 	c := llm.NewClient(m.env.LLMProvider, m.env.GetModelID(), m.sessionMaxOutput())
 	c.SetThinkingEffort(m.env.EffectiveThinkingEffort())
+	// Which conversation this client answers for, and where. The session is the
+	// writer's, so the identity a vendor sees survives a resume; it is absent
+	// before the first session is opened, and the vendor then falls back to
+	// this installation.
+	if m.agentSession != nil {
+		c.SetSessionID(m.agentSession.ID())
+	}
+	c.SetWorkingDir(func() string {
+		if m.autopilot != nil {
+			if snapshot := m.autopilot.Load(); snapshot != nil {
+				return snapshot.cwd
+			}
+		}
+		return m.env.CWD
+	})
 	return c
 }

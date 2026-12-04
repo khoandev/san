@@ -75,6 +75,7 @@ func (s *ProviderSelector) loadProviderData() (tea.Cmd, error) {
 				EnvVars:         info.Meta.EnvVars,
 				OptionalEnvVars: info.Meta.OptionalEnvVars,
 				Hint:            info.Meta.Hint,
+				Keyless:         info.Meta.Keyless,
 			})
 			if info.Status == llm.StatusConnected {
 				connected = true

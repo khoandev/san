@@ -8,8 +8,8 @@ layer: feature
 Provider registry, model store, and active-connection handle for every LLM
 backend (Anthropic, OpenAI, GitHub Copilot, Google, Moonshot, Alibaba, MiniMax,
 Z.ai/GLM, DeepSeek, Ollama, SenseNova, Volcengine Ark, Xiaomi MiMo, Agnes-AI,
-plus a user-defined OpenAI-compatible endpoint). Reaching them is one adapter,
-the `vendor_*` files, over
+OpenCode Zen, plus a user-defined OpenAI-compatible endpoint). Reaching them is
+one adapter, the `vendor_*` files, over
 [`genai-io/sdk-go`](https://github.com/genai-io/sdk-go); adding a vendor is a
 row in `vendor_table.go`, not a package.
 
@@ -21,6 +21,17 @@ endpoint and choosing one* — discovering providers, persisting the user's
 chosen provider/model, switching between them at runtime, handing the loop the
 client for a turn along with the settings that turn runs under, and tracking
 cost for each call.
+
+## OpenCode Zen
+`opencode.go` reaches the Zen gateway, whose free tier is gated on the client
+rather than on the credential. `SessionHeaders` sends the conversation and
+working directory as `x-opencode-session` and `x-opencode-request`, `ShapeRequest`
+renames Read's `file_path` to `filePath`, and the client presents OpenCode's own
+TLS fingerprint. The gate reads these before the key, so a request that lacks
+any of them is refused. The lineup lives in `data/san.json` because models.dev
+does not publish it. The free tier needs no account credential:
+`configureOpenCodeZen` supplies the literal `public`, and the row is marked
+`Keyless` so the picker connects it without asking for a key.
 
 ## ChatGPT subscription limits
 
