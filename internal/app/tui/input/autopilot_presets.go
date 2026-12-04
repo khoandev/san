@@ -1,5 +1,5 @@
 // Preset sub-views for the /autopilot panel. Save names the current config and
-// writes it as a preset under ~/.san/autopilot/<name>.json; Load lists those
+// writes it as a preset under ~/.config/san/autopilot/<name>.json; Load lists those
 // presets and loads the chosen one into the working buffer. Both are a shared,
 // non-session space so a copilot config can be reused and shared. A preset is a
 // template: it carries the mission text, never where a run of it stood.

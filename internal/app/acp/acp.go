@@ -222,8 +222,8 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 	s.nativeSession = agentruntime.MainSession{Session: opened, Store: store}
 	tasks := task.NewRunSet()
 	s.tracker = todo.NewStoreWithTasks(tasks)
-	if home, err := os.UserHomeDir(); err == nil {
-		if err := s.tracker.SetStorageDir(task.ListDir(home, opened.ID())); err != nil {
+	if dir := task.ListDir(opened.ID()); dir != "" {
+		if err := s.tracker.SetStorageDir(dir); err != nil {
 			log.Logger().Warn("task tracker storage unavailable", zap.Error(err))
 		}
 	}

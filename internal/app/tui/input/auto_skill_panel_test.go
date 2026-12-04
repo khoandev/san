@@ -48,8 +48,8 @@ func TestSkillPanelSaveErrorAndRetry(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	dir := filepath.Join(home, ".san")
-	if err := os.Mkdir(dir, 0700); err != nil {
+	dir := filepath.Join(home, ".config", "san")
+	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "settings.json")

@@ -8,9 +8,9 @@ runtime registry.
 
 | Primitive | What it is | Package | Where it lives |
 |---|---|---|---|
-| **Skill** | A markdown file the model can be made aware of, or invoke via slash command. | [`skill`](../packages/skill.md) | `~/.san/skills/<name>/SKILL.md` and project equivalents |
-| **Subagent** | A markdown-defined agent with its own system prompt and tool subset; spawned via the `Agent` tool. | [`subagent`](../packages/subagent.md) | `~/.san/agents/<name>.md` and project equivalents |
-| **Slash Command** | A markdown file that injects a parameterized prompt; invoked from the input box. | [`command`](../packages/command.md) | `~/.san/commands/<name>.md` and project equivalents |
+| **Skill** | A markdown file the model can be made aware of, or invoke via slash command. | [`skill`](../packages/skill.md) | `~/.config/san/skills/<name>/SKILL.md` and project equivalents |
+| **Subagent** | A markdown-defined agent with its own system prompt and tool subset; spawned via the `Agent` tool. | [`subagent`](../packages/subagent.md) | `~/.config/san/agents/<name>.md` and project equivalents |
+| **Slash Command** | A markdown file that injects a parameterized prompt; invoked from the input box. | [`command`](../packages/command.md) | `~/.config/san/commands/<name>.md` and project equivalents |
 | **Hook** | A shell command, HTTP endpoint, LLM call, or in-process callback fired at a named event. | [`hook`](../packages/hook.md) | `settings.json` (`hooks` field) |
 
 Plus the inbound side:
@@ -25,7 +25,7 @@ A **plugin** is a *bundle* of any combination of the above. It is a single
 directory the user installs; the plugin contributes some skills, some
 agents, some commands, some MCP servers, some hooks, and optionally env
 vars. The four primitives can also live without a plugin — they exist
-standalone under `~/.san/*` or `<project>/.san/*`.
+standalone under `~/.config/san/*` or `<project>/.san/*`.
 
 So the right mental model:
 
@@ -40,7 +40,7 @@ So the right mental model:
               ▲        ▲       ▲      ▲
               │        │       │      │
        ┌──────┴────────┴───────┴──────┴─────────┐
-       │     ~/.san/<surface>/  + project       │
+       │     ~/.config/san/<surface>/  + project       │
        │     (loose files, no plugin needed)    │
        └────────────────────────────────────────┘
 ```
@@ -61,9 +61,9 @@ project (.san/<surface>/)
     overrides
 project plugins (.san/plugins/*/...)
     overrides
-user (~/.san/<surface>/)
+user (~/.config/san/<surface>/)
     overrides
-user plugins (~/.san/plugins/*/...)
+user plugins (~/.config/san/plugins/*/...)
     overrides
 Claude-compat (~/.claude/<surface>/, .claude/<surface>/)
 ```

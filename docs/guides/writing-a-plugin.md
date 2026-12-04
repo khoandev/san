@@ -48,7 +48,7 @@ installed plugins; the directory name on disk does not have to match.
 
 | Scope | Path |
 |---|---|
-| User | `~/.san/plugins/<name>/` |
+| User | `~/.config/san/plugins/<name>/` |
 | Project | `<project>/.san/plugins/<name>/` |
 | Claude-compat | `~/.claude/plugins/<name>/`, `<project>/.claude/plugins/<name>/` |
 
@@ -81,7 +81,7 @@ Plugins are enabled per scope. Disabling a plugin removes its
 contributions (skills / agents / commands / MCP / hooks) without
 deleting files. Re-enable to restore.
 
-State is persisted in `~/.san/plugins.json` and
+State is persisted in `~/.config/san/plugins.json` and
 `<project>/.san/plugins.json`.
 
 ## Contributions Push, Not Pull
@@ -100,7 +100,7 @@ into the relevant feature package:
 
 This means the consumer packages do not import `plugin`; they receive
 contributions as data. An installed plugin normally runs from
-`~/.san/plugins/cache/`. San sets `SAN_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`
+`~/.config/san/plugins/cache/`. San sets `SAN_PLUGIN_ROOT` and `CLAUDE_PLUGIN_ROOT`
 to the declaring plugin's actual directory for each command hook, even when
 several plugins are enabled.
 
@@ -162,7 +162,7 @@ A marketplace is a JSON file (locally or hosted) describing plugins:
 }
 ```
 
-Configure marketplace URLs in `~/.san/settings.json`:
+Configure marketplace URLs in `~/.config/san/settings.json`:
 
 ```json
 {
@@ -176,7 +176,7 @@ the marketplace.
 ## Common Pitfalls
 
 - **Forgot `pluginspec.json`.** Plugin is silently skipped at load time.
-  Check `~/.san/logs/` for the warning.
+  Check `~/.config/san/logs/` for the warning.
 - **Skill name collisions across plugins.** Disambiguate with `namespace:`
   in the SKILL.md frontmatter (e.g. `namespace: github`, then invoked as
   `/github:create-pr`).

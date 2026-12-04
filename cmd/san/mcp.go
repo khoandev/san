@@ -20,7 +20,7 @@ MCP servers provide additional tools, resources, and prompts that can be used
 by the LLM during conversations.
 
 Configuration files are stored at:
-  ~/.san/mcp.json           User-level (global)
+  ~/.config/san/mcp.json           User-level (global)
   ./.san/mcp.json           Project-level (team shared)
   ./.san/mcp.local.json     Local-level (personal, git-ignored)`,
 }

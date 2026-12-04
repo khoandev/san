@@ -3,7 +3,6 @@ package plugin
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -214,18 +213,18 @@ func (r *Registry) Disable(name string, scope Scope) error {
 
 // saveEnabledState persists plugin enabled state to settings.
 func (r *Registry) saveEnabledState(name string, enabled bool, scope Scope) error {
-	homeDir, _ := os.UserHomeDir()
+	userSettings := filepath.Join(confdir.UserDir(), "settings.json")
 
 	var settingsPath string
 	switch scope {
 	case ScopeUser:
-		settingsPath = filepath.Join(confdir.Dir(homeDir), "settings.json")
+		settingsPath = userSettings
 	case ScopeProject:
 		settingsPath = filepath.Join(confdir.Dir(r.cwd), "settings.json")
 	case ScopeLocal:
 		settingsPath = filepath.Join(confdir.LocalDir(r.cwd), "settings.local.json")
 	default:
-		settingsPath = filepath.Join(confdir.Dir(homeDir), "settings.json")
+		settingsPath = userSettings
 	}
 
 	if err := atomicfile.WithWriteLock(settingsPath, func() error { return writePluginEnabled(settingsPath, name, enabled) }); err != nil {

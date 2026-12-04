@@ -63,7 +63,7 @@ func TestSaveGitBar(t *testing.T) {
 		if err := SaveGitBar(on); err != nil {
 			t.Fatal(err)
 		}
-		raw, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+		raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

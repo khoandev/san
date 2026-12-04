@@ -16,7 +16,7 @@ const (
 type Scope string
 
 const (
-	ScopeUser    Scope = "user"    // ~/.san/mcp.json (global)
+	ScopeUser    Scope = "user"    // ~/.config/san/mcp.json (global)
 	ScopeProject Scope = "project" // ./.san/mcp.json (team shared)
 	ScopeLocal   Scope = "local"   // ./.san/mcp.local.json (personal, git-ignored)
 )

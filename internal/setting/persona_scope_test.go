@@ -11,10 +11,10 @@ func TestPersonaAt_ReadsEachScopeRaw(t *testing.T) {
 	cwd := t.TempDir()
 	t.Setenv("HOME", home)
 
-	if err := os.MkdirAll(filepath.Join(home, ".san"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, ".config", "san"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(home, ".san", "settings.json"), []byte(`{"persona":"user-p"}`), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".config", "san", "settings.json"), []byte(`{"persona":"user-p"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(cwd, ".san"), 0o755); err != nil {

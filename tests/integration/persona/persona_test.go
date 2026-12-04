@@ -38,7 +38,7 @@ func writePersonaSkill(t *testing.T, root, personaName, skillName, content strin
 // newUserPersona creates a persona under the user-level personas directory.
 func newUserPersona(t *testing.T, home, name string) string {
 	t.Helper()
-	root := filepath.Join(confdir.Dir(home), "personas")
+	root := filepath.Join(home, ".config", "san", "personas")
 	return filepath.Join(root, name)
 }
 
@@ -572,7 +572,7 @@ func TestCLI_PersonaFlagAccepted(t *testing.T) {
 	isolatedCwd := t.TempDir()
 
 	// Create a persona in HOME so it exists at startup.
-	personaDir := filepath.Join(confdir.Dir(isolatedHome), "personas", "test-p")
+	personaDir := filepath.Join(isolatedHome, ".config", "san", "personas", "test-p")
 	if err := os.MkdirAll(filepath.Join(personaDir, "system"), 0o755); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
@@ -615,7 +615,7 @@ func TestCLI_PersonaWithPrintFullContent(t *testing.T) {
 	isolatedHome := t.TempDir()
 	isolatedCwd := t.TempDir()
 
-	personaDir := filepath.Join(confdir.Dir(isolatedHome), "personas", "full-p")
+	personaDir := filepath.Join(isolatedHome, ".config", "san", "personas", "full-p")
 	writePersonaFile(t, personaDir, "", "system/identity.md", "You are a Go backend engineer.")
 	writePersonaFile(t, personaDir, "", "system/behavior.md", "Write tests first.")
 	writePersonaFile(t, personaDir, "", "system/rules.md", "Follow standard Go conventions.")

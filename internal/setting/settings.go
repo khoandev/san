@@ -1,7 +1,7 @@
 // Package config provides multi-level settings management for San.
 // Data are loaded from multiple sources with the following priority (lowest to highest):
 //  1. ~/.claude/settings.json (Claude user level - compatibility)
-//  2. ~/.san/settings.json (San user level)
+//  2. ~/.config/san/settings.json (San user level)
 //  3. .claude/settings.json (Claude project level - compatibility)
 //  4. .san/settings.json (San project level)
 //  5. .claude/settings.local.json (Claude local level - compatibility)
@@ -120,7 +120,7 @@ type Data struct {
 	// AgentPreviewLines bounds the activity preview on Agent rows independently
 	// of shell output. Nil means DefaultAgentPreviewLines; zero hides the preview.
 	AgentPreviewLines *int `json:"agentPreviewLines,omitempty"`
-	// Persona selects an active persona directory under ~/.san/personas/<name>/
+	// Persona selects an active persona directory under ~/.config/san/personas/<name>/
 	// or .san/personas/<name>/. Empty = no persona override. The persona's own
 	// settings.json is applied as the highest config overlay (see
 	// ApplyPersonaOverlay).
@@ -811,17 +811,17 @@ func InitForApp(cwd string) *Data {
 
 // mergeProviderPreferences reads external provider config files and merges
 // relevant preferences into Data. Currently reads searchProvider from
-// ~/.san/providers.json (owned by the llm package) so that search config
+// ~/.config/san/providers.json (owned by the llm package) so that search config
 // is accessible via the unified Data struct.
 func mergeProviderPreferences(s *Data) {
 	if s.SearchProvider != "" {
 		return
 	}
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(confdir.Dir(homeDir), "providers.json"))
+	data, err := os.ReadFile(filepath.Join(userDir, "providers.json"))
 	if err != nil {
 		return
 	}

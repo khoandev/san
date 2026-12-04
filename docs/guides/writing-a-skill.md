@@ -13,7 +13,7 @@ and [`concepts/extension-model.md`](../concepts/extension-model.md).
 |---|---|---|
 | Project | `<project>/.san/skills/<name>/SKILL.md` | San-specific skill tied to this project. |
 | Shared project | `<project>/.agents/skills/<name>/SKILL.md` | Project skill shared with other agents that scan `.agents/skills/`. |
-| User | `~/.san/skills/<name>/SKILL.md` | Personal skill shared across projects. |
+| User | `~/.config/san/skills/<name>/SKILL.md` | Personal skill shared across projects. |
 | Claude-compat | `<project>/.claude/skills/<name>/SKILL.md` or `~/.claude/skills/<name>/SKILL.md` | If you also use Claude Code. |
 
 For standalone project skills with the same full name, `.san/skills/` wins over
@@ -76,7 +76,7 @@ Each skill is in one of three states; cycle with `/skill`:
   `skills-directory` reminder so the model can invoke it on its own. |
 
 Default for newly discovered skills is `enable`. State is persisted in
-`~/.san/skills.json` (user level) or `<project>/.san/skills.json`
+`~/.config/san/skills.json` (user level) or `<project>/.san/skills.json`
 (project level).
 
 ## Trying It
@@ -91,7 +91,7 @@ Default for newly discovered skills is `enable`. State is persisted in
 
 - Commit `./.san/skills/<name>/` into the project repo — collaborators
   get it on next `san` run.
-- For cross-project skills, put them under `~/.san/skills/` and back
+- For cross-project skills, put them under `~/.config/san/skills/` and back
   them up (the directory is just markdown).
 - To distribute as part of a bundle, see [Writing a plugin](writing-a-plugin.md).
 

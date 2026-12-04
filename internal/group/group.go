@@ -1,8 +1,8 @@
 // Package group lets sessions on one machine message each other. A group is a
 // directory; each member owns one file in it and one inbox beside it:
 //
-//	~/.san/groups/<group>/<name>.json    who the member is
-//	~/.san/groups/<group>/<name>.inbox/  one file per message addressed to it
+//	~/.config/san/groups/<group>/<name>.json    who the member is
+//	~/.config/san/groups/<group>/<name>.inbox/  one file per message addressed to it
 //
 // Nothing is shared-written: a member writes only its own file, and a sender
 // only adds files to the recipient's inbox. A message file is the message's
@@ -100,10 +100,9 @@ var (
 	ErrOnlineElsewhere = errors.New("this session is already online elsewhere")
 	errNotJoined       = errors.New("this session is not in a group")
 
-	// root is ~/.san/groups; a variable so tests can point it elsewhere.
+	// root is ~/.config/san/groups; a variable so tests can point it elsewhere.
 	root = func() string {
-		home, _ := os.UserHomeDir()
-		return filepath.Join(confdir.Dir(home), "groups")
+		return filepath.Join(confdir.UserDir(), "groups")
 	}
 
 	mu      sync.Mutex

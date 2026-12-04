@@ -63,7 +63,7 @@ func TestAppearanceAgentPreviewIndependentStepsAndSaves(t *testing.T) {
 	if p.Dirty() || p.options[bash].previewLines != seven || p.bashPreviewBaseline != seven {
 		t.Fatal("Agent save changed Bash preference or retained dirty state")
 	}
-	saved, err := setting.NewLoader().LoadFile(filepath.Join(home, ".san", "settings.json"))
+	saved, err := setting.NewLoader().LoadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

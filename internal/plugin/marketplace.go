@@ -25,8 +25,7 @@ type Marketplaces struct {
 
 // NewMarketplaces uses the default configuration directory.
 func NewMarketplaces(cwd string) *Marketplaces {
-	homeDir, _ := os.UserHomeDir()
-	configDir := filepath.Join(confdir.Dir(homeDir), "plugins")
+	configDir := filepath.Join(confdir.UserDir(), "plugins")
 	return &Marketplaces{
 		cwd:             cwd,
 		marketplaces:    make(map[string]MarketplaceEntry),

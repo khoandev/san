@@ -20,7 +20,7 @@ refuses any request whose `Host` is not `127.0.0.1`, `::1` or `localhost`, so a
 page that rebinds its domain to loopback (DNS rebinding) cannot read it.
 
 Authoritative logs live under
-`~/.san/projects/<project>/sessions/<sid>/events.jsonl`. There is no older-format
+`~/.config/san/projects/<project>/sessions/<sid>/events.jsonl`. There is no older-format
 reader, cwd-hash partition lookup or fallback to `transcripts/`.
 
 ## Flow and API

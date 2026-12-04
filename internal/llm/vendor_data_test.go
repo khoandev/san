@@ -18,7 +18,7 @@ import (
 // refetches models.dev into the snapshot built into the binary.
 var updateModelData = flag.Bool("update-model-data", false, "refetch models.dev into data/models.dev.json")
 
-// TestMain keeps the package's tests off the real ~/.san: the model data is
+// TestMain keeps the package's tests off the real ~/.config/san: the model data is
 // read once per process, and a developer's cache or overrides must not leak
 // into what the tests see.
 func TestMain(m *testing.M) {

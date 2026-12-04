@@ -1,7 +1,6 @@
 package persona
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 
@@ -9,15 +8,15 @@ import (
 )
 
 // IsPersonaFile reports whether path points inside a user- or project-level
-// persona directory (any file under <root>/.san/personas/<name>/). Used to
-// trigger a registry reload when a persona file is edited.
+// persona directory (~/.config/san/personas/<name>/ or <root>/.san/personas/<name>/).
+// Used to trigger a registry reload when a persona file is edited.
 func IsPersonaFile(cwd, path string) bool {
 	if path == "" {
 		return false
 	}
 	// Cheap substring guard before paying for filepath.Abs/UserHomeDir.
 	slash := filepath.ToSlash(path)
-	if !strings.Contains(slash, "/"+confdir.Name+"/personas/") {
+	if !strings.Contains(slash, "/personas/") {
 		return false
 	}
 	return withinAny(path, scopeDirs(cwd))
@@ -27,8 +26,8 @@ func personasDir(root string) string { return filepath.Join(confdir.Dir(root), "
 
 func scopeDirs(cwd string) []string {
 	var out []string
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		out = append(out, personasDir(home))
+	if dir := confdir.UserDir(); dir != "" {
+		out = append(out, filepath.Join(dir, "personas"))
 	}
 	if cwd != "" {
 		out = append(out, personasDir(cwd))

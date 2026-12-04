@@ -54,9 +54,9 @@ func (l *loader) getSearchPaths() []searchPath {
 	// 2. User-scope plugin skills
 	paths = append(paths, userPlugins...)
 
-	// 3. ~/.san/skills/ (User level)
+	// 3. ~/.config/san/skills/ (User level)
 	paths = append(paths, searchPath{
-		path:  filepath.Join(confdir.Dir(homeDir), "skills"),
+		path:  filepath.Join(confdir.UserDir(), "skills"),
 		scope: ScopeUser,
 	})
 

@@ -28,9 +28,9 @@ import (
 // keeps, in layers, each overriding the one before it:
 //
 //	data/models.dev.json    a snapshot of models.dev, built into the binary
-//	~/.san/cache/models.json  the same, refreshed daily (RefreshModelData)
+//	~/.config/san/cache/models.json  the same, refreshed daily (RefreshModelData)
 //	data/san.json           what models.dev lacks or gets wrong, kept by hand
-//	~/.san/models.json      the user's own corrections
+//	~/.config/san/models.json      the user's own corrections
 //
 // and the endpoint's live listing over all of them. The shape is models.dev's,
 // keyed by catalog vendor ID. It carries no endpoint, header or credential:
@@ -136,7 +136,7 @@ func readModelData() lineups {
 	if user, err := readLineupsFile(userModelDataPath()); err == nil {
 		data.overlay(user)
 	} else if !os.IsNotExist(err) {
-		log.Logger().Warn("ignoring ~/.san/models.json: " + err.Error())
+		log.Logger().Warn("ignoring ~/.config/san/models.json: " + err.Error())
 	}
 	return data
 }
@@ -172,11 +172,11 @@ func readLineupsFile(path string) (lineups, error) {
 
 // userModelDataPath is where a user corrects or extends the data by hand.
 func userModelDataPath() string {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return ""
 	}
-	return filepath.Join(confdir.Dir(home), "models.json")
+	return filepath.Join(userDir, "models.json")
 }
 
 // overlay layers over onto data, field by field: a later layer states only

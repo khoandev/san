@@ -263,7 +263,7 @@ the quoting and `\n` escaping of prompts, and `.steps.x.output`.
 
 ### 5. Two front doors, one format
 
-- **User-authored**: `.san/workflows/*.md` and `~/.san/workflows/*.md`, loaded
+- **User-authored**: `.san/workflows/*.md` and `~/.config/san/workflows/*.md`, loaded
   with the same precedence rule `internal/subagent/loader.go` uses for agents.
 - **Model-authored**: the `Workflow` tool takes that same markdown document
   as one string parameter.
@@ -562,7 +562,7 @@ speculative.
 | Phase | Scope | Size |
 | --- | --- | --- |
 | P1 | mermaid subset + markdown sections + Kahn validation + wave scheduling + templates + `Workflow` tool (inline document) + background task + summary. Covers chaining, gate, routing, sectioning, voting. | ~350 |
-| P2 | `.san/workflows/` + `~/.san/workflows/` loading, `{{input.*}}`, `/workflow` builtin prompt command, `for_each` + `max_workers` + JSON plan extraction, bounds in the permission dialog. Covers orchestrator–workers. | ~150 |
+| P2 | `.san/workflows/` + `~/.config/san/workflows/` loading, `{{input.*}}`, `/workflow` builtin prompt command, `for_each` + `max_workers` + JSON plan extraction, bounds in the permission dialog. Covers orchestrator–workers. | ~150 |
 | P3 | back-edge detection, `xN` bounds, unrolling to `draft#1…#N` with escape edges, previous-iteration template binding, exhaustion as failure. Executor unchanged. Covers evaluator–optimizer. | ~130 |
 | P4 | full-screen lane graph (`/workflow`), if the panel view proves insufficient. | ~180 |
 

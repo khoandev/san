@@ -15,7 +15,7 @@ func TestAgentLoadersSharePrecedenceAndIsolatePluginPaths(t *testing.T) {
 	ClearPluginAgentPaths()
 	paths := []string{
 		filepath.Join(cwd, ".san", "agents"),
-		filepath.Join(home, ".san", "agents"),
+		filepath.Join(home, ".config", "san", "agents"),
 		filepath.Join(cwd, ".claude", "agents"),
 		filepath.Join(home, ".claude", "agents"),
 		t.TempDir(), t.TempDir(),

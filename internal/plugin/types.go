@@ -13,7 +13,7 @@ import (
 type Scope string
 
 const (
-	// ScopeUser is ~/.san/plugins/ (personal plugins, default)
+	// ScopeUser is ~/.config/san/plugins/ (personal plugins, default)
 	ScopeUser Scope = "user"
 
 	// ScopeProject is .san/plugins/ (team plugins, git-tracked)

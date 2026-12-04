@@ -77,7 +77,7 @@ func TestAppearancePanelEnterSavesAndEmits(t *testing.T) {
 		t.Fatalf("expected ThemeSavedMsg{dark}, got %#v", cmd())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatalf("settings file not written: %v", err)
 	}
@@ -99,9 +99,12 @@ func TestAppearancePanelEnterSaveFailureSurfacesError(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	// Block the write: a regular file where the .san dir must be makes the
+	// Block the write: a regular file where the config dir must be makes the
 	// loader's MkdirAll fail.
-	if err := os.WriteFile(filepath.Join(home, ".san"), []byte("x"), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, ".config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".config", "san"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
@@ -156,7 +159,7 @@ func TestAppearancePanelContextBarSavesAndEmits(t *testing.T) {
 		t.Fatalf("expected ContextBarSavedMsg{On:true}, got %#v", cmd())
 	}
 
-	raw, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatalf("settings file not written: %v", err)
 	}
@@ -277,7 +280,7 @@ func TestAppearancePanelSavesThinkingDisplay(t *testing.T) {
 		t.Fatalf("baseline = %q, want hidden", p.thinkingBaseline)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatalf("settings file not written: %v", err)
 	}
@@ -326,7 +329,7 @@ func TestAppearancePreviewLinesStepsAndSaves(t *testing.T) {
 	if msg, ok := cmd().(BashPreviewSavedMsg); !ok || msg.Lines != 5 {
 		t.Fatalf("saved msg = %#v, want 5 lines", cmd())
 	}
-	saved, err := setting.NewLoader().LoadFile(filepath.Join(os.Getenv("HOME"), ".san", "settings.json"))
+	saved, err := setting.NewLoader().LoadFile(filepath.Join(os.Getenv("HOME"), ".config", "san", "settings.json"))
 	if err != nil || saved.BashPreviewLineCount() != 5 {
 		t.Fatalf("persisted %+v (%v), want 5 lines", saved, err)
 	}

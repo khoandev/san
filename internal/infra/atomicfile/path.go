@@ -59,19 +59,19 @@ func ResolvePath(path string) (string, error) {
 }
 
 // writeTarget is where Write puts path's contents. A symlink inside the user's
-// own config folder (~/.san) is written through, so a file linked in from a
+// own config folder (~/.config/san) is written through, so a file linked in from a
 // dotfiles repo stays linked. Anywhere else, a project's .san included, the
 // link came with the folder and is replaced: a write never leaves it.
 func writeTarget(path string) string {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return path
 	}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return path
 	}
-	if rel, err := filepath.Rel(confdir.Dir(home), abs); err != nil || !filepath.IsLocal(rel) {
+	if rel, err := filepath.Rel(userDir, abs); err != nil || !filepath.IsLocal(rel) {
 		return path
 	}
 	if resolved, err := ResolvePath(abs); err == nil {

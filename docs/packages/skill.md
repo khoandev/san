@@ -17,7 +17,7 @@ made aware of (`active`), made invocable via slash command (`enabled`), or
 hidden (`disabled`). This package:
 
 1. Discovers skills in this order, from lowest to highest priority:
-   `~/.claude/skills/` → user plugins → `~/.san/skills/` →
+   `~/.claude/skills/` → user plugins → `~/.config/san/skills/` →
    `.claude/skills/` → `.agents/skills/` → project plugins → `.san/skills/`.
    Project paths are relative to the current working directory. Skills with
    the same full name (`namespace:name`, or `name`) resolve to the highest

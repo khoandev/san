@@ -2,23 +2,26 @@ package persona
 
 import (
 	_ "embed"
+	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/genai-io/san/internal/infra/confdir"
 )
 
 //go:embed README.md.tmpl
 var readmeTemplate string
 
-// UserDir returns the user-level personas root (~/.san/personas).
+// UserDir returns the user-level personas root (~/.config/san/personas).
 func UserDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
+	dir := confdir.UserDir()
+	if dir == "" {
+		return "", fmt.Errorf("failed to determine config directory")
 	}
-	return personasDir(home), nil
+	return filepath.Join(dir, "personas"), nil
 }
 
-// EnsureUserDir creates ~/.san/personas/ and writes README.md if missing.
+// EnsureUserDir creates ~/.config/san/personas/ and writes README.md if missing.
 // Idempotent: an existing README is not overwritten.
 func EnsureUserDir() error {
 	dir, err := UserDir()

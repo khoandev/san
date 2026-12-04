@@ -6,7 +6,7 @@ Project instructions are separate. Natural-language requests, in any language, g
 
 ## Storage and note types
 
-Each repository has one Auto Memory directory at `~/.san/projects/<encoded-main-repo-root>/memory/`. Linked worktrees and subdirectories share it. The former user-wide `~/.san/memory/` (or its configured location) is no longer used as a global library; San leaves its files in place and does not merge them into repositories.
+Each repository has one Auto Memory directory at `~/.config/san/projects/<encoded-main-repo-root>/memory/`. Linked worktrees and subdirectories share it. The former user-wide `~/.config/san/memory/` (or its configured location) is no longer used as a global library; San leaves its files in place and does not merge them into repositories.
 
 `MEMORY.md` is a Markdown index with one standalone link entry per topic; headings and unrelated prose are allowed. Each topic is a separate Markdown file with `name`, `description`, and `type` frontmatter. New index entries also show their type, for example `- [Release checklist](release.md) — (reference) Where to find the checklist`. Existing entries remain valid without a label. The four types follow [Claude Code's Auto Memory categories](https://code.claude.com/docs/en/memory#auto-memory). They describe content, not where it is stored:
 

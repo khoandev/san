@@ -42,10 +42,10 @@ const (
 	// ScopeClaudeUser is ~/.claude/skills/ (lowest priority, Claude compatibility)
 	ScopeClaudeUser SkillScope = iota
 
-	// ScopeUserPlugin is ~/.san/plugins/*/skills/ (User plugins)
+	// ScopeUserPlugin is ~/.config/san/plugins/*/skills/ (User plugins)
 	ScopeUserPlugin
 
-	// ScopeUser is ~/.san/skills/ (San user level)
+	// ScopeUser is ~/.config/san/skills/ (San user level)
 	ScopeUser
 
 	// ScopeClaudeProject is .claude/skills/ (Claude project compatibility)

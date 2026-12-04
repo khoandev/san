@@ -124,8 +124,8 @@ do_uninstall() {
         warn "Binary not found at $INSTALL_DIR/$BINARY"
     fi
 
-    # Ask about config (~/.san)
-    cfg="$HOME/.san"
+    # Ask about config (~/.config/san)
+    cfg="$HOME/.config/san"
     if [ -d "$cfg" ]; then
         echo -n "Remove config directory ${cfg}? [y/N] "
         read -r response < /dev/tty

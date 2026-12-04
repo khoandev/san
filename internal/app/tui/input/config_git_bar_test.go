@@ -92,7 +92,10 @@ func TestAppearanceGitBarSavesAndEmits(t *testing.T) {
 
 func TestAppearanceGitBarSaveFailure(t *testing.T) {
 	home := tempHome(t)
-	if err := os.WriteFile(filepath.Join(home, ".san"), []byte("blocked"), 0o644); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, ".config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".config", "san"), []byte("blocked"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	p := newAppearancePanel(nil)

@@ -13,7 +13,7 @@ and [`concepts/extension-model.md`](../concepts/extension-model.md).
 | Scope | Path |
 |---|---|
 | Project | `<project>/.san/agents/<name>.md` |
-| User | `~/.san/agents/<name>.md` |
+| User | `~/.config/san/agents/<name>.md` |
 | Claude-compat | `<project>/.claude/agents/<name>.md`, `~/.claude/agents/<name>.md` |
 
 Project overrides user overrides Claude-compat by `name`.
@@ -168,7 +168,7 @@ A background subagent registers with the broker while running:
 - **`bypassPermissions` on a write-class subagent.** Verify carefully
   — the subagent has no human in the loop.
 - **Same name in several locations.** Priority is project `.san` > user
-  `~/.san` > project `.claude` > user `~/.claude` > plugins; the
+  `~/.config/san` > project `.claude` > user `~/.claude` > plugins; the
   higher-priority definition wins.
 
 ## See Also

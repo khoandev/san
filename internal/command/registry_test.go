@@ -287,7 +287,7 @@ func TestProjectCommandOverridesUser(t *testing.T) {
 	root := t.TempDir()
 
 	homeDir := filepath.Join(root, "home")
-	userCmds := filepath.Join(homeDir, ".san", "commands")
+	userCmds := filepath.Join(homeDir, ".config", "san", "commands")
 	if err := os.MkdirAll(userCmds, 0o755); err != nil {
 		t.Fatal(err)
 	}

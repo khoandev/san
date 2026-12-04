@@ -102,7 +102,7 @@ tool, after you confirm:
 ## On disk
 
 ```
-~/.san/groups/shop/
+~/.config/san/groups/shop/
 ├── api.json
 ├── api.inbox/
 ├── web.json
@@ -156,7 +156,7 @@ notes are for the reader only and never reach a model.
 ```mermaid
 sequenceDiagram
     participant A as @api's agent
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant W as @web's session
     participant WA as @web's agent
     A->>FS: SendMessage(to: web)<br/>writes web.inbox/…-api.json
@@ -181,7 +181,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant A as @api's agent
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant M as @migrate's session
     participant MA as @migrate's agent
     participant L as Li
@@ -428,7 +428,7 @@ offline; resuming the session brings it back:
 ```mermaid
 sequenceDiagram
     participant W as @web (session 6722d9ea)
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant A as @api
     Note over W: 18:30 Li runs /quit
     W->>FS: finalizer: web.json pid set to 0

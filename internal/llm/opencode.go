@@ -187,12 +187,12 @@ func opencodeInstallIDOrMint() string {
 	return opencodeInstallID
 }
 
-// loadOrMintInstallID reads ~/.san/install-id, minting and persisting one when
+// loadOrMintInstallID reads ~/.config/san/install-id, minting and persisting one when
 // it is missing or unparseable.
 func loadOrMintInstallID() string {
 	path := ""
-	if home, err := os.UserHomeDir(); err == nil {
-		path = filepath.Join(confdir.Dir(home), "install-id")
+	if userDir := confdir.UserDir(); userDir != "" {
+		path = filepath.Join(userDir, "install-id")
 	}
 	observedInvalid := false
 	if path != "" {

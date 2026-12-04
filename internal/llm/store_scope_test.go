@@ -214,7 +214,7 @@ func TestStoreScopeDefaultAndProjectIsolation(t *testing.T) {
 	if _, err := os.Stat(projectPath); !os.IsNotExist(err) {
 		t.Fatalf("first selection wrote project file: %v", err)
 	}
-	userPath := filepath.Join(home, ".san", "providers.json")
+	userPath := filepath.Join(home, ".config", "san", "providers.json")
 	original := string(scopeRead(t, userPath))
 	scopeSelect(t, s, override)
 	if got := string(scopeRead(t, userPath)); got != original {
@@ -305,7 +305,7 @@ func TestStoreProjectReloadAndFallback(t *testing.T) {
 			}
 			scopeWant(t, reader, &def)
 			scopeWant(t, scopeStore(t, cwd), &def)
-			if err := os.Remove(filepath.Join(home, ".san", "providers.json")); err != nil {
+			if err := os.Remove(filepath.Join(home, ".config", "san", "providers.json")); err != nil {
 				t.Fatal(err)
 			}
 			if err := reader.Reload(); err != nil {
@@ -366,7 +366,7 @@ func TestStoreSelectionPersistenceFailure(t *testing.T) {
 			t.Setenv("HOME", home)
 			s := scopeStore(t, cwd)
 			var want *CurrentModelInfo
-			blocked := filepath.Join(home, ".san", "providers.json")
+			blocked := filepath.Join(home, ".config", "san", "providers.json")
 			if target == "project" {
 				def := CurrentModelInfo{"default", OpenAI, AuthAPIKey}
 				scopeSelect(t, s, def)
@@ -430,7 +430,7 @@ func TestStoreSelectionMalformedFilesPreserved(t *testing.T) {
 			s := scopeStore(t, cwd)
 			def := CurrentModelInfo{"default", OpenAI, AuthAPIKey}
 			scopeSelect(t, s, def)
-			path := filepath.Join(home, ".san", "providers.json")
+			path := filepath.Join(home, ".config", "san", "providers.json")
 			if target == "project" {
 				path = filepath.Join(cwd, ".san", "providers.json")
 			}

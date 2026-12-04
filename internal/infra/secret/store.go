@@ -23,11 +23,10 @@ var (
 
 func Default() *Store {
 	defaultOnce.Do(func() {
-		homeDir, err := os.UserHomeDir()
-		if err != nil {
+		configDir := confdir.UserDir()
+		if configDir == "" {
 			return
 		}
-		configDir := confdir.Dir(homeDir)
 		_ = os.MkdirAll(configDir, 0o755)
 		defaultStore = &Store{
 			path: filepath.Join(configDir, "secrets.json"),
@@ -41,7 +40,7 @@ func Default() *Store {
 // ResetDefault discards the cached default store so the next Default() call
 // re-resolves it against the current HOME. Intended for tests that isolate the
 // secret store via t.Setenv("HOME", t.TempDir()); without it the sync.Once in
-// Default() would pin the path to the real ~/.san on first use.
+// Default() would pin the path to the real ~/.config/san on first use.
 func ResetDefault() {
 	defaultStore = nil
 	defaultOnce = sync.Once{}

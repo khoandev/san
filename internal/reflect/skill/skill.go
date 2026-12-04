@@ -39,7 +39,7 @@ func AllowAllSkillActions() SkillPermissions {
 }
 
 // Editor is the L1-only skill write surface. Skills live directly in
-// san's existing user/project scopes — ~/.san/skills/<name>/ and
+// san's existing user/project scopes — ~/.config/san/skills/<name>/ and
 // ./.san/skills/<name>/ — distinguished by the origin frontmatter field, not a
 // subdirectory.
 type Editor struct {
@@ -57,8 +57,8 @@ type Editor struct {
 // dirFor — better than silently aliasing user-scope onto cwd/.san/skills.
 func NewEditor(cwd string, perms SkillPermissions) *Editor {
 	userDir := ""
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		userDir = filepath.Join(confdir.Dir(home), "skills")
+	if dir := confdir.UserDir(); dir != "" {
+		userDir = filepath.Join(dir, "skills")
 	}
 	return &Editor{
 		userDir:    userDir,
@@ -89,7 +89,7 @@ func (i SkillInfo) Editable() bool { return i.Origin == agentOrigin }
 //
 // Why the disk scan instead of consulting skill.Registry: the registry is
 // initialized once at startup and only refreshed on
-// ReloadAfterPluginChange. The L1 reviewer mutates ~/.san/skills and
+// ReloadAfterPluginChange. The L1 reviewer mutates ~/.config/san/skills and
 // ./.san/skills mid-session via skill_manage; a registry-backed Inventory
 // would not see skills the reviewer just created in earlier passes, which
 // would cause it to re-create duplicates. Reading the on-disk state

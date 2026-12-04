@@ -96,15 +96,15 @@ func FrontmatterField(content, key string) string {
 }
 
 // AutoMemoryDir is the default store for cwd's repository:
-// ~/.san/projects/<encoded-repo-root>/memory/. Subdirectories and linked
+// ~/.config/san/projects/<encoded-repo-root>/memory/. Subdirectories and linked
 // worktrees of one repository share it.
 func AutoMemoryDir(cwd string) string {
 	repo := confdir.MainRepoRoot(cwd)
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return filepath.Join(confdir.Dir(repo), "memory")
 	}
-	return filepath.Join(confdir.Dir(homeDir), "projects", encodeProjectPath(repo), "memory")
+	return filepath.Join(userDir, "projects", encodeProjectPath(repo), "memory")
 }
 
 // encodeProjectPath replaces path separators with "-" so a path can stand
@@ -335,8 +335,8 @@ func resolveImports(content string, basePath string, depth int, seen map[string]
 
 // MemoryPaths holds the instruction paths San consults, for display and edit.
 type MemoryPaths struct {
-	Global       string   // ~/.san/AGENTS.md
-	GlobalRules  string   // ~/.san/rules/
+	Global       string   // ~/.config/san/AGENTS.md
+	GlobalRules  string   // ~/.config/san/rules/
 	Project      []string // <root>/AGENTS.md ... <cwd>/AGENTS.md, root first
 	ProjectRules string   // <cwd>/.san/rules/
 	Local        string   // <root>/AGENTS.local.md
@@ -344,8 +344,7 @@ type MemoryPaths struct {
 
 // GetAllMemoryPaths returns all instruction paths organized by category.
 func GetAllMemoryPaths(cwd string) MemoryPaths {
-	homeDir, _ := os.UserHomeDir()
-	userDir := confdir.Dir(homeDir)
+	userDir := confdir.UserDir()
 	return MemoryPaths{
 		Global:       filepath.Join(userDir, InstructionFile),
 		GlobalRules:  filepath.Join(userDir, "rules"),

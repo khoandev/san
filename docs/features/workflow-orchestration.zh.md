@@ -239,7 +239,7 @@ mode: explore
 
 ### 5. 两个入口，一个格式
 
-- **用户写的**：`.san/workflows/*.md` 与 `~/.san/workflows/*.md`，
+- **用户写的**：`.san/workflows/*.md` 与 `~/.config/san/workflows/*.md`，
   加载优先级与 `internal/subagent/loader.go` 加载 agent 的规则一致。
 - **模型写的**：`Workflow` 工具接收同一份 markdown 文档，作为一个字符串参数。
 
@@ -511,7 +511,7 @@ sdk-go 作为 `pkg/agent/flow`，补齐 SDK 架构文档描述的那条阶梯：
 | 阶段 | 范围 | 规模 |
 | --- | --- | --- |
 | P1 | mermaid 子集 + markdown 分段 + Kahn 校验 + 波次调度 + 模板 + `Workflow` 工具（内联文档）+ 后台任务 + 汇总。覆盖 chaining、gate、routing、sectioning、voting。 | ~350 |
-| P2 | `.san/workflows/` 与 `~/.san/workflows/` 加载、`{{input.*}}`、`/workflow` 内置 prompt command、`for_each` + `max_workers` + JSON 计划提取、权限对话框显示上界。覆盖 orchestrator–workers。 | ~150 |
+| P2 | `.san/workflows/` 与 `~/.config/san/workflows/` 加载、`{{input.*}}`、`/workflow` 内置 prompt command、`for_each` + `max_workers` + JSON 计划提取、权限对话框显示上界。覆盖 orchestrator–workers。 | ~150 |
 | P3 | 回边识别、`xN` 上界、展开成 `draft#1…#N` 加逃逸边、上一轮输出的模板绑定、耗尽即失败。执行器零改动。覆盖 evaluator–optimizer。 | ~130 |
 | P4 | 全屏泳道图（`/workflow`），如果面板视图被证明不够用。 | ~180 |
 

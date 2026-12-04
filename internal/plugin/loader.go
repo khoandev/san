@@ -265,8 +265,7 @@ func isValidSemver(v string) bool {
 func scopeDir(cwd string, scope Scope) string {
 	switch scope {
 	case ScopeUser:
-		home, _ := os.UserHomeDir()
-		return filepath.Join(confdir.Dir(home), "plugins")
+		return filepath.Join(confdir.UserDir(), "plugins")
 	case ScopeProject:
 		return filepath.Join(confdir.Dir(cwd), "plugins")
 	case ScopeLocal:

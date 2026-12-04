@@ -24,12 +24,12 @@ func Logger() *zap.Logger      // process-wide logger; never nil
 
 - `log.Init()` runs once at app startup (from `internal/app/tui/init.go`).
   Output is suppressed by default; `SAN_DEBUG=1` enables zap, appending
-  to `~/.san/debug.log` (reset once it passes 50MB).
+  to `~/.config/san/debug.log` (reset once it passes 50MB).
 - Code: `internal/infra/log/`. No unit tests; behavior exercised end-to-end.
 
 ## `internal/infra/secret`
 
-Filesystem-backed key/value store under `~/.san/secrets.json` for API
+Filesystem-backed key/value store under `~/.config/san/secrets.json` for API
 keys and tokens.
 
 ```go

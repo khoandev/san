@@ -54,7 +54,7 @@ mode never grants permission that current startup policy did not grant.
 ## Storage
 
 ```text
-~/.san/projects/<hash(kind + key)>/
+~/.config/san/projects/<hash(kind + key)>/
   project.json
   sessions/<sid>/
     events.jsonl                 sdk-go committed batches of typed events

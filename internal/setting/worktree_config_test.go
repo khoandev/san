@@ -27,7 +27,7 @@ func configWorktree(t *testing.T) (string, string) {
 
 func TestWorktreeCheckoutSettingsAndWrites(t *testing.T) {
 	home := trustHome(t)
-	writeFile(t, filepath.Join(home, ".san", "settings.json"), `{"env":{"GLOBAL":"yes"}}`)
+	writeFile(t, filepath.Join(home, ".config", "san", "settings.json"), `{"env":{"GLOBAL":"yes"}}`)
 	main, wt := configWorktree(t)
 	writeFile(t, filepath.Join(main, ".san", "settings.json"), `{"env":{"SOURCE":"main"},"persona":"original"}`)
 	configGit(t, main, "add", ".san/settings.json")

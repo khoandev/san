@@ -168,7 +168,7 @@ func TestNotifyAutoSkillOverrideChecksIndividualSkillActions(t *testing.T) {
 	cwd := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	writeTestFile(t, filepath.Join(home, ".san", "settings.json"),
+	writeTestFile(t, filepath.Join(home, ".config", "san", "settings.json"),
 		`{"autoSkill":{"skills":{"enabled":true,"denyCreate":true}}}`)
 	writeTestFile(t, filepath.Join(cwd, ".san", "settings.json"),
 		`{"autoSkill":{"skills":{"enabled":true}}}`)

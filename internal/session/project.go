@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/infra/atomicfile"
-	"github.com/genai-io/san/internal/infra/confdir"
 )
 
 // projectIdentity is a storage association, never a trust decision.
@@ -38,7 +37,7 @@ func deriveProjectID(kind, key string) string {
 	return hex.EncodeToString(sum[:12])
 }
 
-func resolveProject(ctx context.Context, home, cwd string) (projectIdentity, error) {
+func resolveProject(ctx context.Context, userDir, cwd string) (projectIdentity, error) {
 	var p projectIdentity
 	if err := ctx.Err(); err != nil {
 		return p, err
@@ -74,7 +73,7 @@ func resolveProject(ctx context.Context, home, cwd string) (projectIdentity, err
 	}
 	p.Key, p.Kind = key, kind
 	p.ID = deriveProjectID(kind, key)
-	p.Root = filepath.Join(confdir.Dir(home), "projects", p.ID)
+	p.Root = filepath.Join(userDir, "projects", p.ID)
 	if err := ctx.Err(); err != nil {
 		return p, err
 	}

@@ -33,13 +33,13 @@ func newDisabledStore(path string) *disabledStore {
 	return store
 }
 
-// newUserDisabledStore creates a store for user-level (~/.san/agents.json)
+// newUserDisabledStore creates a store for user-level (~/.config/san/agents.json)
 func newUserDisabledStore() *disabledStore {
-	home, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return &disabledStore{disabled: make(map[string]bool)}
 	}
-	return newDisabledStore(filepath.Join(confdir.Dir(home), "agents.json"))
+	return newDisabledStore(filepath.Join(userDir, "agents.json"))
 }
 
 // newProjectDisabledStore creates a store for project-level (.san/agents.json)

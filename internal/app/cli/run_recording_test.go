@@ -176,7 +176,10 @@ func TestPrintStorageFailurePreventsModelInvocation(t *testing.T) {
 	cwd := t.TempDir()
 	// A regular file cannot be used as the home-backed session library.
 	home := t.TempDir()
-	if err := os.WriteFile(filepath.Join(home, ".san"), []byte("blocked"), 0600); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, ".config"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, ".config", "san"), []byte("blocked"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)

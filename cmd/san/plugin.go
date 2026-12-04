@@ -23,10 +23,10 @@ Plugins bundle multiple components:
   - LSP Servers: Language Server Protocol servers
 
 Configuration files:
-  ~/.san/plugins/                  User-level plugins
+  ~/.config/san/plugins/                  User-level plugins
   ./.san/plugins/                  Project-level plugins
   ./.san/plugins-local/            Local plugins (git-ignored)
-  ~/.san/settings.json             Enabled plugins (user)
+  ~/.config/san/settings.json             Enabled plugins (user)
   ./.san/settings.json             Enabled plugins (project)`,
 }
 

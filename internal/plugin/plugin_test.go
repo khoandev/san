@@ -255,7 +255,7 @@ func TestRegistry_EnableDisable_PersistsScopedSettings(t *testing.T) {
 			name:         "user enable",
 			scope:        ScopeUser,
 			enable:       true,
-			settingsPath: filepath.Join(tmpHome, ".san", "settings.json"),
+			settingsPath: filepath.Join(tmpHome, ".config", "san", "settings.json"),
 		},
 		{
 			name:         "project disable",
@@ -532,7 +532,7 @@ func TestRegistry_LoadScopeMergePrefersLocalOverProjectOverUser(t *testing.T) {
 	cwd := t.TempDir()
 	t.Setenv("HOME", tmpHome)
 
-	writeTestPlugin(t, filepath.Join(tmpHome, ".san", "plugins", "shared"), "shared", "1.0.0", "user plugin", nil)
+	writeTestPlugin(t, filepath.Join(tmpHome, ".config", "san", "plugins", "shared"), "shared", "1.0.0", "user plugin", nil)
 	writeTestPlugin(t, filepath.Join(cwd, ".san", "plugins", "shared"), "shared", "1.0.0", "project plugin", nil)
 	writeTestPlugin(t, filepath.Join(cwd, ".san", "plugins-local", "shared"), "shared", "1.0.0", "local plugin", nil)
 
