@@ -16,7 +16,7 @@ import (
 
 // ConfigLoader handles loading MCP configuration from multiple sources
 type ConfigLoader struct {
-	userDir    string // ~/.san
+	userDir    string // ~/.config/san
 	projectDir string // ./.san or cwd
 	localDir   string // mcp.local.json's home; the main checkout's in a worktree
 	// untrusted skips the project's servers: each one is a command San would
@@ -26,12 +26,11 @@ type ConfigLoader struct {
 
 // NewConfigLoader creates a new configuration loader
 func NewConfigLoader(cwd string) *ConfigLoader {
-	homeDir, _ := os.UserHomeDir()
 	if abs, err := filepath.Abs(cwd); err == nil {
 		cwd = abs
 	}
 	return &ConfigLoader{
-		userDir:    confdir.Dir(homeDir),
+		userDir:    confdir.UserDir(),
 		projectDir: confdir.Dir(cwd),
 		localDir:   confdir.LocalDir(cwd),
 		untrusted:  !setting.IsWorkspaceTrusted(cwd),
@@ -51,7 +50,7 @@ func NewConfigLoaderForTest(baseDir string) *ConfigLoader {
 
 // LoadAll loads and merges MCP configurations from all sources.
 // Priority (lowest to highest):
-//  1. ~/.san/mcp.json (user scope)
+//  1. ~/.config/san/mcp.json (user scope)
 //  2. ./.san/mcp.json (project scope)
 //  3. ./.san/mcp.local.json (local scope; in a worktree, then the main checkout's)
 func (l *ConfigLoader) LoadAll() (map[string]ServerConfig, error) {
@@ -223,11 +222,11 @@ func configSourceFromFilePath(filePath string) string {
 	case "mcp.local.json":
 		return "local_settings"
 	case "mcp.json":
-		// A user-level mcp.json lives at ~/.san/mcp.json. Check it before the
-		// project-settings fallthrough, since a project path <cwd>/.san/mcp.json
-		// also contains "/.san/".
-		if homeDir, err := os.UserHomeDir(); err == nil {
-			if cleanPath == filepath.Clean(filepath.Join(homeDir, confdir.Name, "mcp.json")) {
+		// A user-level mcp.json lives at ~/.config/san/mcp.json. Check it before
+		// the project-settings fallthrough, since a project path
+		// <cwd>/.san/mcp.json also contains "/.san/".
+		if userDir := confdir.UserDir(); userDir != "" {
+			if cleanPath == filepath.Clean(filepath.Join(userDir, "mcp.json")) {
 				return "user_settings"
 			}
 		}

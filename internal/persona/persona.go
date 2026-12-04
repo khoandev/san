@@ -13,7 +13,7 @@
 //	  settings.json   (optional) description + skill states + agent allow-list + config overlay
 //
 // Personas live under:
-//   - ~/.san/personas/<name>/   (user level)
+//   - ~/.config/san/personas/<name>/   (user level)
 //   - .san/personas/<name>/     (project level — overrides user)
 //
 // The "default" persona is virtual: it represents San's built-in prompt with
@@ -43,7 +43,7 @@ type Scope int
 
 const (
 	ScopeBuiltin Scope = iota // virtual default persona
-	ScopeUser                 // ~/.san/personas/
+	ScopeUser                 // ~/.config/san/personas/
 	ScopeProject              // .san/personas/  (overrides user)
 )
 

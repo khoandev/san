@@ -17,7 +17,7 @@ func TestCredentialFormsReportSecretSaveFailure(t *testing.T) {
 	breakStore := func(t *testing.T) {
 		isolateSecretStore(t)
 		// A directory where secrets.json belongs makes every write fail.
-		if err := os.MkdirAll(filepath.Join(confdir.Dir(os.Getenv("HOME")), "secrets.json"), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(confdir.UserDir(), "secrets.json"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}

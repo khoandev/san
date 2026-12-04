@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Add the OpenCode Zen provider, including its keyless free tier: identity
   headers, the `filePath` Read schema, and the client's TLS fingerprint
 
+### Changed
+- Store user configuration under `~/.config/san` instead of `~/.san`; move an
+  existing directory with `mv ~/.san ~/.config/san`
+
 ## [v1.25.9] - 2026-12-04
 
 ### Added

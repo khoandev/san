@@ -19,6 +19,16 @@ func Dir(root string) string {
 	return filepath.Join(root, Name)
 }
 
+// UserDir returns San's per-user configuration directory, ~/.config/san. It is
+// empty when the home directory cannot be determined.
+func UserDir() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".config", "san")
+}
+
 // RepoRoot is the nearest directory at or above cwd holding a .git entry, or
 // cwd itself outside a repository. It preserves cwd's lexical path spelling;
 // callers needing canonical identity must normalize their input separately.

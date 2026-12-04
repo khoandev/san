@@ -128,7 +128,7 @@ func TestRegistryLoad_AppliesEnabledStateFromSettings(t *testing.T) {
 	tmpCwd := t.TempDir()
 	t.Setenv("HOME", tmpHome)
 
-	pluginDir := filepath.Join(tmpHome, ".san", "plugins", "test-plugin")
+	pluginDir := filepath.Join(tmpHome, ".config", "san", "plugins", "test-plugin")
 	manifestDir := filepath.Join(pluginDir, ".san-plugin")
 	if err := os.MkdirAll(manifestDir, 0o755); err != nil {
 		t.Fatalf("MkdirAll(plugin manifest): %v", err)
@@ -145,7 +145,7 @@ func TestRegistryLoad_AppliesEnabledStateFromSettings(t *testing.T) {
 		t.Fatalf("WriteFile(manifest): %v", err)
 	}
 
-	settingsPath := filepath.Join(tmpHome, ".san", "settings.json")
+	settingsPath := filepath.Join(tmpHome, ".config", "san", "settings.json")
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
 		t.Fatalf("MkdirAll(settings): %v", err)
 	}

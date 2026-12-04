@@ -1,6 +1,7 @@
 package setting
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/genai-io/san/internal/tool/perm"
@@ -516,6 +517,15 @@ func Test_isSensitivePath(t *testing.T) {
 				t.Errorf("isSensitivePath(%q) returned %q, wantSafe=%v", tt.path, reason, tt.wantSafe)
 			}
 		})
+	}
+}
+
+func TestIsSensitivePathUserConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if reason := isSensitivePath(filepath.Join(home, ".config", "san", "settings.json")); reason == "" {
+		t.Fatal("user config file is not sensitive")
 	}
 }
 

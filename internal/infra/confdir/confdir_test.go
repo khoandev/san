@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+func TestUserDir(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	if got, want := UserDir(), filepath.Join(home, ".config", "san"); got != want {
+		t.Fatalf("UserDir() = %q, want %q", got, want)
+	}
+}
+
 func symlink(t *testing.T, target, link string) {
 	t.Helper()
 	if err := os.Symlink(target, link); err != nil {

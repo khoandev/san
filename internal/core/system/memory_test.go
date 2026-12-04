@@ -174,7 +174,7 @@ func TestGetAllMemoryPaths(t *testing.T) {
 
 	paths := GetAllMemoryPaths(cwd)
 
-	if want := filepath.Join(home, ".san", InstructionFile); paths.Global != want {
+	if want := filepath.Join(home, ".config", "san", InstructionFile); paths.Global != want {
 		t.Errorf("Global = %q, want %q", paths.Global, want)
 	}
 	if len(paths.Project) != 1 || paths.Project[0] != filepath.Join(cwd, InstructionFile) {
@@ -250,8 +250,8 @@ func TestLoadMemoryFiles_SectionOrder(t *testing.T) {
 	t.Setenv("HOME", home)
 	root := t.TempDir()
 
-	writeFile(t, filepath.Join(home, ".san", InstructionFile), "user instructions")
-	writeFile(t, filepath.Join(home, ".san", "rules", "01-global.md"), "global rule")
+	writeFile(t, filepath.Join(home, ".config", "san", InstructionFile), "user instructions")
+	writeFile(t, filepath.Join(home, ".config", "san", "rules", "01-global.md"), "global rule")
 	writeFile(t, filepath.Join(root, InstructionFile), "project instructions")
 	writeFile(t, filepath.Join(root, ".san", "rules", "01-project.md"), "project rule")
 	writeFile(t, filepath.Join(root, LocalInstructionFile), "local instructions")
@@ -263,8 +263,8 @@ func TestLoadMemoryFiles_SectionOrder(t *testing.T) {
 
 	wantLevels := []string{"global", "global", "project", "project", "local"}
 	wantPaths := []string{
-		filepath.Join(home, ".san", InstructionFile),
-		filepath.Join(home, ".san", "rules", "01-global.md"),
+		filepath.Join(home, ".config", "san", InstructionFile),
+		filepath.Join(home, ".config", "san", "rules", "01-global.md"),
 		filepath.Join(root, InstructionFile),
 		filepath.Join(root, ".san", "rules", "01-project.md"),
 		filepath.Join(root, LocalInstructionFile),

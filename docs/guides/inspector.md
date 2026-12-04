@@ -2,7 +2,7 @@
 
 The **Inspector** is a local web UI for exploring san's native session events:
 messages, model requests, tool calls, permissions, hooks and harness state. It
-reads committed JSONL batches beneath `~/.san/projects/` without acquiring a
+reads committed JSONL batches beneath `~/.config/san/projects/` without acquiring a
 session writer or modifying session data.
 
 ![Inspector UI](../images/inspector.png)
@@ -133,7 +133,7 @@ reconnection deduplicates stable identities.
 The server reads:
 
 ```text
-~/.san/projects/<project>/sessions/<session-id>/events.jsonl
+~/.config/san/projects/<project>/sessions/<session-id>/events.jsonl
 ```
 
 There is no older-format reader or fallback to `transcripts/`; sessions written

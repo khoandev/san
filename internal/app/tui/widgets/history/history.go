@@ -14,12 +14,12 @@ import (
 const maxHistoryEntries = 500
 
 func historyFilePath(cwd string) string {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
+	userDir := confdir.UserDir()
+	if userDir == "" {
 		return filepath.Join(confdir.Dir(cwd), "history")
 	}
 	encoded := strings.ReplaceAll(strings.TrimSuffix(cwd, "/"), "/", "-")
-	return filepath.Join(confdir.Dir(homeDir), "projects", encoded, "history")
+	return filepath.Join(userDir, "projects", encoded, "history")
 }
 
 func escapeEntry(entry string) string {

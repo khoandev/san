@@ -26,7 +26,7 @@ func NewRegistry() *Registry {
 type Registry struct {
 	mu           sync.RWMutex
 	skills       map[string]*Skill
-	userStore    *Store // User-level store (~/.san/skills.json)
+	userStore    *Store // User-level store (~/.config/san/skills.json)
 	projectStore *Store // Project-level store (.san/skills.json)
 	cwd          string // Current working directory for project store
 
@@ -79,13 +79,13 @@ func NewStore(path string) (*Store, error) {
 	return store, nil
 }
 
-// NewUserStore creates a store for user-level settings (~/.san/skills.json).
+// NewUserStore creates a store for user-level settings (~/.config/san/skills.json).
 func NewUserStore() (*Store, error) {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return nil, err
+	userDir := confdir.UserDir()
+	if userDir == "" {
+		return nil, fmt.Errorf("failed to determine config directory")
 	}
-	return NewStore(filepath.Join(confdir.Dir(homeDir), "skills.json"))
+	return NewStore(filepath.Join(userDir, "skills.json"))
 }
 
 // NewProjectStore creates a store for project-level settings (.san/skills.json).

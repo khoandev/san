@@ -52,7 +52,7 @@ for Anthropic). Supported providers and the env var each one reads:
 | Agnes-AI | `AGNESAI_API_KEY` |
 | OpenCode Zen | None for the free tier (`OPENCODE_API_KEY` optional) |
 
-You can also set them in `.env` or `~/.san/providers.json`.
+You can also set them in `.env` or `~/.config/san/providers.json`.
 
 At startup, variables defined in the launch directory's `.env` override inherited
 shell values for San and its child processes. Variables not in the file keep their
@@ -106,10 +106,10 @@ san --continue                       # resume the last session
 
 | Scope | Path | What it holds |
 |---|---|---|
-| User | `~/.san/providers.json` | Provider connections, current model |
-| User | `~/.san/models.json` | Corrections to model windows, prices, reasoning efforts (models.dev shape, keyed by vendor) |
-| User | `~/.san/settings.json` | Permissions, hooks, env, persona, search provider |
-| User | `~/.san/skills/` `~/.san/agents/` `~/.san/commands/` `~/.san/plugins/` | Your personal extensions |
+| User | `~/.config/san/providers.json` | Provider connections, current model |
+| User | `~/.config/san/models.json` | Corrections to model windows, prices, reasoning efforts (models.dev shape, keyed by vendor) |
+| User | `~/.config/san/settings.json` | Permissions, hooks, env, persona, search provider |
+| User | `~/.config/san/skills/` `~/.config/san/agents/` `~/.config/san/commands/` `~/.config/san/plugins/` | Your personal extensions |
 | Project | `<project>/.san/settings.json` | Per-project overrides |
 | Project | `<project>/.san/{skills,agents,commands}/` | Project-scoped extensions |
 | Project | `<project>/AGENTS.md` (and one per subdirectory) | Auto-loaded as project instructions |

@@ -87,7 +87,7 @@ explained below.
 ## Saved blueprints
 
 Definitions live in `.san/workflows/*.md` (project) and
-`~/.san/workflows/*.md` (user); the project copy wins when both define the
+`~/.config/san/workflows/*.md` (user); the project copy wins when both define the
 same name, and the `name:` in frontmatter beats the filename. Saved names and
 input keys are completed using the same quoted-argument rules as execution.
 `/flow show <name>` previews the graph, step prompts and input keys without

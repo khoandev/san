@@ -24,7 +24,7 @@ func TestSavePathsRefuseToClobberMalformedSettings(t *testing.T) {
 		"SaveToUser": func(t *testing.T, home string) error {
 			d := NewData()
 			d.Model = "new-model"
-			return NewLoaderWithOptions(filepath.Join(home, ".san"), "", true).SaveToUser(d)
+			return NewLoaderWithOptions(filepath.Join(home, ".config", "san"), "", true).SaveToUser(d)
 		},
 		"UpdateAutoSkillAt": func(t *testing.T, home string) error {
 			return UpdateAutoSkillAt(AutoSkillSettings{}, ScopeUser)

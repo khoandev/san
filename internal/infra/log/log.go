@@ -1,6 +1,7 @@
 package log
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -40,14 +41,11 @@ func Init() error {
 		return nil
 	}
 
-	// Get home directory
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return err
-	}
-
 	// Create log directory
-	logDir := confdir.Dir(homeDir)
+	logDir := confdir.UserDir()
+	if logDir == "" {
+		return errors.New("failed to determine config directory")
+	}
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return err
 	}

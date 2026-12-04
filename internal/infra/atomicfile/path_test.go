@@ -116,7 +116,7 @@ func TestWriteFileResolvesSymlinksBeforeParentTraversal(t *testing.T) {
 	}
 }
 
-// A settings file linked into ~/.san from a dotfiles repo stays linked when
+// A settings file linked into ~/.config/san from a dotfiles repo stays linked when
 // San saves it; a link inside a project's .san is replaced, never written
 // through to wherever it points.
 func TestWriteThroughUserConfigLinksOnly(t *testing.T) {
@@ -134,7 +134,7 @@ func TestWriteThroughUserConfigLinksOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	userLink := filepath.Join(home, ".san", "settings.json")
+	userLink := filepath.Join(home, ".config", "san", "settings.json")
 	projectLink := filepath.Join(home, "repo", ".san", "settings.local.json")
 	for _, l := range []struct{ link, target string }{{userLink, dotfiles}, {projectLink, outside}} {
 		if err := os.MkdirAll(filepath.Dir(l.link), 0o755); err != nil {
@@ -149,7 +149,7 @@ func TestWriteThroughUserConfigLinksOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 	if info, err := os.Lstat(userLink); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		t.Fatal("saving ~/.san/settings.json replaced its symlink")
+		t.Fatal("saving ~/.config/san/settings.json replaced its symlink")
 	}
 	if got, _ := os.ReadFile(dotfiles); !strings.Contains(string(got), `"v": 1`) {
 		t.Fatalf("dotfiles copy = %s, want the saved settings", got)

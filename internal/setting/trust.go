@@ -143,8 +143,7 @@ func ProjectSettingsFindings(cwd string) []string {
 }
 
 func trustPath() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(confdir.Dir(home), "trust.json")
+	return filepath.Join(confdir.UserDir(), "trust.json")
 }
 
 func readTrust() trustFile {

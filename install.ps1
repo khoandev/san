@@ -140,7 +140,7 @@ function Invoke-Uninstall {
         Warn "Binary not found at $ExePath"
     }
 
-    $cfg = Join-Path $env:USERPROFILE '.san'
+    $cfg = Join-Path $env:USERPROFILE '.config\san'
     if (Test-Path $cfg) {
         $response = Read-Host "Remove config directory $cfg? [y/N]"
         if ($response -match '^[Yy]$') {

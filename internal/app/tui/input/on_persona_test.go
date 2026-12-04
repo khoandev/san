@@ -15,7 +15,7 @@ import (
 // writeUserPersona scaffolds a minimal user-scope persona under $HOME for tests.
 func writeUserPersona(t *testing.T, home, name string) {
 	t.Helper()
-	dir := filepath.Join(home, ".san", "personas", name, "system")
+	dir := filepath.Join(home, ".config", "san", "personas", name, "system")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

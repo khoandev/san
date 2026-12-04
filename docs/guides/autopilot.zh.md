@@ -106,4 +106,4 @@ While it drives 一节只在 Autopilot 模式下生效,模式外整节变暗:
 ```
 
 mission、它的状态和面板里写的 system prompt 按会话保存,不写进这里;预设
-(`~/.san/autopilot/<名字>.json`)可以把它们带到别的会话,但不带状态。
+(`~/.config/san/autopilot/<名字>.json`)可以把它们带到别的会话,但不带状态。

@@ -91,7 +91,7 @@
 ## 磁盘上长什么样
 
 ```
-~/.san/groups/shop/
+~/.config/san/groups/shop/
 ├── api.json
 ├── api.inbox/
 ├── web.json
@@ -143,7 +143,7 @@
 ```mermaid
 sequenceDiagram
     participant A as @api 的 agent
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant W as @web 的会话
     participant WA as @web 的 agent
     A->>FS: SendMessage(to: web)<br/>写入 web.inbox/…-api.json
@@ -168,7 +168,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
     participant A as @api 的 agent
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant M as @migrate 的会话
     participant MA as @migrate 的 agent
     participant L as 小李
@@ -399,7 +399,7 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     participant W as @web（会话 6722d9ea）
-    participant FS as ~/.san/groups/shop
+    participant FS as ~/.config/san/groups/shop
     participant A as @api
     Note over W: 18:30 小李 /quit
     W->>FS: finalizer：web.json 的 pid 写成 0

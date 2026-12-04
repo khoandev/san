@@ -33,7 +33,7 @@ type Loader struct {
 type Scope string
 
 const (
-	ScopeUser    Scope = "user"    // ~/.san
+	ScopeUser    Scope = "user"    // ~/.config/san
 	ScopeProject Scope = "project" // <cwd>/.san
 )
 
@@ -45,20 +45,16 @@ func (l *Loader) dir(scope Scope) string {
 	return l.projectDir
 }
 
-// NewLoader creates a loader with default paths (~/.san, .san) and Claude compatibility enabled.
+// NewLoader creates a loader with default paths (~/.config/san, .san) and Claude compatibility enabled.
 func NewLoader() *Loader {
 	return NewLoaderForCwd(".")
 }
 
 // NewLoaderForCwd creates a loader rooted at the provided working directory.
 func NewLoaderForCwd(cwd string) *Loader {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		log.Logger().Warn("failed to determine home directory, user-level settings will be unavailable", zap.Error(err))
-	}
-	userDir := ""
-	if homeDir != "" {
-		userDir = confdir.Dir(homeDir)
+	userDir := confdir.UserDir()
+	if userDir == "" {
+		log.Logger().Warn("failed to determine config directory, user-level settings will be unavailable")
 	}
 	cwd = absPath(cwd)
 	if real, err := filepath.EvalSymlinks(cwd); err == nil {
@@ -76,7 +72,7 @@ func NewLoaderForCwd(cwd string) *Loader {
 
 // Load loads and merges settings from all sources in priority order (lowest to highest):
 //  1. ~/.claude/settings.json
-//  2. ~/.san/settings.json
+//  2. ~/.config/san/settings.json
 //  3. .claude/settings.json
 //  4. .san/settings.json
 //  5. .claude/settings.local.json
@@ -487,27 +483,27 @@ func LoadTheme() string {
 	return s.Theme
 }
 
-// SaveTheme persists the chosen theme to ~/.san/settings.json.
+// SaveTheme persists the chosen theme to ~/.config/san/settings.json.
 func SaveTheme(t string) error {
 	return NewLoader().SaveToUser(&Data{Theme: t})
 }
 
 // SaveContextBar persists the context-usage bar on/off choice to
-// ~/.san/settings.json. The value is written as an explicit pointer so an
+// ~/.config/san/settings.json. The value is written as an explicit pointer so an
 // "off" choice overrides any inherited "on" instead of being dropped as a
 // zero value (see Data.ContextBar).
 func SaveContextBar(on bool) error {
 	return NewLoader().SaveToUser(&Data{ContextBar: &on})
 }
 
-// SaveGitBar persists the optional Git status row to ~/.san/settings.json.
+// SaveGitBar persists the optional Git status row to ~/.config/san/settings.json.
 // An explicit false is retained so switching the bar off survives a reload.
 func SaveGitBar(on bool) error {
 	return NewLoader().SaveToUser(&Data{GitBar: &on})
 }
 
 // SaveThinkingDisplay persists the reasoning-display choice to
-// ~/.san/settings.json, replacing the field. Callers pass one of the
+// ~/.config/san/settings.json, replacing the field. Callers pass one of the
 // ThinkingDisplay* constants; an unrecognized value resolves to the default on
 // read (see ThinkingDisplayMode).
 func SaveThinkingDisplay(mode string) error {
@@ -515,24 +511,24 @@ func SaveThinkingDisplay(mode string) error {
 }
 
 // SaveBashPreviewLines persists the shell output preview's line count to
-// ~/.san/settings.json, explicitly, so 0 (no preview) survives a reload.
+// ~/.config/san/settings.json, explicitly, so 0 (no preview) survives a reload.
 func SaveBashPreviewLines(n int) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.BashPreviewLines = &n })
 }
 
 // SaveAgentPreviewLines persists the Agent activity preview's line count to
-// ~/.san/settings.json, explicitly, so 0 (no preview) survives a reload.
+// ~/.config/san/settings.json, explicitly, so 0 (no preview) survives a reload.
 func SaveAgentPreviewLines(n int) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.AgentPreviewLines = &n })
 }
 
 // SaveAutoUpdate persists whether background auto-update is on to
-// ~/.san/settings.json, as an explicit value so turning it off sticks.
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoUpdate(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.AutoUpdate = &on })
 }
 
-// SaveAutoMemory persists the auto-memory switch at scope: ~/.san (every
+// SaveAutoMemory persists the auto-memory switch at scope: ~/.config/san (every
 // project) or the project's .san (this project, which wins).
 func SaveAutoMemory(cwd string, on bool, scope Scope) error {
 	loader := NewLoaderForCwd(cwd)
@@ -551,7 +547,7 @@ func AutoMemoryAt(cwd string, scope Scope) *bool {
 }
 
 // SaveAllowBypass persists whether YOLO mode (bypassPermissions) is reachable
-// to ~/.san/settings.json. It replaces the field rather than merging it: the
+// to ~/.config/san/settings.json. It replaces the field rather than merging it: the
 // setting is opt-out, so locking the gate means persisting an explicit false,
 // which is exactly the toggle updateSettingsFile exists to make stick.
 func SaveAllowBypass(on bool) error {

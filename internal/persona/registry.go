@@ -46,7 +46,7 @@ func Initialize(cwd string) {
 }
 
 // Registry holds the personas discovered on disk plus the virtual default. It
-// scans both ~/.san/personas/ and <cwd>/.san/personas/.
+// scans both ~/.config/san/personas/ and <cwd>/.san/personas/.
 //
 // The Registry is read-only after construction; the active persona is stored
 // in settings, not in the registry.

@@ -6,6 +6,8 @@ import (
 	"os"
 	"sync/atomic"
 	"time"
+
+	"github.com/genai-io/san/internal/infra/confdir"
 )
 
 // Store is one project's typed sessions: a directory per session under
@@ -25,11 +27,11 @@ func OpenStore(ctx context.Context, startDir string) (*Store, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get home directory: %w", err)
+	userDir := confdir.UserDir()
+	if userDir == "" {
+		return nil, fmt.Errorf("failed to determine config directory")
 	}
-	project, err := resolveProject(ctx, home, startDir)
+	project, err := resolveProject(ctx, userDir, startDir)
 	if err != nil {
 		return nil, err
 	}

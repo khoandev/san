@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"mvdan.cc/sh/v3/syntax"
+
+	"github.com/genai-io/san/internal/infra/confdir"
 )
 
 // destructiveCommands are patterns that should always require user confirmation,
@@ -413,6 +415,12 @@ func isSensitivePath(filePath string) string {
 }
 
 func sensitivePathReason(filePath string) string {
+	if userDir := confdir.UserDir(); userDir != "" {
+		if rel, err := filepath.Rel(userDir, filePath); err == nil && rel != "." && filepath.IsLocal(rel) {
+			return "~/.config/san/ directory"
+		}
+	}
+
 	// Check each path component for sensitive directories
 	parts := strings.Split(filePath, string(os.PathSeparator))
 	for _, part := range parts {

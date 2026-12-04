@@ -33,9 +33,9 @@ retry recovers, and the status bar shows `--`.
 In order, first hit wins (`llm.Store.EffectiveContextWindow`):
 
 1. A hand-set override: `/context limit`, stored under `tokenLimits` in
-   `~/.san/providers.json`.
+   `~/.config/san/providers.json`.
 2. This provider's cached model listing, which the model data under it fills
-   in (models.dev, San's own corrections, then `~/.san/models.json`).
+   in (models.dev, San's own corrections, then `~/.config/san/models.json`).
 3. The largest window cached for the same model ID under any provider.
 
 ## Setting them by hand
@@ -47,7 +47,7 @@ In order, first hit wins (`llm.Store.EffectiveContextWindow`):
 ```
 
 Use the vendor's figures as published. To correct a model for every session,
-`~/.san/models.json` takes the models.dev shape, keyed by vendor:
+`~/.config/san/models.json` takes the models.dev shape, keyed by vendor:
 
 ```json
 { "openai": { "models": { "<model-id>": { "limit": { "context": 1050000, "output": 128000 } } } } }

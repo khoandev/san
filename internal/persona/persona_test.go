@@ -156,7 +156,7 @@ func TestRegistry_ProjectOverridesUser(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	writeFile(t, filepath.Join(home, ".san", "personas", "ml", "settings.json"),
+	writeFile(t, filepath.Join(home, ".config", "san", "personas", "ml", "settings.json"),
 		`{"description":"user-level ml"}`)
 	writeFile(t, filepath.Join(cwd, ".san", "personas", "ml", "settings.json"),
 		`{"description":"project-level ml"}`)
@@ -177,7 +177,7 @@ func TestRegistry_ProjectOverridesUser(t *testing.T) {
 func TestRegistry_ListDefaultFirst(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	writeFile(t, filepath.Join(home, ".san", "personas", "zeta", "settings.json"), `{"description":"z"}`)
+	writeFile(t, filepath.Join(home, ".config", "san", "personas", "zeta", "settings.json"), `{"description":"z"}`)
 
 	r := NewRegistry("")
 	list := r.List()
@@ -192,7 +192,7 @@ func TestRegistry_ListDefaultFirst(t *testing.T) {
 func TestRegistry_LoadDirSkipsDefaultName(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	writeFile(t, filepath.Join(home, ".san", "personas", "default", "settings.json"), `{"description":"reserved"}`)
+	writeFile(t, filepath.Join(home, ".config", "san", "personas", "default", "settings.json"), `{"description":"reserved"}`)
 
 	r := NewRegistry("")
 	got, _ := r.Get("default")
@@ -233,7 +233,7 @@ func TestIsPersonaFile(t *testing.T) {
 	t.Setenv("HOME", home)
 
 	inside := []string{
-		filepath.Join(home, ".san", "personas", "ml", "system", "identity.md"),
+		filepath.Join(home, ".config", "san", "personas", "ml", "system", "identity.md"),
 		filepath.Join(cwd, ".san", "personas", "go", "settings.json"),
 		filepath.Join(cwd, ".san", "personas", "go", "skills", "x", "SKILL.md"),
 	}
@@ -244,8 +244,8 @@ func TestIsPersonaFile(t *testing.T) {
 	}
 
 	outside := []string{
-		filepath.Join(home, ".san", "identities", "ml.md"),    // identities are no longer loaded
-		filepath.Join(cwd, "personas", "go", "settings.json"), // not under .san
+		filepath.Join(home, ".config", "san", "identities", "ml.md"), // identities are no longer loaded
+		filepath.Join(cwd, "personas", "go", "settings.json"),        // not under .san
 		"",
 	}
 	for _, p := range outside {
@@ -259,7 +259,7 @@ func TestRegistry_Validate(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 
-	writeFile(t, filepath.Join(home, ".san", "personas", "ml", "settings.json"), `{"description":"ml"}`)
+	writeFile(t, filepath.Join(home, ".config", "san", "personas", "ml", "settings.json"), `{"description":"ml"}`)
 
 	r := NewRegistry("")
 
@@ -311,7 +311,7 @@ func TestEnsureUserDir_IsIdempotent(t *testing.T) {
 	if err := EnsureUserDir(); err != nil {
 		t.Fatalf("EnsureUserDir first call: %v", err)
 	}
-	readme := filepath.Join(home, ".san", "personas", "README.md")
+	readme := filepath.Join(home, ".config", "san", "personas", "README.md")
 	custom := []byte("user-edited README\n")
 	if err := os.WriteFile(readme, custom, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)

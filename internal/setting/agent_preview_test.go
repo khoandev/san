@@ -50,7 +50,7 @@ func TestSaveAgentPreviewLines(t *testing.T) {
 		if err := SaveAgentPreviewLines(n); err != nil {
 			t.Fatal(err)
 		}
-		saved, err := NewLoader().LoadFile(filepath.Join(home, ".san", "settings.json"))
+		saved, err := NewLoader().LoadFile(filepath.Join(home, ".config", "san", "settings.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

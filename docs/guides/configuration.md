@@ -4,7 +4,7 @@
 
 - **Shell:** `SAN_SHELL` (name/path) → Unix `$SHELL` (Bash/zsh) → Bash (Unix) or PowerShell (Windows, `pwsh` first). Invalid overrides fail; unsupported/unavailable preferences warn and fall back. Windows also offers Git Bash via `/tools`.
 - **Zsh:** Unix only; uses `-f` and the `Bash` tool/rule name. Complex or native syntax requires review; Autopilot can review it unless a human-only safety check applies.
-- **Model catalog:** model lineups, context windows, and prices refresh daily from models.dev. Set `SAN_DISABLE_MODEL_REFRESH=1` to skip refreshes; override values in `~/.san/models.json`. [Source](https://models.dev)
+- **Model catalog:** model lineups, context windows, and prices refresh daily from models.dev. Set `SAN_DISABLE_MODEL_REFRESH=1` to skip refreshes; override values in `~/.config/san/models.json`. [Source](https://models.dev)
 
 ## Credentials
 
@@ -37,8 +37,9 @@ Anthropic and Google also support Vertex AI. For Google, use
 
 ## Config files and layout
 
-User configuration lives in `~/.san/`; project configuration in `.san/` overrides
-it. Project instructions load from `~/.san/AGENTS.md`, repository-to-working-directory
+User configuration lives in `~/.config/san/`; project configuration in `.san/` overrides
+it. Move an existing `~/.san` with `mv ~/.san ~/.config/san`. Project instructions
+load from `~/.config/san/AGENTS.md`, repository-to-working-directory
 `AGENTS.md` files (nearest wins), and the root's git-ignored `AGENTS.local.md`.
 
 | File or directory | Purpose | Scope |
@@ -79,7 +80,7 @@ Configuration is loaded from multiple files at different scopes. Higher-priority
 | Priority | File |
 |----------|------|
 | 1 | `~/.claude/settings.json` (Claude user compat) |
-| 2 | `~/.san/settings.json` (San user) |
+| 2 | `~/.config/san/settings.json` (San user) |
 | 3 | `./.claude/settings.json` (Claude project compat) |
 | 4 | `./.san/settings.json` (San project) |
 | 5 | `./.claude/settings.local.json` |
@@ -112,7 +113,7 @@ registration itself does not grant trust or restore historical authorizations.
 ### Model selection
 
 - `Enter` saves to `<project>/.san/providers.json`, or seeds
-  `~/.san/providers.json` if no user default exists.
+  `~/.config/san/providers.json` if no user default exists.
 - `Ctrl+G` sets the highlighted model as the user default, keeping project
   overrides unchanged. Project scope is the checkout, or the cwd outside Git.
 - The picker opens on the model in use. Each row shows the reasoning level that
@@ -151,7 +152,7 @@ registration itself does not grant trust or restore historical authorizations.
 
 Optional plain-text Git row beneath the normal status line; defaults to `false`.
 Set it in `/settings` → Appearance → STATUS BAR → Git information: Left / Right
-previews Off / On; Enter saves to `~/.san/settings.json`. Project/local settings
+previews Off / On; Enter saves to `~/.config/san/settings.json`. Project/local settings
 can override this preference.
 
 ```text
@@ -189,7 +190,7 @@ Agent title. `0` hides the preview; expanded views still show the full content.
 This preference is independent of `bashPreviewLines` and does not change the
 compact background tracker. Set it in `/settings` → Appearance → AGENT OUTPUT →
 Agent preview; Left / Right adjusts the count and Enter saves to
-`~/.san/settings.json`. Changes affect subsequent rendering, not already-committed
+`~/.config/san/settings.json`. Changes affect subsequent rendering, not already-committed
 native scrollback.
 
 ### `thinkingDisplay`
@@ -223,7 +224,7 @@ as it was drawn. There is no `ctrl+o`-style expansion of a collapsed block for
 the same reason.
 
 Set it from `/settings` → Appearance → THINKING, or directly in
-`~/.san/settings.json`.
+`~/.config/san/settings.json`.
 
 ## UI Interactions
 
@@ -338,8 +339,8 @@ func TestConfig_EnabledPlugins_ActivatesPlugin(t *testing.T) {
 mkdir -p /tmp/cfg_test/.san
 
 # User-level env var (backup existing)
-cp ~/.san/settings.json ~/.san/settings.json.bak 2>/dev/null || true
-cat > ~/.san/settings.json << 'EOF'
+cp ~/.config/san/settings.json ~/.config/san/settings.json.bak 2>/dev/null || true
+cat > ~/.config/san/settings.json << 'EOF'
 {"env": {"SCOPE": "user"}}
 EOF
 
@@ -418,6 +419,6 @@ cat /tmp/cfg_hook.txt
 
 tmux send-keys -t t_cfg C-c
 tmux kill-session -t t_cfg
-mv ~/.san/settings.json.bak ~/.san/settings.json 2>/dev/null || true
+mv ~/.config/san/settings.json.bak ~/.config/san/settings.json 2>/dev/null || true
 rm -rf /tmp/cfg_test /tmp/cfg_hook.txt
 ```

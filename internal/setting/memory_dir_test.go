@@ -30,7 +30,7 @@ func TestMemoryStoreFor(t *testing.T) {
 	}
 	oldUserDir := filepath.Join(home, "notes")
 	writeFile(t, filepath.Join(oldUserDir, "MEMORY.md"), "Legacy notes")
-	writeFile(t, filepath.Join(home, ".san", "settings.json"), `{"autoMemoryDirectory": "~/notes"}`)
+	writeFile(t, filepath.Join(home, ".config", "san", "settings.json"), `{"autoMemoryDirectory": "~/notes"}`)
 	writeFile(t, filepath.Join(repo, ".san", "settings.json"), `{"autoMemoryDirectory": "/tmp/untrusted"}`)
 	if err := TrustWorkspace(repo); err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestSaveWritesNoEmptyBlocks(t *testing.T) {
 	if err := SaveAutoMemory(t.TempDir(), false, ScopeUser); err != nil {
 		t.Fatal(err)
 	}
-	got, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+	got, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

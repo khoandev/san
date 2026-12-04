@@ -92,5 +92,5 @@ Sets the mission running, turns Answer and Continue on with no limit, and starts
 ```
 
 The mission, its state and an inline system prompt are per session and never
-written here; presets (`~/.san/autopilot/<name>.json`) carry them across
+written here; presets (`~/.config/san/autopilot/<name>.json`) carry them across
 sessions, without the state.

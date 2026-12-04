@@ -58,7 +58,7 @@ func ResetDefaultRegistry()          // test-only
   - **Built-ins** registered from `builtin/` subpackage at init.
   - **Dynamic** — `DynamicProviders` callbacks returning `Info` slices
     (used by skill/agent slash-command surfaces).
-  - **Custom** — markdown files under `~/.san/commands/` and
+  - **Custom** — markdown files under `~/.config/san/commands/` and
     `<project>/.san/commands/`, plus plugin-scoped paths returned by
     `PluginCommandPaths`.
 - `Info` carries name and description; built-ins also carry their `/help`

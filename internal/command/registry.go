@@ -96,15 +96,15 @@ func ParseCommand(input string) (cmd string, args string, isCmd bool) {
 type commandScope int
 
 const (
-	scopeUser          commandScope = iota // ~/.san/commands/
-	scopeUserPlugin                        // ~/.san/plugins/*/commands/
+	scopeUser          commandScope = iota // ~/.config/san/commands/
+	scopeUserPlugin                        // ~/.config/san/plugins/*/commands/
 	scopeProjectPlugin                     // .san/plugins/*/commands/
 	scopeProject                           // .san/commands/
 	scopeBuiltin                           // embedded in the binary (internal/command/prompts/)
 )
 
 // CustomCommand represents a user-defined slash command from
-// ~/.san/commands/, .san/commands/, or a plugin's commands/ directory.
+// ~/.config/san/commands/, .san/commands/, or a plugin's commands/ directory.
 // Unlike active skills, custom commands are never injected into the system
 // prompt — they only execute when the user explicitly invokes /name.
 type CustomCommand struct {
@@ -325,17 +325,16 @@ func appendBuiltinPromptCommands(cmds []CustomCommand) []CustomCommand {
 }
 
 // loadCustomCommandsFromDisk loads custom commands from all sources in priority order:
-// 1. ~/.san/commands/        (user level, lowest priority)
-// 2. ~/.san/plugins/*/commands/ (user-plugin)
+// 1. ~/.config/san/commands/        (user level, lowest priority)
+// 2. ~/.config/san/plugins/*/commands/ (user-plugin)
 // 3. .san/plugins/*/commands/   (project-plugin)
 // 4. .san/commands/          (project level, highest priority)
 // Higher-priority commands override lower-priority ones with the same full name.
 func (s *Registry) loadCustomCommandsFromDisk() []CustomCommand {
 	cmdMap := make(map[string]CustomCommand)
 
-	homeDir, _ := os.UserHomeDir()
-	if homeDir != "" {
-		userDir := filepath.Join(confdir.Dir(homeDir), "commands")
+	if dir := confdir.UserDir(); dir != "" {
+		userDir := filepath.Join(dir, "commands")
 		for _, pc := range loadCommandsFromDir(userDir, "", scopeUser) {
 			cmdMap[pc.FullName()] = pc
 		}

@@ -33,7 +33,7 @@ func TestCredentialsReloadRotatedTokens(t *testing.T) {
 	// secret-store cache unchanged.
 	fresh := codexBlob{AccessToken: "fresh", RefreshToken: "r2", AccountID: "account", IDToken: "id"}
 	raw, _ = json.Marshal(map[string]string{"OPENAI_CHATGPT_AUTH": credentialJSON(t, fresh)})
-	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), ".san", "secrets.json"), raw, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), ".config", "san", "secrets.json"), raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	c, found, err := (credentials{}).Load(codexVendor)
@@ -86,7 +86,7 @@ func TestEnvironmentCredentialBootstrapsButDoesNotShadowRotation(t *testing.T) {
 func TestCredentialsReportUnreadableStore(t *testing.T) {
 	isolateCredentials(t)
 	_ = secret.Default()
-	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), ".san", "secrets.json"), []byte("{broken"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(os.Getenv("HOME"), ".config", "san", "secrets.json"), []byte("{broken"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := (credentials{}).Load(codexVendor); err == nil {

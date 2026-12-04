@@ -49,7 +49,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Relevant output. Run with `SAN_DEBUG=1` and attach `~/.san/debug.log` if useful.
+        Relevant output. Run with `SAN_DEBUG=1` and attach `~/.config/san/debug.log` if useful.
         ⚠️ **Redact API keys, tokens, and any other secrets** before pasting — this issue is public.
       render: shell
     validations:

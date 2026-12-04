@@ -96,7 +96,7 @@ func TestTrustOverridesAndHome(t *testing.T) {
 	if !IsWorkspaceTrusted(dir) {
 		t.Error("session trust not honored")
 	}
-	if data, _ := os.ReadFile(filepath.Join(home, ".san", "trust.json")); strings.Contains(string(data), dir) {
+	if data, _ := os.ReadFile(filepath.Join(home, ".config", "san", "trust.json")); strings.Contains(string(data), dir) {
 		t.Error("session trust must not be persisted")
 	}
 	t.Setenv("SAN_TRUST_WORKSPACE", "1")

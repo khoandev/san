@@ -33,7 +33,7 @@ func TestConfigSourceFromFilePath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("UserHomeDir() error = %v", err)
 	}
-	userPath := filepath.Join(homeDir, ".san", "mcp.json")
+	userPath := filepath.Join(homeDir, ".config", "san", "mcp.json")
 	if got := configSourceFromFilePath(userPath); got != "user_settings" {
 		t.Fatalf("unexpected user source: %q", got)
 	}

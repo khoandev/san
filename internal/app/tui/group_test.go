@@ -137,7 +137,7 @@ func TestAHoldingMembersMessagesRideOnTheNextInput(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = group.Leave() })
 	home, _ := os.UserHomeDir()
-	inbox := filepath.Join(home, ".san", "groups", "shop", "migrate.inbox")
+	inbox := filepath.Join(home, ".config", "san", "groups", "shop", "migrate.inbox")
 	msg := group.Message{From: "api", To: "migrate", Content: "run 0043 next", SentAt: time.Now()}
 	if err := atomicfile.WriteJSON(filepath.Join(inbox, "1-api.json"), msg, 0o600); err != nil {
 		t.Fatal(err)

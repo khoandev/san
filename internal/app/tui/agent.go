@@ -6,7 +6,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"os"
 	"slices"
 	"strings"
 	"time"
@@ -636,8 +635,8 @@ func (m *model) configureFlowPaths() {
 		return
 	}
 	dirs := []string{flow.DefinitionDir(confdir.Dir(m.env.CWD))}
-	if home, _ := os.UserHomeDir(); home != "" {
-		dirs = append(dirs, flow.DefinitionDir(confdir.Dir(home)))
+	if userDir := confdir.UserDir(); userDir != "" {
+		dirs = append(dirs, flow.DefinitionDir(userDir))
 	}
 	m.features.Flow.SetSearchPaths(dirs)
 }

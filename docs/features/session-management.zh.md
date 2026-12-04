@@ -46,7 +46,7 @@ Project  (每个 Git 仓库一个；Git 之外每个目录一个)
 | Git 外 | 精确的规范化启动目录；不向上查找祖先。 | 同一目录 |
 
 路径取绝对路径、解析符号链接、保留大小写，与信任检查使用同一套规范化。项目目录为
-`~/.san/projects/<hash(kind + key)>/`，其中 `project.json` 记录键和显示名；它只是描述信息，
+`~/.config/san/projects/<hash(kind + key)>/`，其中 `project.json` 记录键和显示名；它只是描述信息，
 不是身份注册表。因此仓库移动后得到新项目；关联旧项目须显式命令，绝不自动进行。
 
 每个会话在创建时固定 `project`、`workspace` 和 `initial_cwd`。当前工作目录是会话状态
@@ -64,7 +64,7 @@ Project  (每个 Git 仓库一个；Git 之外每个目录一个)
 ## 存储布局
 
 ```text
-~/.san/projects/<project>/
+~/.config/san/projects/<project>/
   project.json                     键、显示名
   sessions/<sid>/                  一个会话的全部权威数据
     events.jsonl                   事件（sdk-go 批次模式）

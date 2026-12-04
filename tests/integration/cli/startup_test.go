@@ -157,7 +157,7 @@ func TestNonInteractivePrintMode(t *testing.T) {
 	bin := buildBinary(t)
 
 	// Use an isolated HOME directory so that no providers.json from
-	// ~/.san/providers.json is picked up, and unset all API key env vars so
+	// ~/.config/san/providers.json is picked up, and unset all API key env vars so
 	// no provider can be initialised via environment.
 	isolatedHome := t.TempDir()
 	env := filteredEnv(

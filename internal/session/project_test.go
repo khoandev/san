@@ -235,7 +235,7 @@ func TestProjectIDIsDerivedFromPlaceNotFromRegistry(t *testing.T) {
 	if err != nil || json.Unmarshal(data, &saved) != nil || saved.Kind != "directory" || saved.Key != a.Key || saved.Name != filepath.Base(a.Workspace) {
 		t.Fatalf("description: %+v %v", saved, err)
 	}
-	home := filepath.Dir(filepath.Dir(filepath.Dir(a.Root)))
+	home := filepath.Dir(filepath.Dir(a.Root))
 	if err := os.WriteFile(path, []byte("garbage"), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -134,7 +134,7 @@ Personas are scanned from two roots, project overriding user on name collision �
 mirroring how skills already resolve scope:
 
 ```
-~/.san/personas/<name>/      ← user level
+~/.config/san/personas/<name>/      ← user level
 .san/personas/<name>/        ← project level (overrides user)
 ```
 
@@ -191,7 +191,7 @@ merger; the two selections apply in-memory while the persona is active.
 The load order (lowest → highest, see `internal/setting/settings.go`):
 
 ```
-~/.claude → ~/.san → .claude → .san → *.local.json → [PERSONA] → env/CLI → managed
+~/.claude → ~/.config/san → .claude → .san → *.local.json → [PERSONA] → env/CLI → managed
                                                           ▲
                                           persona overlay: overrides all config files,
                                           below explicit CLI args and managed (immutable)
@@ -259,7 +259,7 @@ config change never looks like it "did nothing".
 **Discovery & load** — on startup, cwd change, or switch:
 ```
 persona.Registry.Reload(cwd)
-  ├─ scan ~/.san/personas/*/      (user)
+  ├─ scan ~/.config/san/personas/*/      (user)
   └─ scan <cwd>/.san/personas/*/  (project, overrides user)
         → per dir: parse system/*.md, skills/*/SKILL.md, settings.json
         → Registry: map[name]*Persona
@@ -302,7 +302,7 @@ plain alias of `/persona`.
 
 | # | Decision | Choice | Rationale |
 |---|---|---|---|
-| D1 | Directory & skills subdir | `~/.san/personas/` + `.san/personas/`, subdir `skills/` (no dot) | consistent with `.san/skills`; reuses the skill loader's `<scope>/skills/` scan |
+| D1 | Directory & skills subdir | `~/.config/san/personas/` + `.san/personas/`, subdir `skills/` (no dot) | consistent with `.san/skills`; reuses the skill loader's `<scope>/skills/` scan |
 | D2 | One "who San is" mechanism | persona, not a separate identity feature | one concept, one command |
 | D3 | Persona skill state | in-memory, persona-lifetime (not `skills.json`) | clean switch; no pollution of global toggles |
 | D4 | System prompt parts | 4: `identity` / `behavior` / `rules` / `environment` | first-principles who/how/what-rules/where |

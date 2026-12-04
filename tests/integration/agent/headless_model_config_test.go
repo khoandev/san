@@ -41,19 +41,21 @@ func TestHeadlessAgentLoadsConfiguredWorkerModel(t *testing.T) {
 			t.Setenv("HOME", home)
 			t.Setenv("USERPROFILE", home)
 			t.Chdir(cwd)
-			for dir, model := range map[string]string{home: tc.userModel, cwd: tc.projectModel} {
-				if model == "" {
+			for _, sc := range []struct{ configDir, model string }{
+				{filepath.Join(home, ".config", "san"), tc.userModel},
+				{filepath.Join(cwd, ".san"), tc.projectModel},
+			} {
+				if sc.model == "" {
 					continue
 				}
-				configDir := filepath.Join(dir, ".san")
-				if err := os.MkdirAll(configDir, 0o700); err != nil {
+				if err := os.MkdirAll(sc.configDir, 0o700); err != nil {
 					t.Fatal(err)
 				}
-				data, err := json.Marshal(map[string]string{"subagentModel": model})
+				data, err := json.Marshal(map[string]string{"subagentModel": sc.model})
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(configDir, "settings.json"), data, 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(sc.configDir, "settings.json"), data, 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

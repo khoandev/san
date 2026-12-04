@@ -40,7 +40,7 @@ San is a CLI tool that:
 
 - Reads and writes files to your local filesystem
 - Sends prompts and code context to LLM providers (Anthropic, OpenAI, Google)
-- Stores session transcripts locally in `~/.san/`
+- Stores session transcripts locally in `~/.config/san/`
 
 **Do not** use San with untrusted extensions, MCP servers, or hooks
 without auditing them first.

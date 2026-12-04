@@ -63,7 +63,7 @@ func Load(cwd string, plugins []PluginAgentPath) (*Registry, error) {
 // Note: .claude/plugins/ loading is removed - plugins are handled by the plugin system.
 // Priority when the same agent name appears in several locations:
 //  1. .san/agents/*.md (project level, preferred)
-//  2. ~/.san/agents/*.md (user level, preferred)
+//  2. ~/.config/san/agents/*.md (user level, preferred)
 //  3. .claude/agents/*.md (project level, Claude Code compatible)
 //  4. ~/.claude/agents/*.md (user level, Claude Code compatible)
 //  5. Plugin agent paths
@@ -85,7 +85,7 @@ func (r *Registry) loadAgents(cwd string, plugins []PluginAgentPath) {
 
 	priorityOrdered := []agentSearchPath{
 		{path: filepath.Join(confdir.Dir(cwd), "agents")},
-		{path: filepath.Join(confdir.Dir(homeDir), "agents")},
+		{path: filepath.Join(confdir.UserDir(), "agents")},
 		{path: filepath.Join(cwd, ".claude", "agents")},
 		{path: filepath.Join(homeDir, ".claude", "agents")},
 	}
@@ -222,8 +222,9 @@ func parseAgentFile(filePath string) (*AgentConfig, error) {
 	if config.Source == "" {
 		homeDir, _ := os.UserHomeDir()
 		switch {
-		case strings.HasPrefix(filePath, filepath.Join(confdir.Dir(homeDir), "agents")),
-			strings.HasPrefix(filePath, filepath.Join(homeDir, ".claude", "agents")):
+		case strings.HasPrefix(filePath, filepath.Join(confdir.UserDir(), "agents")):
+			fallthrough
+		case strings.HasPrefix(filePath, filepath.Join(homeDir, ".claude", "agents")):
 			config.Source = "user"
 		default:
 			config.Source = "project"

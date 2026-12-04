@@ -95,27 +95,31 @@ func NewStore() (*Store, error) {
 // NewStoreForCwd opens the user store and the current checkout's model override.
 // Outside Git, the project is cwd itself. Missing files are a first run.
 func NewStoreForCwd(cwd string) (*Store, error) {
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return nil, err
+	configDir := confdir.UserDir()
+	if configDir == "" {
+		return nil, fmt.Errorf("failed to determine config directory")
 	}
-
-	if real, err := filepath.EvalSymlinks(homeDir); err == nil {
-		homeDir = real
-	}
-	configDir := confdir.Dir(homeDir)
 	if err := os.MkdirAll(configDir, 0o755); err != nil {
 		return nil, err
 	}
 
 	store := &Store{path: filepath.Join(configDir, "providers.json")}
 	if cwd != "" {
-		store.projectPath, err = projectModelPath(cwd)
+		projectPath, err := projectModelPath(cwd)
 		if err != nil {
 			return nil, err
 		}
-		if store.projectPath == store.path {
-			store.projectPath = ""
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			if real, err := filepath.EvalSymlinks(home); err == nil {
+				home = real
+			}
+			// Running in the home directory is not a project override.
+			if projectPath == filepath.Join(confdir.Dir(home), "providers.json") {
+				projectPath = ""
+			}
+		}
+		if projectPath != store.path {
+			store.projectPath = projectPath
 		}
 	}
 	if err := store.load(); err != nil {

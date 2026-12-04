@@ -4,7 +4,6 @@ package tui
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
 	"go.uber.org/zap"
@@ -238,14 +237,9 @@ func (m *model) initTaskStorage(sessionID string) {
 	if m.features.Tracker.StorageDir() != "" {
 		return
 	}
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		log.Logger().Warn("failed to get home directory for task storage", zap.Error(err))
-		return
-	}
 	taskListID := setting.Getenv("TASK_LIST_ID")
 	if taskListID != "" {
-		dir := task.ListDir(homeDir, taskListID)
+		dir := task.ListDir(taskListID)
 		m.setTrackerStorageDir(dir)
 		m.setTaskOutputDir(dir)
 		return
@@ -253,7 +247,7 @@ func (m *model) initTaskStorage(sessionID string) {
 	if sessionID == "" {
 		return
 	}
-	dir := task.ListDir(homeDir, sessionID)
+	dir := task.ListDir(sessionID)
 	m.setTrackerStorageDir(dir)
 	m.setTaskOutputDir(dir)
 }

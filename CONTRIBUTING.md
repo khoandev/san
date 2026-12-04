@@ -72,7 +72,7 @@ documented in [`docs/packages/session.md`](docs/packages/session.md).
 
 ```bash
 SAN_DEBUG=1 ./san
-# Logs written to ~/.san/debug.log
+# Logs written to ~/.config/san/debug.log
 ```
 
 ## How to Contribute

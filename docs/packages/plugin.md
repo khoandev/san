@@ -78,7 +78,7 @@ func ResetDefaultRegistry()           // test-only
 
 - `Registry` (`registry.go`) — `Plugin` map keyed by name, enable state
   per scope (user / project).
-- `loader.go` — discovers `.san/plugins/`, `~/.san/plugins/`,
+- `loader.go` — discovers `.san/plugins/`, `~/.config/san/plugins/`,
   `.claude/plugins/`, `~/.claude/plugins/`.
 - `installer.go` — install/uninstall logic, dependency check, version
   pin (~13 KB).
@@ -104,7 +104,7 @@ what is cloned on disk.
 ```mermaid
 flowchart TD
     A["/plugin → Marketplaces → Add"] --> B["AddGitHub / AddDirectory<br/>record source in known_marketplaces.json"]
-    B --> C["Sync: git clone --depth 1<br/>→ ~/.san/plugins/marketplaces/&lt;id&gt;"]
+    B --> C["Sync: git clone --depth 1<br/>→ ~/.config/san/plugins/marketplaces/&lt;id&gt;"]
     C --> D{"marketplace.json<br/>has plugins[] ?"}
     D -- yes --> E["MarketplacePlugins:<br/>declared plugins (manifest)"]
     D -- no --> F["scan vendored subdirs<br/>(fallback)"]
@@ -132,7 +132,7 @@ flowchart TD
 | `git-subdir` | `{"source":"git-subdir","url":"…","path":"sub/dir"}` | a subdirectory of that repo |
 | `npm` | `{"source":"npm","package":"@scope/p"}` | npm (parsed; install not yet supported) |
 
-**Scope → install dir:** user → `~/.san/plugins/cache/`, project →
+**Scope → install dir:** user → `~/.config/san/plugins/cache/`, project →
 `.san/plugins/`, local → `.san/plugins-local/`. Enable state lives in
 the scope's `settings.json` under `enabledPlugins`.
 

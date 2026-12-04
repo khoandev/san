@@ -29,7 +29,7 @@ func TestGeneralPanelAutoUpdateOffPersistsExplicitFalse(t *testing.T) {
 		t.Fatalf("got %#v, want AutoUpdateSavedMsg{On:false}", got)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(home, ".san", "settings.json"))
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
