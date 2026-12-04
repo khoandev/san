@@ -464,7 +464,7 @@ func TestEveryRegisteredVendorResolves(t *testing.T) {
 		if e.vendorID == "" {
 			continue // the user-defined endpoint has no catalog row
 		}
-		vendor, ok := catalog.Find(e.vendorID)
+		vendor, ok := findVendor(e.vendorID)
 		if !ok {
 			t.Errorf("%s: no catalog vendor %q", providerName(e.meta), e.vendorID)
 			continue
@@ -475,6 +475,27 @@ func TestEveryRegisteredVendorResolves(t *testing.T) {
 		if _, shown := vendorDisplays[e.meta.Provider]; !shown {
 			t.Errorf("%s: no display row", providerName(e.meta))
 		}
+	}
+}
+
+// TestOpenCodeZenNeedsNoCredential pins the free tier's public credential: the
+// row is usable with nothing in the environment, while a keyed vendor is not.
+func TestOpenCodeZenNeedsNoCredential(t *testing.T) {
+	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("OPENAI_API_KEY", "")
+
+	meta, ok := GetMeta(OpenCodeZen, AuthAPIKey)
+	if !ok {
+		t.Fatal("OpenCode Zen is not registered")
+	}
+	if !meta.Keyless {
+		t.Fatal("OpenCode Zen does not declare its public credential")
+	}
+	if !IsReady(meta) {
+		t.Fatal("OpenCode Zen is not ready without a key")
+	}
+	if IsReady(Meta{Provider: OpenAI, AuthMethod: AuthAPIKey, EnvVars: []string{"OPENAI_API_KEY"}}) {
+		t.Fatal("a keyed vendor reported ready with no key")
 	}
 }
 
@@ -603,7 +624,7 @@ func TestEveryModelInTheDataStatesItsWindow(t *testing.T) {
 		if e.vendorID == "" {
 			continue // the user-defined endpoint ships no models
 		}
-		vendor, ok := catalog.Find(e.vendorID)
+		vendor, ok := findVendor(e.vendorID)
 		if !ok {
 			t.Errorf("%s: no catalog vendor %q", providerName(e.meta), e.vendorID)
 			continue

@@ -3,6 +3,12 @@
 All notable changes to San are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+- Add the OpenCode Zen provider, including its keyless free tier: identity
+  headers, the `filePath` Read schema, and the client's TLS fingerprint
+
 ## [v1.25.9] - 2026-12-04
 
 ### Added

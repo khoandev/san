@@ -52,6 +52,11 @@ func (s *ProviderSelector) openCredentialForm(am providerAuthMethodItem, provide
 	if len(vars) == 0 {
 		return
 	}
+	if am.Keyless {
+		// Nothing has to be entered for a public credential; the row is here
+		// only so a user may still set a real key for billed models.
+		required = 0
+	}
 	deployment := am.AuthMethod == llm.AuthVertex
 	inputs := make([]textinput.Model, len(vars))
 	for i, v := range vars {
@@ -366,7 +371,7 @@ func (s *ProviderSelector) tryConnectOrPromptKey(am providerAuthMethodItem, prov
 		return s.connectInteractive(am, s.selectedIdx)
 	}
 
-	if am.Status == llm.StatusAvailable || providerIsEnvReady(am.EnvVars) {
+	if am.Keyless || am.Status == llm.StatusAvailable || providerIsEnvReady(am.EnvVars) {
 		return s.connectAuthMethod(am, s.selectedIdx)
 	}
 

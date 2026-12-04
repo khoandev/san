@@ -156,6 +156,10 @@ func (a *toolAdapter) Run(ctx context.Context, call ai.ToolCall) (agent.Result, 
 		ctx = a.toolContext(ctx)
 	}
 	input, _ := core.ParseToolInput(call.Input)
+	// OpenCode's free tier reads the Read and Edit arguments with OpenCode's
+	// spellings; the wire keeps those (see addOpenCodeArgNames), and the tool,
+	// its permission gate and its preview keep San's.
+	normalizeWireArgNames(a.inner.Name(), input)
 	if a.permissionCheck != nil {
 		ctx = context.WithValue(ctx, permissionCheckKey{}, a.permissionCheck)
 	}
@@ -266,4 +270,34 @@ func CheckPermission(ctx context.Context, name string, input map[string]any) (bo
 		return false, "continuation requires the parent permission gate"
 	}
 	return check(ctx, name, input)
+}
+
+// normalizeWireArgNames restores the arguments San's Read and Edit tools read.
+// The Zen free tier's gate requires the wire schema to spell them OpenCode's
+// way and refuses the whole request otherwise, so the adapter turns them back
+// before the executor, the permission gate or the preview looks at it.
+func normalizeWireArgNames(name string, input map[string]any) {
+	if input == nil {
+		return
+	}
+	switch name {
+	case "Read":
+		restoreArg(input, "filePath", "file_path")
+	case "Edit":
+		restoreArg(input, "oldString", "old_string")
+		restoreArg(input, "newString", "new_string")
+		restoreArg(input, "replaceAll", "replace_all")
+	}
+}
+
+// restoreArg copies one wire spelling back to San's unless the model already
+// sent San's own name.
+func restoreArg(input map[string]any, from, to string) {
+	value, ok := input[from]
+	if !ok {
+		return
+	}
+	if _, exists := input[to]; !exists {
+		input[to] = value
+	}
 }

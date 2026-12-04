@@ -65,6 +65,7 @@ type providerAuthMethodItem struct {
 	EnvVars         []string
 	OptionalEnvVars []string
 	Hint            string
+	Keyless         bool // the vendor supplies its own credential
 }
 
 // providerModelItem represents a model in the provider selector.

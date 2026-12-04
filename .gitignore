@@ -36,3 +36,4 @@ CLAUDE.local.md
 AGENTS.local.md
 .autodev/
 /layercheck
+tmp*

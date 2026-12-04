@@ -481,6 +481,13 @@ func (a *agent) preInfer(_ context.Context, inf *sdkagent.Inference) error {
 	if inference.Options != nil {
 		inf.Options = append(inf.Options, inference.Options()...)
 	}
+	// The wire shape is settled last, over everything the loop just decided:
+	// one vendor reads the system prompt and the tool roster before it reads
+	// the credential, and a shaper that ran before the prompt was rendered
+	// would be shaping a prompt nobody sends.
+	if inference.Shape != nil {
+		inf.System, inf.Tools = inference.Shape(inf.System, inf.Tools)
+	}
 	a.measured.sending(len(inf.Messages))
 	return nil
 }

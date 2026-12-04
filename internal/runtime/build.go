@@ -193,6 +193,12 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		cwd := p.CWD
 		cwdFunc = func() string { return cwd }
 	}
+	// The two pieces of wire identity a vendor may need: which conversation
+	// this is, and where it is being answered. Both are no-ops for every
+	// provider that does not put them on the wire, and both are read per turn,
+	// so a directory change lands on the next inference.
+	client.SetSessionID(p.SessionID)
+	client.SetWorkingDir(cwdFunc)
 
 	schemas := p.Schemas()
 	var adaptOpts []tool.AdaptOption
@@ -298,6 +304,7 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 			ResolveClient: client.TurnClient,
 			AdaptMessages: client.RequestMessages,
 			Options:       client.CallOptions,
+			Shape:         client.ShapeInference,
 		},
 		Compaction: core.CompactionConfig{
 			Budget:    client.ContextBudget,

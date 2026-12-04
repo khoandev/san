@@ -214,6 +214,11 @@ func GetProvidersWithStatus(store *Store) map[ProviderID][]AuthMethodStatus {
 // IsReady reports whether an auth method's credentials are in place, so it can
 // be shown as available to connect.
 func IsReady(meta Meta) bool {
+	// A keyless vendor supplies its own public credential, so nothing in the
+	// environment has to be set for it to be usable.
+	if meta.Keyless {
+		return true
+	}
 	// No env vars means the credential comes from an interactive sign-in (e.g.
 	// a ChatGPT subscription). Without stored credentials it is not ready —
 	// treat it as "not configured" rather than showing a misleading

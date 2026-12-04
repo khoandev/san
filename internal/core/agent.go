@@ -151,6 +151,10 @@ type InferenceConfig struct {
 	AppendContext func(messages []Message, retry bool) ([]Message, func() Event)
 	// Options returns live per-call settings, such as output cap and effort.
 	Options func() []ai.Option
+	// Shape settles the wire shape of one inference — the system prompt and
+	// the tool roster — for the vendor that reads them before it reads the
+	// credential. Nil sends both as the loop built them.
+	Shape func(system string, tools []ToolSchema) (string, []ToolSchema)
 }
 
 // CompactionConfig controls when and how the conversation is shortened.

@@ -25,6 +25,7 @@ Choose a provider in `/models`. OpenAI and GitHub Copilot also support subscript
 | Volcengine | `VOLCENGINE_API_KEY` |
 | Ollama | `OLLAMA_BASE_URL` (default `http://localhost:11434/v1`) |
 | Agnes-AI | `AGNESAI_API_KEY` |
+| OpenCode Zen | None for the free tier (`OPENCODE_API_KEY` optional) |
 | Exa search | None (default) |
 | Tavily search | `TAVILY_API_KEY` |
 | Brave search | `BRAVE_API_KEY` |

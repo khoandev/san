@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"errors"
+	"os"
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/hook"
@@ -44,6 +45,19 @@ func Completer(p llm.Provider, owner *session.Session) hook.RecordedLLMCompleter
 	return func(ctx context.Context, systemPrompt, userMessage, model string) (hook.LLMCompletion, error) {
 		scope := owner.Completion(session.PurposeHook)
 		c := llm.NewClient(p, model, 0)
+		// A hook answers for the session that owns it, and the working
+		// directory is still where this answer belongs — one vendor states it
+		// in the prompt.
+		if owner != nil {
+			c.SetSessionID(owner.ID())
+		}
+		c.SetWorkingDir(func() string {
+			dir, err := os.Getwd()
+			if err != nil {
+				return ""
+			}
+			return dir
+		})
 		resp, err := c.Complete(ctx, systemPrompt, []core.Message{core.UserMessage(userMessage, nil)}, nil, 4096, scope.Admission())
 		result := hook.LLMCompletion{Text: resp.Content.Text(), Finish: scope.FinishHook}
 		var admission *ai.AdmissionError
