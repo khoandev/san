@@ -146,6 +146,7 @@ registration itself does not grant trust or restore historical authorizations.
   "rtk": true,
   "macroCommands": false,
   "contextPruning": false,
+  "skillCommands": true,
   "thinkingDisplay": "collapsed",
   "bashPreviewLines": 3,
   "agentPreviewLines": 3
@@ -216,6 +217,15 @@ with `Edit`, `Write`, `Agent`, `Skill`, task, todo, and plan results. Shell
 calls are deduplicated only when the command is read-only; a
 [macro command](#macrocommands) qualifies only when every step is read-only.
 Turn off pruning when you prefer a stable prefix over the tokens it removes.
+
+### `skillCommands`
+
+Show enabled skills as slash commands in the command menu and `/help`; defaults
+to `false`. Set it in `/settings` → Appearance → COMMANDS → Skill commands:
+Left / Right previews Off / On; Enter saves. When off, skills stay out of
+autocomplete and the help listing, but `/skills` still manages them and typed
+skill names still run. The preference applies to the next slash command; no
+restart is needed.
 
 ### `bashPreviewLines`
 

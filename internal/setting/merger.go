@@ -43,6 +43,7 @@ func mergeSettings(base, overlay *Data) *Data {
 	result.RTK = coalescePtr(overlay.RTK, base.RTK)
 	result.MacroCommands = coalescePtr(overlay.MacroCommands, base.MacroCommands)
 	result.ContextPruning = coalescePtr(overlay.ContextPruning, base.ContextPruning)
+	result.SkillCommands = coalescePtr(overlay.SkillCommands, base.SkillCommands)
 	result.ThinkingDisplay = coalesce(overlay.ThinkingDisplay, base.ThinkingDisplay)
 	result.BashPreviewLines = coalescePtr(overlay.BashPreviewLines, base.BashPreviewLines)
 	result.AgentPreviewLines = coalescePtr(overlay.AgentPreviewLines, base.AgentPreviewLines)

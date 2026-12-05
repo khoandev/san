@@ -124,6 +124,10 @@ type Data struct {
 	// traffic before inference. Opt-out: on unless set false. Read via
 	// Settings.ContextPruning().
 	ContextPruning *bool `json:"contextPruning,omitempty"`
+	// SkillCommands lists enabled skills as slash commands in the command menu
+	// and /help. Opt-in: off unless set true. Read via
+	// Settings.SkillCommands().
+	SkillCommands *bool `json:"skillCommands,omitempty"`
 	// ThinkingDisplay selects how the model's reasoning is drawn: "full",
 	// "collapsed", or "hidden" (see the ThinkingDisplay* constants). Empty or
 	// unrecognized resolves to DefaultThinkingDisplay. Read via
@@ -457,6 +461,12 @@ func (s *Data) ShowGitBar() bool {
 // Nil (unset) resolves to off — a patched font is required, so this is opt-in.
 func (s *Data) NerdFontEnabled() bool {
 	return s != nil && s.NerdFont != nil && *s.NerdFont
+}
+
+// SkillCommandsEnabled reports whether enabled skills are listed as slash
+// commands. Nil (unset) resolves to off — the listing is opt-in.
+func (s *Data) SkillCommandsEnabled() bool {
+	return s != nil && s.SkillCommands != nil && *s.SkillCommands
 }
 
 // DefaultBashPreviewLines and MaxBashPreviewLines bound a shell row's output
@@ -877,6 +887,7 @@ func (s *Data) Clone() *Data {
 	dst.RTK = clonePtr(s.RTK)
 	dst.MacroCommands = clonePtr(s.MacroCommands)
 	dst.ContextPruning = clonePtr(s.ContextPruning)
+	dst.SkillCommands = clonePtr(s.SkillCommands)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
 	empty := NewData() // the maps are never nil on a clone

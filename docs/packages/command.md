@@ -57,7 +57,8 @@ func ResetDefaultRegistry()          // test-only
 - `registry.go` — combines three sources at query time:
   - **Built-ins** registered from `builtin/` subpackage at init.
   - **Dynamic** — `DynamicProviders` callbacks returning `Info` slices
-    (used by skill/agent slash-command surfaces).
+    (used by skill/agent slash-command surfaces). The skill provider returns
+    nothing while `skillCommands` is off, its default.
   - **Custom** — markdown files under `~/.config/san/commands/` and
     `<project>/.san/commands/`, plus plugin-scoped paths returned by
     `PluginCommandPaths`.

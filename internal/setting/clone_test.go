@@ -41,6 +41,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		RTK:                     &yes,
 		MacroCommands:           &no,
 		ContextPruning:          &yes,
+		SkillCommands:           &yes,
 		ThinkingDisplay:         ThinkingDisplayCollapsed,
 		BashPreviewLines:        &three,
 		AgentPreviewLines:       &three,
