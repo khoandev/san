@@ -75,6 +75,7 @@ Configuration and supporting capabilities:
 | Path | Layer | Responsibility |
 | --- | --- | --- |
 | `internal/setting` | `feature` | Settings loading, merge, permissions, workspace trust policy and state, operation mode, workdir, env. |
+| `internal/optimization` | `feature` | Session-local savings counters for the Optimization switches: RTK tokens, batched macro commands and pruned context tokens. |
 | `internal/setting/trust` | `feature` | Collects cross-feature trust findings for entrypoints; asks settings to trust clean workspaces for the session. |
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
 | `internal/search` | `feature` | Search provider implementations and factory. |

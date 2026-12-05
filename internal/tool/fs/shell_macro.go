@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/genai-io/san/internal/optimization"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -63,6 +64,7 @@ func (t *ShellTool) executeMacro(ctx context.Context, groups [][]string, options
 	for _, group := range groups {
 		items = append(items, t.runMacroGroup(ctx, group, options.timeout, cwd)...)
 	}
+	optimization.AddMacroCommands(len(items))
 
 	output := formatMacroResults(items)
 	output = truncateShellOutput(output)

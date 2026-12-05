@@ -143,6 +143,7 @@ registration itself does not grant trust or restore historical authorizations.
   "theme": "dark",
   "contextBar": true,
   "gitBar": true,
+  "optimizationBar": true,
   "rtk": true,
   "macroCommands": false,
   "contextPruning": false,
@@ -176,6 +177,24 @@ Reads are asynchronous (two-second timeout, three-second delay between polls),
 local-only and never fetch. Workspace changes clear the snapshot and reread;
 disabling cancels polling. The row hides outside a repository, without Git, or
 on read failure.
+
+### `optimizationBar`
+
+Optional icon-led savings segment at the start of the existing status line,
+before the mode indicator; defaults to `false`. Set it in `/settings` →
+Appearance → STATUS BAR → Optimization. The segment shows one value per enabled
+Optimization switch and omits disabled ones:
+
+```text
+⚡ 12.4k ⧉ 8 ✂ 3.1k  ⏵⏵ YOLO        Opus · 12.3k/200k
+```
+
+- `⚡`: RTK tokens saved this session, measured from `rtk gain`.
+- `⧉`: commands folded into batched macro calls this session.
+- `✂`: tokens removed from requests by context pruning this session.
+
+Counters are in memory only and reset on `/clear` and `/new`. `/settings` →
+Optimization → TOKEN controls whether each part appears.
 
 ### `rtk`
 

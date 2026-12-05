@@ -211,6 +211,7 @@ type OperationModeParams struct {
 	ConversationCost  llm.CostTotal
 	Compressions      int  // session compact count, drives the "compacted ×N" badge
 	ShowContextBar    bool // render the visual [██████░░░░] 71% bar (opt-in)
+	Optimization      OptimizationStatus
 	Width             int
 	JudgeApprovals    int      // judge approvals this session, shown next to the mode
 	JudgeEscalations  int      // judge escalations to the user this session
@@ -235,7 +236,7 @@ func RenderModeStatus(params OperationModeParams) string {
 	case params.ModeHint:
 		mode += hint
 	}
-	left := withGroupStatus(mode, params)
+	left := withOptimizationStatus(withGroupStatus(mode, params), params)
 	if params.Width <= 0 {
 		return left
 	}
@@ -250,6 +251,20 @@ func RenderModeStatus(params OperationModeParams) string {
 
 	gap := max(2, params.Width-lipgloss.Width(left)-lipgloss.Width(right)-1)
 	return left + strings.Repeat(" ", gap) + right
+}
+
+// withOptimizationStatus puts the savings segment at the start of the line,
+// ahead of the mode indicator: what the session saved reads before how it runs.
+func withOptimizationStatus(left string, p OperationModeParams) string {
+	text := p.Optimization.Text()
+	if text == "" {
+		return left
+	}
+	savings := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted).Render(text)
+	if left == "" {
+		return "  " + savings
+	}
+	return "  " + savings + "  " + strings.TrimPrefix(left, "  ")
 }
 
 // withGroupStatus puts the group after the mode: who this session is sits
@@ -354,6 +369,37 @@ func compactStatusHint(percent float64) string {
 	default:
 		return ""
 	}
+}
+
+// OptimizationStatus is the session savings of the /settings Optimization
+// switches. False booleans omit that switch's value.
+type OptimizationStatus struct {
+	ShowRTK     bool
+	ShowMacro   bool
+	ShowContext bool
+
+	RTKTokensSaved     int
+	MacroCommands      int
+	ContextTokensSaved int
+}
+
+// Text renders the enabled values as one compact, icon-led segment:
+//
+//	⚡ 12.4k ⧉ 8 ✂ 3.1k
+//
+// It returns "" when no optimization is enabled.
+func (o OptimizationStatus) Text() string {
+	var parts []string
+	if o.ShowRTK {
+		parts = append(parts, fmt.Sprintf(widgets.ReplaceIcons("⚡ %s"), widgets.FormatTokenCount(o.RTKTokensSaved)))
+	}
+	if o.ShowMacro {
+		parts = append(parts, fmt.Sprintf(widgets.ReplaceIcons("⧉ %d"), o.MacroCommands))
+	}
+	if o.ShowContext {
+		parts = append(parts, fmt.Sprintf(widgets.ReplaceIcons("✂ %s"), widgets.FormatTokenCount(o.ContextTokensSaved)))
+	}
+	return strings.Join(parts, " ")
 }
 
 // modeIndicator returns the mode label and, apart, its shift+tab hint, which

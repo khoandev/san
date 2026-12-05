@@ -22,8 +22,8 @@ func TestAppearanceStatusBarsCompactLayout(t *testing.T) {
 			bars = append(bars, opt)
 		}
 	}
-	if len(bars) != 2 || bars[0].section != bars[1].section {
-		t.Fatal("the status bar region must contain exactly two independent controls")
+	if len(bars) != 3 || bars[0].section != bars[1].section || bars[1].section != bars[2].section {
+		t.Fatal("the status bar region must contain exactly three independent controls")
 	}
 	for _, width := range []int{40, 70, 100} {
 		t.Run(fmt.Sprint(width), func(t *testing.T) {
@@ -91,7 +91,7 @@ func TestAppearanceBothBarsVisibleOnOpen(t *testing.T) {
 		popup.Enter(80, 24)
 		frame := popup.Render()
 		plain := ansi.Strip(frame)
-		for _, label := range []string{"Context usage", "Git information"} {
+		for _, label := range []string{"Context usage", "Git information", "Optimization"} {
 			if !strings.Contains(plain, label) {
 				t.Fatalf("theme %s: %s is hidden on first open", theme, label)
 			}

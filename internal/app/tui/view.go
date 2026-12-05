@@ -651,6 +651,7 @@ func (m model) renderModeStatus() string {
 		ConversationCost:  m.env.ConversationCost,
 		Compressions:      m.env.Compressions,
 		ShowContextBar:    m.env.ShowContextBar,
+		Optimization:      m.optimizationStatus(),
 		Width:             m.env.Width,
 		JudgeApprovals:    judgeApprovals,
 		JudgeEscalations:  judgeEscalations,
