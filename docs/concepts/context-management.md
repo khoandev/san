@@ -14,18 +14,21 @@ San keeps the start of each request unchanged when it can, so the provider can r
 
 [`contextprune`](../packages/contextprune.md) trims the request, never the
 history. It removes a duplicate read-only tool output when a later call returns
-the same answer, and replaces the arguments of an old failed call with a short
-marker while keeping the error text. The latest duplicate always survives.
+the same answer, replaces the arguments of an old failed call with a short
+marker while keeping the error text, and at the high-water mark replaces a
+large old result of a replayable call with a marker that asks the model to
+replay it. The latest duplicate always survives.
 
 Pruning is deliberately conservative because a changed message invalidates the
 provider's cached prefix from that point forward:
 
 - It runs only at a user-turn boundary, or once mid-turn when the prompt is
   close to the budget, and no more often than the cooldown.
-- It requires the prompt to be at least half the budget and the removed tokens
-  to be at least half of the tokens after the first changed message. A small
-  saving early in a long prompt is rejected: the cache rewrite would cost more
-  than the tokens saved.
+- It requires the prompt to be at least 35% of the budget and the removed
+  tokens to be at least half of the tokens after the first changed message. A
+  small saving early in a long prompt is rejected: the cache rewrite would cost
+  more than the tokens saved. At 90% the ratio check is skipped, because
+  compaction there rewrites the whole history and loses more.
 - The current turn and the newest turns are protected, as are edits, writes,
   delegated results, skills, tasks, and todos.
 - Decisions stick to call IDs, so a placeholder does not alternate between
@@ -34,10 +37,10 @@ provider's cached prefix from that point forward:
 [RTK](../guides/configuration.md#rtk) already compresses shell output, Sloppy
 Edit avoids retrying a bad edit payload, and
 [Macro Commands](../guides/configuration.md#macrocommands) reduce the number of
-shell round trips. Pruning only deduplicates shell calls
-that the same read-only classifier would let run without approval, and a macro
-qualifies only when every step is read-only. Failed Sloppy Edit payloads are
-the main target of error purging.
+shell round trips. Pruning only touches shell calls it can replay: a command
+must be read-only, and a macro qualifies only when every step is read-only.
+Pipes and quoting are fine; expansions, redirections, and fish chaining words
+are not. Failed Sloppy Edit payloads are the main target of error purging.
 
 ## Request layout
 

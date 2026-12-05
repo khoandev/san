@@ -28,16 +28,21 @@ import (
 const (
 	DefaultProtectTurns    = 4
 	DefaultPurgeErrorTurns = 4
-	DefaultMinPromptRatio  = 0.5
+	DefaultMinPromptRatio  = 0.35
 	DefaultHighWaterRatio  = 0.9
 	DefaultMinSavingRatio  = 0.5
 	DefaultCooldownTurns   = 3
 	minSavedTokens         = 200
 	minErrorInputBytes     = 256
+	// minStaleOutputChars is the size above which an old result is worth
+	// removing at the high-water mark: below it the marker and the lost
+	// context cost more than the bytes.
+	minStaleOutputChars = 4_000
 )
 
 const (
 	duplicateOutput  = "[output removed: duplicate of a later %s call; the latest output is kept]"
+	staleOutput      = "[output removed: old %s result; replay the call if you need it again]"
 	prunedErrorInput = `{"note":"arguments removed after the call failed"}`
 )
 
@@ -176,10 +181,8 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message {
 		return out
 	}
 	prompt := tokens(out)
-	window := newTurn
-	if p.opts.HighWaterRatio > 0 && float64(prompt) >= p.opts.HighWaterRatio*float64(budget) {
-		window = true
-	}
+	urgent := p.opts.HighWaterRatio > 0 && float64(prompt) >= p.opts.HighWaterRatio*float64(budget)
+	window := newTurn || urgent
 	if !window || float64(prompt) < p.opts.MinPromptRatio*float64(budget) {
 		return out
 	}
@@ -187,14 +190,17 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message {
 		return out
 	}
 
-	plan := p.plan(calls, outputs, currentTurn)
+	plan := p.plan(calls, outputs, currentTurn, urgent)
 	if plan.empty() {
 		return out
 	}
 	pruned := apply(out, plan)
 	saved := prompt - tokens(pruned)
 	invalidated := tokens(out[plan.earliest:])
-	if saved < minSavedTokens || float64(saved) < p.opts.MinSavingRatio*float64(invalidated) {
+	// At high water the alternative is compaction, which rewrites the whole
+	// history and loses far more than the cache prefix, so an urgent pass
+	// takes any worthwhile saving.
+	if saved < minSavedTokens || (!urgent && float64(saved) < p.opts.MinSavingRatio*float64(invalidated)) {
 		return out
 	}
 	for id, replacement := range plan.outputs {
@@ -232,7 +238,7 @@ func (p *Pruner) frozen(calls map[string]callMeta) plan {
 
 // plan chooses new candidates. It does not check the cache or prompt gate; the
 // caller prices the whole batch once, so one invalidation covers every change.
-func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTurn int) plan {
+func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTurn int, urgent bool) plan {
 	pl := newPlan(len(calls))
 	groups := map[string][]outputMeta{}
 	var signatures []string
@@ -274,6 +280,33 @@ func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTu
 		}
 	}
 
+	// At high water, dropping an old large result the model can replay buys
+	// room that compaction would otherwise take. The window stays tight: only
+	// replayable tools, only results older than the protected turns, and only
+	// outputs big enough for the marker to pay for itself.
+	if urgent {
+		for _, out := range outputs {
+			if out.callID == "" || out.isError || !out.prunable || out.chars < minStaleOutputChars {
+				continue
+			}
+			if _, done := p.prunedOutputs[out.callID]; done {
+				continue
+			}
+			if _, dup := pl.outputs[out.callID]; dup {
+				continue
+			}
+			meta, ok := calls[out.callID]
+			if !ok || protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) {
+				continue
+			}
+			if protectedAge(currentTurn, out.turn, p.opts.ProtectTurns) {
+				continue
+			}
+			pl.outputs[out.callID] = fmt.Sprintf(staleOutput, meta.call.Name)
+			pl.touch(meta.msgIndex)
+		}
+	}
+
 	for _, out := range outputs {
 		if out.callID == "" || !out.isError || p.prunedInputs[out.callID] {
 			continue
@@ -302,6 +335,7 @@ type outputMeta struct {
 	turn     int
 	isError  bool
 	prunable bool
+	chars    int
 	msgIndex int
 }
 
@@ -328,6 +362,7 @@ func index(msgs []core.Message) (map[string]callMeta, []outputMeta, int, string)
 					turn:     t,
 					isError:  block.ToolResult.IsError,
 					prunable: textOnly(block.ToolResult.Content),
+					chars:    len(block.ToolResult.Content.Text()),
 					msgIndex: i,
 				})
 			}
@@ -358,14 +393,14 @@ func idempotent(name, input string) bool {
 		return false
 	}
 	if args.Command != nil {
-		return setting.IsReadOnlyShellCommand(name, *args.Command)
+		return readOnlyForPrune(name, *args.Command)
 	}
 	if len(args.Steps) == 0 {
 		return false
 	}
 	for _, group := range args.Steps {
 		for _, command := range group {
-			if !setting.IsReadOnlyShellCommand(name, command) {
+			if !readOnlyForPrune(name, command) {
 				return false
 			}
 		}
@@ -373,11 +408,41 @@ func idempotent(name, input string) bool {
 	return true
 }
 
+// readOnlyForPrune classifies a command for pruning, not for approval. The
+// approval classifier sends anything with quoting or operators to review,
+// which under fish would rule out almost every real discovery command. Pruning
+// replays nothing, so quoting and pipes stay acceptable as long as the bash
+// parse still finds only read-only programs and no write redirection; fish
+// chaining words and the operators fish spells differently stay rejected.
+func readOnlyForPrune(name, command string) bool {
+	if name != "Fish" {
+		return setting.IsReadOnlyShellCommand(name, command)
+	}
+	for _, word := range strings.Fields(command) {
+		switch word {
+		case "and", "or", "not":
+			return false
+		}
+	}
+	for i := 0; i < len(command); i++ {
+		switch command[i] {
+		case '$', '`', '(', ')', ';', '&', '<', '>', '\\', '{', '}', '[', ']', '!', '~', '^':
+			return false
+		}
+	}
+	return setting.IsReadOnlyBashCommand(command)
+}
+
 // signature canonicalizes the arguments so key order and whitespace do not
-// hide a duplicate. encoding/json sorts map keys.
+// hide a duplicate. encoding/json sorts map keys. A shell call keeps only the
+// command shape: its description and timeout are display or deadline details,
+// not what identifies the work two calls repeat.
 func signature(name, input string) string {
 	var value any
 	if json.Unmarshal([]byte(input), &value) == nil {
+		if obj, ok := value.(map[string]any); ok && shellTools[name] {
+			value = map[string]any{"command": obj["command"], "steps": obj["steps"]}
+		}
 		if encoded, err := json.Marshal(value); err == nil {
 			return name + "\x00" + string(encoded)
 		}

@@ -216,26 +216,34 @@ Shell command batching; defaults to `true`. Set it in `/settings` →
 Optimization → TOKEN → Macro. While on, the shell tool advertises `steps` so
 known work can run as dependency groups in one model call: independent
 read-only commands run together, later groups wait, and mutating commands run
-alone. Turning it off rejects `steps` immediately and removes the schema on the
-next session; the schema is built when the session starts, so a running session
-keeps advertising the old shape until it restarts.
+alone. The `steps` description asks for one call whenever two or more commands
+are already known, because one combined result costs fewer tokens than a tool
+call and result per command. Turning it off rejects `steps` immediately and
+removes the schema on the next session; the schema is built when the session
+starts, so a running session keeps advertising the old shape until it restarts.
 
 ### `contextPruning`
 
 Request-only pruning of old tool traffic; defaults to `true`. Set it in
-`/settings` → Optimization → TOKEN → Context. Two strategies run before each
-inference: duplicate idempotent tool calls keep only their latest output, and
+`/settings` → Optimization → TOKEN → Context. Three strategies run before each
+inference: duplicate idempotent tool calls keep only their latest output,
 arguments of failed calls older than four turns are replaced while the error
-text stays. Stored history and the transcript are untouched.
+text stays, and at the high-water mark a large old result of a replayable call
+is replaced by a marker that asks the model to replay the call if needed.
+Stored history and the transcript are untouched.
 
 Automatic passes are gated to avoid a cache rewrite that costs more than it
-saves. A pass needs the prompt at or above half the context budget, a saving of
-at least half the tokens after the first changed message, and a cooldown of
-three turns. The current turn and the newest three turns are protected, along
+saves. A pass needs the prompt at or above 35% of the context budget and a
+saving of at least half the tokens after the first changed message, with a
+cooldown of three turns. At 90% of the budget the saving-ratio check is skipped
+and the pass also drops old large outputs, because the alternative there is
+compaction. The current turn and the newest three turns are protected, along
 with `Edit`, `Write`, `Agent`, `Skill`, task, todo, and plan results. Shell
-calls are deduplicated only when the command is read-only; a
+calls are deduplicated and trimmed only when the command is read-only; a
 [macro command](#macrocommands) qualifies only when every step is read-only.
-Turn off pruning when you prefer a stable prefix over the tokens it removes.
+Pipes and quoting do not disqualify a read-only fish command; expansions,
+redirections, and fish's chaining words do. Turn off pruning when you prefer a
+stable prefix over the tokens it removes.
 
 ### `skillCommands`
 

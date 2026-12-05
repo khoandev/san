@@ -128,6 +128,10 @@ func TestOnlyIdempotentCallsAreDeduplicated(t *testing.T) {
 		{"read-only macro", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"steps":[["git status"],["git diff"]]}`}, true},
 		{"macro with mutation", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"steps":[["git status"],["rm -rf build"]]}`}, false},
 		{"background read", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"command":"git status","execution_mode":"background_job"}`}, false},
+		{"fish pipeline", ai.ToolCall{ID: "c", Name: "Fish", Input: `{"command":"rg -n \"x\" internal | head -20"}`}, true},
+		{"fish redirect", ai.ToolCall{ID: "c", Name: "Fish", Input: `{"command":"go test ./... > /tmp/out"}`}, false},
+		{"fish chain", ai.ToolCall{ID: "c", Name: "Fish", Input: `{"command":"git status; git diff"}`}, false},
+		{"fish read-only macro", ai.ToolCall{ID: "c", Name: "Fish", Input: `{"steps":[["ls -la","git status"]]}`}, true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -265,6 +269,65 @@ func TestImageResultsAreNotPruned(t *testing.T) {
 	out := New(testOptions()).Apply(msgs, 1_000_000)
 	if got := out[2].ToolResults()[0].Content; len(got) != 1 || got[0].Type != ai.BlockImage {
 		t.Fatal("an image result was replaced by text")
+	}
+}
+
+func TestStaleOutputIsOnlyTrimmedAtHighWater(t *testing.T) {
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"big.go"}`}),
+		resultMsg("r1", "c1", "Read", bigText(100), false),
+		userMsg("u2", "two"),
+		userMsg("u3", "three"),
+		userMsg("u4", "four"),
+		userMsg("u5", "five"),
+		userMsg("u6", "six"),
+	}
+	opts := testOptions()
+	opts.HighWaterRatio = 0.9
+
+	// Room to spare: the old result stays, because a rewrite would cost more.
+	out := New(opts).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); got != bigText(100) {
+		t.Fatal("stale output trimmed while the prompt had room")
+	}
+
+	// High water: the alternative is compaction, so the result is dropped.
+	out = New(opts).Apply(msgs, 1)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "old Read result") {
+		t.Fatalf("stale output kept at high water: %q", got)
+	}
+	if got := msgs[2].ToolResults()[0].Text(); got != bigText(100) {
+		t.Fatal("stored history mutated")
+	}
+}
+
+func TestStaleTrimSkipsSmallAndMutatingOutputs(t *testing.T) {
+	cases := []struct {
+		name string
+		call ai.ToolCall
+		text string
+	}{
+		{"small output", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"x"}`}, bigText(10)},
+		{"mutating shell", ai.ToolCall{ID: "c1", Name: "Bash", Input: `{"command":"rm -rf build"}`}, bigText(100)},
+		{"protected edit", ai.ToolCall{ID: "c1", Name: "Edit", Input: `{"filePath":"x"}`}, bigText(100)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msgs := []core.Message{
+				userMsg("u1", "one"),
+				assistantMsg("a1", tc.call),
+				resultMsg("r1", "c1", tc.call.Name, tc.text, false),
+				userMsg("u2", "two"),
+				userMsg("u3", "three"),
+			}
+			opts := testOptions()
+			opts.HighWaterRatio = 0.9
+			out := New(opts).Apply(msgs, 1)
+			if got := out[2].ToolResults()[0].Text(); got != tc.text {
+				t.Fatalf("output was trimmed: %q", got)
+			}
+		})
 	}
 }
 
