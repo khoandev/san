@@ -13,6 +13,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/session"
+	"github.com/genai-io/san/internal/tool"
 )
 
 type historyLoadedMsg struct {
@@ -105,7 +106,7 @@ func (m *model) historyEntries(messages []core.ChatMessage) []input.TranscriptEn
 		}
 		if r := msg.ToolResult; r != nil {
 			results[r.ToolCallID] = chat.ToolResultData{
-				ToolName: r.ToolName, Content: r.Content.Text(), IsError: r.IsError,
+				ToolName: tool.WireToolName(r.ToolName), Content: r.Content.Text(), IsError: r.IsError,
 				Details: msg.ToolDetails, Decision: msg.Decision,
 			}
 		}
@@ -142,6 +143,7 @@ func (m *model) historyEntries(messages []core.ChatMessage) []input.TranscriptEn
 			}})
 		}
 		for _, call := range calls {
+			call.Name = tool.WireToolName(call.Name)
 			data, hasResult := results[call.ID]
 			render := func(width int, expanded bool) string {
 				resultMap := make(map[string]chat.ToolResultData)
