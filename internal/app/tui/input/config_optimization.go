@@ -1,9 +1,9 @@
 // /settings Optimization panel: the TOKEN section holds token-saving switches.
 //
-//   - RTK — off / on, a compact toggle like the status-bar rows. Off (the
-//     default) runs shell commands unchanged. On asks rtk to rewrite supported
-//     commands (for example `git status` becomes `rtk git status`) so their
-//     output reaches the model compressed.
+//   - RTK — off / on, a compact toggle like the status-bar rows. Unset follows
+//     the binary: On when rtk is on PATH, Off otherwise. On asks rtk to rewrite
+//     supported commands (for example `git status` becomes `rtk git status`) so
+//     their output reaches the model compressed.
 //
 // Turning it on first checks that rtk is on PATH. A missing binary keeps the
 // choice off and reports it inline, because a saved "on" that silently did
@@ -30,12 +30,25 @@ type RTKSavedMsg struct {
 	On bool
 }
 
+// MacroSavedMsg is emitted after the shell batching switch is persisted.
+type MacroSavedMsg struct {
+	On bool
+}
+
+type optimizationKind int
+
+const (
+	optimizationRTK optimizationKind = iota
+	optimizationMacro
+)
+
 // optimizationOption is one boolean preference row. on is the working preview;
 // Enter applies only the focused row.
 type optimizationOption struct {
 	section string
 	label   string
 	desc    string
+	kind    optimizationKind
 	saved   bool // the value on disk
 	on      bool // the working preview
 }
@@ -44,7 +57,8 @@ type optimizationOption struct {
 // under TOKEN or a new section heading.
 func optimizationOptions() []optimizationOption {
 	return []optimizationOption{
-		{section: "TOKEN", label: "RTK", desc: "Compress supported shell output through rtk"},
+		{section: "TOKEN", label: "RTK", kind: optimizationRTK, desc: "Compress supported shell output through rtk"},
+		{section: "TOKEN", label: "Macro", kind: optimizationMacro, desc: "Batch known shell commands in one call"},
 	}
 }
 
@@ -65,10 +79,14 @@ func newOptimizationPanel(settings *setting.Settings) *optimizationPanel {
 func (p *optimizationPanel) Title() string { return "optimization" }
 
 func (p *optimizationPanel) Enter() {
-	rtk := p.settings != nil && p.settings.RTK()
 	p.options = optimizationOptions()
 	for i := range p.options {
-		p.options[i].saved = rtk
+		switch p.options[i].kind {
+		case optimizationRTK:
+			p.options[i].saved = p.settings != nil && p.settings.RTK()
+		case optimizationMacro:
+			p.options[i].saved = p.settings == nil || p.settings.MacroCommands()
+		}
 	}
 	p.resetPreviews()
 	p.cursor = 0
@@ -114,16 +132,27 @@ func (p *optimizationPanel) HandleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 }
 
 func (p *optimizationPanel) apply(opt optimizationOption) (tea.Cmd, bool) {
-	if opt.on && !setting.RTKInstalled() {
-		p.err = errors.New("rtk is not installed — install it first (https://github.com/rtk-ai/rtk)")
-		return nil, false
+	switch opt.kind {
+	case optimizationRTK:
+		if opt.on && !setting.RTKInstalled() {
+			p.err = errors.New("rtk is not installed — install it first (https://github.com/rtk-ai/rtk)")
+			return nil, false
+		}
+		if err := setting.SaveRTK(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return RTKSavedMsg{On: opt.on} }, true
+	case optimizationMacro:
+		if err := setting.SaveMacroCommands(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return MacroSavedMsg{On: opt.on} }, true
 	}
-	if err := setting.SaveRTK(opt.on); err != nil {
-		p.err = fmt.Errorf("couldn't save: %w", err)
-		return nil, false
-	}
-	p.options[p.cursor].saved = opt.on
-	return func() tea.Msg { return RTKSavedMsg{On: opt.on} }, true
+	return nil, false
 }
 
 func (p *optimizationPanel) HintLine() string {
@@ -146,7 +175,12 @@ func (p *optimizationPanel) Render(width, _ int) string {
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
-	b.WriteString(appearanceDescStyle.Render("RTK (Rust Token Killer) must be on PATH. Applies to the next shell command."))
+	switch p.options[p.cursor].kind {
+	case optimizationMacro:
+		b.WriteString(appearanceDescStyle.Render("Batching applies to the next shell call. Model restart updates the tool schema."))
+	default:
+		b.WriteString(appearanceDescStyle.Render("RTK (Rust Token Killer) must be on PATH. Applies to the next shell command."))
+	}
 	b.WriteString("\n")
 	if p.err != nil {
 		b.WriteString("\n")

@@ -109,8 +109,13 @@ type Data struct {
 	// a pointer preserves an explicit false across settings overlays.
 	GitBar *bool `json:"gitBar,omitempty"`
 	// RTK routes supported shell commands through the rtk proxy to compress
-	// their output. Opt-in: nil means off. Read via Settings.RTK().
+	// their output. Nil follows the binary: on when rtk is on PATH, off
+	// otherwise. Read via Settings.RTK().
 	RTK *bool `json:"rtk,omitempty"`
+	// MacroCommands lets the shell tool batch known work into one call with
+	// dependency steps. Opt-out: on unless set false. Read via
+	// Settings.MacroCommands().
+	MacroCommands *bool `json:"macroCommands,omitempty"`
 	// ThinkingDisplay selects how the model's reasoning is drawn: "full",
 	// "collapsed", or "hidden" (see the ThinkingDisplay* constants). Empty or
 	// unrecognized resolves to DefaultThinkingDisplay. Read via
@@ -855,6 +860,7 @@ func (s *Data) Clone() *Data {
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.GitBar = clonePtr(s.GitBar)
 	dst.RTK = clonePtr(s.RTK)
+	dst.MacroCommands = clonePtr(s.MacroCommands)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
 	empty := NewData() // the maps are never nil on a clone

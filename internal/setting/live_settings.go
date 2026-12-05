@@ -69,11 +69,23 @@ func (s *Settings) AutoUpdate() bool {
 }
 
 // RTK reports whether shell commands are routed through the rtk proxy.
-// Opt-in: off unless the user sets "rtk": true.
+// Unset follows the binary: on when rtk is on PATH, off otherwise. An explicit
+// setting always wins.
 func (s *Settings) RTK() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.data != nil && s.data.RTK != nil && *s.data.RTK
+	if s.data == nil || s.data.RTK == nil {
+		return RTKInstalled()
+	}
+	return *s.data.RTK
+}
+
+// MacroCommands reports whether the shell tool may batch known work into
+// dependency steps. Opt-out: on unless the user sets "macroCommands": false.
+func (s *Settings) MacroCommands() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data == nil || s.data.MacroCommands == nil || *s.data.MacroCommands
 }
 
 // AutoMemory reports whether agent-written memory is on. Opt-out: on unless
