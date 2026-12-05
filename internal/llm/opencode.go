@@ -103,6 +103,19 @@ func opencodeFreeModel(modelID string) bool {
 	return modelID == "big-pickle" || strings.HasSuffix(modelID, "-free")
 }
 
+// NeedsOpenCodeToolNames reports whether this turn's roster carries OpenCode's
+// lowercase tool names. A model served that way may call one of them, so the
+// runtime must also dispatch those names.
+func NeedsOpenCodeToolNames(p Provider, modelID string) bool {
+	if p == nil {
+		return false
+	}
+	if provider, _ := parseProviderKey(p.Name()); provider != OpenCodeZen {
+		return false
+	}
+	return opencodeFreeModel(modelID)
+}
+
 // ---------------------------------------------------------------------------
 // Session identity
 // ---------------------------------------------------------------------------
