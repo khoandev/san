@@ -298,13 +298,24 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		pg.Close()
 		return nil, nil, err
 	}
+	// A model behind OpenCode's free-tier gate may call a tool by the gate's
+	// lowercase spelling. Register those names for dispatch, but keep them out
+	// of the offered roster: the shaper pads it with the gate's own stubs.
+	shape := client.ShapeInference
+	var wireNames map[string]string
+	if llm.NeedsOpenCodeToolNames(p.Provider, p.ModelID) {
+		wireNames = tool.AddWireAliases(tools)
+		shape = func(system string, schemas []core.ToolSchema) (string, []core.ToolSchema) {
+			return client.ShapeInference(system, tool.WithoutWireAliases(schemas))
+		}
+	}
 	cfg := core.Config{
 		ID: "main",
 		Inference: core.InferenceConfig{
 			ResolveClient: client.TurnClient,
 			AdaptMessages: client.RequestMessages,
 			Options:       client.CallOptions,
-			Shape:         client.ShapeInference,
+			Shape:         shape,
 		},
 		Compaction: core.CompactionConfig{
 			Budget:    client.ContextBudget,
@@ -313,6 +324,11 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		System: sys,
 		Tools:  tools,
 		Gate: func(ctx context.Context, call sdkagent.PreToolContext) (sdkagent.Decision, error) {
+			// Rules and hooks name the canonical tool, so an alias call is
+			// gated exactly like the spelling it stands for.
+			if name, ok := wireNames[call.Call.Name]; ok {
+				call.Call.Name = name
+			}
 			return permissionGate(core.WithToolCallID(toolContext(ctx), call.Call.ID), call)
 		},
 		ResultFilter: p.ResultFilter,
