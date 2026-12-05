@@ -522,6 +522,12 @@ func SaveAgentPreviewLines(n int) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.AgentPreviewLines = &n })
 }
 
+// SaveRTK persists the token-optimization switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SaveRTK(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.RTK = &on })
+}
+
 // SaveAutoUpdate persists whether background auto-update is on to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoUpdate(on bool) error {

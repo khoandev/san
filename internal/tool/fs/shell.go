@@ -108,6 +108,7 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
+	command = rewriteShellCommand(ctx, command, cwd)
 	description := tool.GetString(params, "description")
 	timeout := options.timeout
 

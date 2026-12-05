@@ -143,6 +143,7 @@ registration itself does not grant trust or restore historical authorizations.
   "theme": "dark",
   "contextBar": true,
   "gitBar": true,
+  "rtk": true,
   "thinkingDisplay": "collapsed",
   "bashPreviewLines": 3,
   "agentPreviewLines": 3
@@ -172,6 +173,19 @@ Reads are asynchronous (two-second timeout, three-second delay between polls),
 local-only and never fetch. Workspace changes clear the snapshot and reread;
 disabling cancels polling. The row hides outside a repository, without Git, or
 on read failure.
+
+### `rtk`
+
+Opt-in token optimization through [RTK](https://github.com/rtk-ai/rtk); defaults
+to `false`. Set it in `/settings` → Optimization → TOKEN → On. Enabling first
+checks that `rtk` is on `PATH`; when it is missing, the setting stays off and
+the panel reports why.
+
+With `rtk` enabled, each shell command is passed through `rtk rewrite` before
+the shell runs it, so supported commands are compressed transparently. For
+example, `git status` runs as `rtk git status`. Commands RTK cannot safely
+rewrite are left unchanged. The preference applies to the next shell command;
+no restart is needed.
 
 ### `bashPreviewLines`
 

@@ -176,25 +176,19 @@ func TestAppearancePanelContextBarSavesAndEmits(t *testing.T) {
 
 // TestSettingsSelectorTabSwitchesPanels confirms tab / shift+tab cycle
 // /settings's panels (and wrap). The shell's tab switching was dormant while
-// /settings hosted a single panel; it now hosts Appearance, Permissions and
-// General.
+// /settings hosted a single panel; it now hosts Appearance, Optimization,
+// Permissions and General.
 func TestSettingsSelectorTabSwitchesPanels(t *testing.T) {
 	c := NewSettingsSelector(nil)
 	c.Enter(120, 40)
 	if got := c.ActivePanel().Title(); got != "appearance" {
 		t.Fatalf("default panel = %q, want appearance", got)
 	}
-	c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := c.ActivePanel().Title(); got != "permissions" {
-		t.Fatalf("after tab = %q, want permissions", got)
-	}
-	c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab})
-	if got := c.ActivePanel().Title(); got != "general" {
-		t.Fatalf("after second tab = %q, want general", got)
-	}
-	c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab}) // wrap
-	if got := c.ActivePanel().Title(); got != "appearance" {
-		t.Fatalf("after tab wrap = %q, want appearance", got)
+	for _, want := range []string{"optimization", "permissions", "general", "appearance"} {
+		c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab})
+		if got := c.ActivePanel().Title(); got != want {
+			t.Fatalf("after tab = %q, want %s", got, want)
+		}
 	}
 	c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}) // wrap back
 	if got := c.ActivePanel().Title(); got != "general" {
