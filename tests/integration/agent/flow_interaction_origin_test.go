@@ -8,6 +8,7 @@ import (
 
 	"github.com/genai-io/san/internal/app/ask"
 	"github.com/genai-io/san/internal/flow"
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/subagent"
 	"github.com/genai-io/san/internal/task"
@@ -31,9 +32,13 @@ func TestFlowInteractionOriginAndRoutingIsolation(t *testing.T) {
 		}
 		task.ResetDefault()
 	})
+	shell, err := proc.DefaultShell()
+	if err != nil {
+		t.Fatal(err)
+	}
 	responses := make([]llm.CompletionResponse, 0, 8)
 	for range 4 {
-		responses = append(responses, testutil.ToolCallResponse(tool.ToolBash, "worker-call", `{"command":"touch approved-marker","description":"test flow approval","execution_mode":"foreground"}`))
+		responses = append(responses, testutil.ToolCallResponse(shell.Kind.ToolName(), "worker-call", `{"command":"touch approved-marker","description":"test flow approval","execution_mode":"foreground"}`))
 	}
 	for range 4 {
 		responses = append(responses, testutil.EndTurnResponse("done"))

@@ -78,7 +78,7 @@ func (t *AgentStopTool) Schema() core.ToolSchema {
 		Name: t.Name(),
 		Description: `Stop a running or idle agent. Later messages cannot restart it.
 
-Only use the exact task_id returned when that agent was started. This tool cannot stop background Bash commands; use the process-group command reported by Bash instead.`,
+Only use the exact task_id returned when that agent was started. This tool cannot stop background shell commands; use the process-group command reported by the shell tool instead.`,
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
@@ -104,7 +104,7 @@ func (t *SendMessageTool) Schema() core.ToolSchema {
 - Running agents queue messages between steps. Only the owning main conversation can continue an idle or recoverable failed agent, after permission checks. Continuation runs in the background with the original history, tools, model, permissions, and step budget.
 - Stopped/killed agents, exhausted recovery budgets, missing history, and unknown IDs return errors; no replacement is created. Task IDs remain usable until process exit.
 - Acceptance is not acknowledgment or completion. Verify the result before relying on it.
-- Background Bash processes have no agent inbox; inspect their output and use shell tools to manage them.
+- Background shell processes have no agent inbox; inspect their output and use shell tools to manage them.
 - Group members appear in the <group> reminder. The result explains whether delivery waits for a step, user input, or session resume.
 - Keep messages brief, self-contained, and actionable: send only what the recipient needs to decide or act, or explicitly requested. Messages are from you, not the recipient's user.
 - No routine progress, test-pass updates, repeated blockers, acknowledgment/reply loops, or pre-sent final results; completion delivers the final result automatically.`,

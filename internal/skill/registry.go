@@ -326,7 +326,7 @@ func (r *Registry) SkillInvocationPrompt(name string) string {
 	// Include script and reference paths so LLM knows correct locations
 	if skill.SkillDir != "" {
 		if len(skill.Scripts) > 0 {
-			sb.WriteString("Available scripts (use Bash to execute):\n")
+			sb.WriteString("Available scripts (use the shell tool to execute):\n")
 			for _, script := range skill.Scripts {
 				fmt.Fprintf(&sb, "  - %s/scripts/%s\n", skill.SkillDir, script)
 			}

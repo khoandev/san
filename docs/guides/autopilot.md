@@ -39,7 +39,7 @@ While it drives — these act only in Autopilot mode, and are drawn dim outside 
   rules are fixed and always apply.
 - **Model** — optional; pick provider, model, then thinking rung. Stored as
   `vendor/model`, so it keeps its provider when the session model changes.
-- **Approve** — on by default in Autopilot, including for Bash, zsh, and
+- **Approve** — on by default in Autopilot, including for Bash, zsh, fish, and
   PowerShell. Commands that need approval go to the judge first unless a rule
   or safety check requires a human. Risky or unclear requests go back to you.
   Loading a skill is safe; any shell commands it runs follow the same policy.

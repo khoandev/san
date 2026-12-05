@@ -308,15 +308,15 @@ func (s *Data) CheckPermission(toolName string, args map[string]any, session *Se
 // Format: "Tool(args)"
 //
 // Different tools extract different parts of args:
-//   - Bash: "Bash(command)" where command is the shell command
+//   - Bash/Fish: "Bash(command)" or "Fish(command)" where command is the shell command
 //   - Read/Write: "Read(file_path)"; Edit: "Edit(path)"
 //   - WebFetch: "WebFetch(domain:hostname)"
 func BuildRule(toolName string, args map[string]any) string {
 	var argStr string
 
 	switch toolName {
-	case "Bash":
-		// For Bash, use the command with prefix matching support
+	case "Bash", "Fish":
+		// For the Unix shells, use the command with prefix matching support
 		if cmd, ok := args["command"].(string); ok {
 			// Prefer the first meaningful subcommand so compound commands like
 			// "cd repo && git status" build reusable rules.
@@ -471,8 +471,8 @@ func bashRuleForms(cmd string) []string {
 // bashSubcommandRuleForms returns the allow-rule forms for each subcommand,
 // naming the executable as written (a git rule must not cover ./x/git); nil
 // when the command does not parse or expands at run time.
-func bashSubcommandRuleForms(cmd string) [][]string {
-	if nativeZshReviewReason(cmd) != "" {
+func bashSubcommandRuleForms(toolName, cmd string) [][]string {
+	if shellReviewReason(toolName, cmd) != "" {
 		return nil
 	}
 	file := parseBashAST(cmd)
@@ -511,9 +511,9 @@ func extractBashCommands(cmd string) []string {
 }
 
 // MatchesToolPattern reports whether a tool invocation matches a permission
-// pattern. For Bash deny/ask checks, any matching subcommand is enough. Bash
-// allow checks must use matchAllowPatterns, which requires every subcommand to
-// be covered by the allow set.
+// pattern. For the Unix shells, any matching subcommand is enough. Allow
+// checks must use MatchAllowList, which requires every subcommand to be
+// covered by the allow set.
 func MatchesToolPattern(toolName string, args map[string]any, rule, pattern string) bool {
 	if toolName == "PowerShell" {
 		cmd, _ := args["command"].(string)
@@ -531,14 +531,14 @@ func MatchesToolPattern(toolName string, args map[string]any, rule, pattern stri
 		}
 		return matchGlob(path, glob)
 	}
-	if toolName == "Bash" && isBareShellRule(pattern) {
+	if isUnixShellTool(toolName) && isBareShellRule(pattern) {
 		return true
 	}
 	if MatchRule(rule, pattern) {
 		return true
 	}
 
-	if toolName != "Bash" {
+	if !isUnixShellTool(toolName) {
 		return false
 	}
 
@@ -548,7 +548,7 @@ func MatchesToolPattern(toolName string, args map[string]any, rule, pattern stri
 	}
 
 	for _, form := range bashRuleForms(cmd) {
-		if MatchRule("Bash("+form+")", pattern) {
+		if MatchRule(toolName+"("+form+")", pattern) {
 			return true
 		}
 	}
@@ -557,9 +557,9 @@ func MatchesToolPattern(toolName string, args map[string]any, rule, pattern stri
 }
 
 // MatchAllowList reports whether (toolName, args) matches the allow list.
-// For Bash the contract is stricter than MatchesToolPattern: every parsed
-// subcommand must independently be covered by at least one pattern. Returns
-// the first matching pattern (or "" when no match).
+// For the Unix shells the contract is stricter than MatchesToolPattern: every
+// parsed subcommand must independently be covered by at least one pattern.
+// Returns the first matching pattern (or "" when no match).
 //
 // Use this for allow-rule evaluation. Use MatchesToolPattern for deny / ask
 // where any-subcommand match is the right semantic.
@@ -576,12 +576,12 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 		}
 		return "", false
 	}
-	if toolName == "Bash" {
+	if isUnixShellTool(toolName) {
 		if i := slices.IndexFunc(patterns, isBareShellRule); i >= 0 {
 			return patterns[i], true
 		}
 	}
-	if toolName != "Bash" {
+	if !isUnixShellTool(toolName) {
 		rule := BuildRule(toolName, args)
 		for _, pattern := range patterns {
 			if MatchesToolPattern(toolName, args, rule, pattern) {
@@ -595,7 +595,7 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 	if !ok || strings.TrimSpace(cmd) == "" {
 		return "", false
 	}
-	subcommands := bashSubcommandRuleForms(cmd)
+	subcommands := bashSubcommandRuleForms(toolName, cmd)
 	if len(subcommands) == 0 {
 		return "", false
 	}
@@ -605,7 +605,7 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 		matched := ""
 		for _, pattern := range patterns {
 			for _, form := range forms {
-				if MatchRule("Bash("+form+")", pattern) {
+				if MatchRule(toolName+"("+form+")", pattern) {
 					matched = pattern
 					break
 				}
@@ -629,7 +629,7 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 // or the home directory. It is the only check bypass mode cannot skip — a
 // circuit breaker against model error, not a permission policy.
 func CircuitBreakerReason(toolName string, args map[string]any) string {
-	if cmd, ok := shellCommandArg("Bash", toolName, args); ok && isRootOrHomeRemoval(cmd) {
+	if cmd, ok := unixShellCommandArg(toolName, args); ok && isRootOrHomeRemoval(cmd) {
 		return "removal targets the filesystem root or home directory"
 	}
 	if cmd, ok := shellCommandArg("PowerShell", toolName, args); ok && isPowerShellRootOrHomeRemoval(cmd) {
@@ -647,7 +647,12 @@ func ConfirmationTier(toolName string, args map[string]any) (reason string, judg
 	if reason := RecoverableReason(toolName, args); reason != "" {
 		return reason, true
 	}
-	if cmd, ok := shellCommandArg("Bash", toolName, args); ok {
+	if cmd, ok := unixShellCommandArg(toolName, args); ok && toolName == "Bash" {
+		// Native zsh syntax can change what a Bash-parseable command means, so
+		// it needs review even when a rule matches. Fish is not fenced here:
+		// the Bash parser refuses to derive grants for it (see
+		// bashSubcommandRuleForms), leaving the call an ordinary review rather
+		// than a confirmation tier that workers hard-deny.
 		if reason := nativeZshReviewReason(cmd); reason != "" {
 			return reason, true
 		}
@@ -658,7 +663,7 @@ func ConfirmationTier(toolName string, args map[string]any) (reason string, judg
 // RecoverableReason is the recoverable confirmation tier (work-discarding git
 // commands) — the tier the AutoPilot judge may weigh and bypass mode skips.
 func RecoverableReason(toolName string, args map[string]any) string {
-	if cmd, ok := shellCommandArg("Bash", toolName, args); ok && isGitDiscardingCommand(cmd) {
+	if cmd, ok := unixShellCommandArg(toolName, args); ok && isGitDiscardingCommand(cmd) {
 		return "git command that discards work"
 	}
 	if cmd, ok := shellCommandArg("PowerShell", toolName, args); ok && powerShellGitDiscarding(cmd) {
@@ -678,8 +683,8 @@ func UnrecoverableReason(toolName string, args map[string]any) string {
 				return reason
 			}
 		}
-	case "Bash":
-		if cmd, ok := shellCommandArg("Bash", toolName, args); ok {
+	case "Bash", "Fish":
+		if cmd, ok := unixShellCommandArg(toolName, args); ok {
 			if isDestructiveCommand(cmd) {
 				return "destructive command"
 			}
@@ -695,8 +700,25 @@ func UnrecoverableReason(toolName string, args map[string]any) string {
 	return ""
 }
 
+// unixShellCommandArg extracts the command of a Bash or Fish call, the two
+// tools the Bash-based command analysis speaks for.
+func unixShellCommandArg(toolName string, args map[string]any) (string, bool) {
+	if !isUnixShellTool(toolName) {
+		return "", false
+	}
+	cmd, ok := args["command"].(string)
+	return cmd, ok
+}
+
+// isUnixShellTool reports whether name is a shell tool whose command the
+// Bash-based analysis can inspect: Bash (also zsh) or Fish. PowerShell has its
+// own parser.
+func isUnixShellTool(name string) bool {
+	return name == "Bash" || name == "Fish"
+}
+
 // shellCommandArg extracts the command of a call to the shell tool named
-// shell (Bash or PowerShell).
+// shell (Bash, Fish or PowerShell).
 func shellCommandArg(shell, toolName string, args map[string]any) (string, bool) {
 	if toolName != shell {
 		return "", false
@@ -716,8 +738,10 @@ func MatchRule(rule, pattern string) bool {
 	toolRule, argsRule := parseRule(rule)
 	toolPat, argsPat := parseRule(pattern)
 
-	// Tool names must match exactly
-	if toolRule != toolPat {
+	// Tool names must match exactly, except that Bash and Fish are one shell
+	// family: a rule written for the interpreter the user had still names the
+	// shell tool they have after switching.
+	if toolRule != toolPat && !(isUnixShellTool(toolRule) && isUnixShellTool(toolPat)) {
 		return false
 	}
 

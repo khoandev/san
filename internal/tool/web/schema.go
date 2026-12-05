@@ -9,7 +9,7 @@ func (t *WebFetchTool) Schema() core.ToolSchema {
 		Description: `Fetches a URL and returns its content as markdown.
 
 - HTTP is upgraded to HTTPS; very large content may be truncated.
-- For GitHub URLs prefer the gh CLI via Bash (gh pr view, gh issue view, gh api).`,
+- For GitHub URLs prefer the gh CLI via the shell tool (gh pr view, gh issue view, gh api).`,
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

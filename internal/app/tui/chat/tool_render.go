@@ -43,14 +43,14 @@ func RenderToolResultInline(data ToolResultData, mdRenderer *MDRenderer) string 
 	// use the shared layout without repeating the call's tool name.
 	if data.Nested && data.IsError {
 		switch toolName {
-		case tool.ToolBash, tool.ToolPowerShell, tool.ToolEdit, tool.ToolWrite, tool.ToolAgent:
+		case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell, tool.ToolEdit, tool.ToolWrite, tool.ToolAgent:
 		default:
 			return renderNestedFailure(data)
 		}
 	}
 
 	switch toolName {
-	case tool.ToolBash, tool.ToolPowerShell:
+	case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell:
 		if data.Nested {
 			return renderBashToolResultInline(data)
 		}

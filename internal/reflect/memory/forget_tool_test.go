@@ -18,9 +18,9 @@ import (
 	"github.com/genai-io/sdk-go/pkg/ai/aitest"
 )
 
-func bashForgetCall(t *testing.T, command string) ai.ToolCall {
+func shellForgetCall(t *testing.T, command string) ai.ToolCall {
 	t.Helper()
-	return ai.ToolCall{ID: "delete-note", Name: tool.ToolBash, Input: requestJSON(t, map[string]string{"command": command})}
+	return ai.ToolCall{ID: "delete-note", Name: shellTool(), Input: requestJSON(t, map[string]string{"command": command})}
 }
 
 func assertForgetRounds(t *testing.T, driver *aitest.Driver, wantRounds int, tools []ai.Schema, choice ai.ToolChoice) {
@@ -45,7 +45,7 @@ func TestUpdateForgetMemory(t *testing.T) {
 	put(t, index, originalIndex)
 	put(t, note, "Use make.")
 	put(t, keepNote, "Keep this note.")
-	driver := aitest.New(aitest.Asks(readBuild), aitest.Asks(bashForgetCall(t, "rm build.md")))
+	driver := aitest.New(aitest.Asks(readBuild), aitest.Asks(shellForgetCall(t, "rm build.md")))
 	prefix := completedPrefix("Forget build.md")
 	prefix.ToolChoice = ai.ToolChoiceAuto
 	// Give the prefix spare capacity to detect appending to its backing array.
@@ -116,7 +116,7 @@ func TestForgetRequiresCurrentUserAuthorization(t *testing.T) {
 			prefix := completedPrefix(tc.latest)
 			prefix.Messages[0].ID = "latest-user"
 			prefix.Messages = append(completedPrefix("Forget build.md").Messages, prefix.Messages...)
-			driver := aitest.New(aitest.Asks(readBuild), aitest.Asks(bashForgetCall(t, "rm build.md")))
+			driver := aitest.New(aitest.Asks(readBuild), aitest.Asks(shellForgetCall(t, "rm build.md")))
 			m := Updater{Provider: fakeProvider{driver}}
 			change, err := m.Propose(t.Context(), system.MemoryStore(dir), prefix)
 			if change != nil || !errors.Is(err, errInvalidProposal) || get(t, index) != entry || get(t, note) != "Use make." {
@@ -191,7 +191,7 @@ func TestForgetMemoryRejectsInvalidProposals(t *testing.T) {
 			if tc.noRead {
 				prefix.Tools = slices.DeleteFunc(prefix.Tools, func(schema ai.Schema) bool { return schema.Name == tool.ToolRead })
 			}
-			call := bashForgetCall(t, tc.command)
+			call := shellForgetCall(t, tc.command)
 			if tc.powerShell {
 				call.Name = tool.ToolPowerShell
 				if !slices.ContainsFunc(prefix.Tools, func(schema ai.Schema) bool { return schema.Name == call.Name }) {

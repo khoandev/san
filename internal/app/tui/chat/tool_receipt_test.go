@@ -87,6 +87,7 @@ func TestBackgroundLaunchCompactAndExpanded(t *testing.T) {
 		{tool.ToolAgent, `{"name":"reviewer","description":"Verify sources"}`, "", "● reviewer: Verify sources · Background", toolresult.AgentDetails{TaskID: taskID}},
 		{tool.ToolAgent, `{"name":"reviewer","description":"Verify sources"}`, "Agent started in background.\nTask ID: " + taskID, "● reviewer: Verify sources · Background", nil},
 		{tool.ToolBash, `{"command":"pnpm test"}`, "", "● zsh(pnpm test) · Background", toolresult.BashDetails{TaskID: taskID, ShellLabel: "zsh"}},
+		{tool.ToolFish, `{"command":"pnpm test"}`, "", "● fish(pnpm test) · Background", toolresult.BashDetails{TaskID: taskID, ShellLabel: "fish"}},
 		{tool.ToolPowerShell, `{"command":"Get-Content ./results.json -Raw\n  Write-Output 'Keep   spacing'","description":"Export report"}`, "", "● pwsh (Export report) · Background", toolresult.BashDetails{TaskID: taskID, ShellLabel: "pwsh"}},
 	} {
 		call := core.ToolCall{ID: "launch", Name: tc.name, Input: tc.input}

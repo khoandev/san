@@ -2,8 +2,9 @@
 
 ## Shell and model catalog
 
-- **Shell:** `SAN_SHELL` (name/path) → Unix `$SHELL` (Bash/zsh) → Bash (Unix) or PowerShell (Windows, `pwsh` first). Invalid overrides fail; unsupported/unavailable preferences warn and fall back. Windows also offers Git Bash via `/tools`.
+- **Shell:** `SAN_SHELL` (name/path) → Unix `$SHELL` (Bash/zsh/fish) → Bash (Unix) or PowerShell (Windows, `pwsh` first). Invalid overrides fail; unsupported/unavailable preferences warn and fall back. Windows also offers Git Bash via `/tools`.
 - **Zsh:** Unix only; uses `-f` and the `Bash` tool/rule name. Complex or native syntax requires review; Autopilot can review it unless a human-only safety check applies.
+- **Fish:** Unix only; uses `--no-config` and the `Fish` tool/rule name. Write fish syntax, not POSIX sh: `set` instead of `VAR=value`, `(command)` instead of `$(command)`, and no heredocs. Only plain commands reuse the Bash analysis; anything with quoting, expansion, substitution, redirection, or operators (including the words `and`, `or`, and `not`) requires review, which Autopilot can perform.
 - **Model catalog:** model lineups, context windows, and prices refresh daily from models.dev. Set `SAN_DISABLE_MODEL_REFRESH=1` to skip refreshes; override values in `~/.config/san/models.json`. [Source](https://models.dev)
 
 ## Credentials
@@ -233,7 +234,7 @@ Set it from `/settings` → Appearance → THINKING, or directly in
   `defaultDisabledTools` in `internal/setting/loader.go`. An explicit
   `"Cron": false` entry — what the panel writes when you enable it —
   overrides the factory default.
-- **Env vars**: injected into the Bash tool's environment automatically.
+- **Env vars**: injected into the shell tool's environment automatically.
 - **Theme**: applied at startup; no restart needed when changed via `/models` or similar commands.
 
 ## Automated Tests

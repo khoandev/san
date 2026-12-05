@@ -13,11 +13,12 @@ permission gate, side-effect plumbing, and per-call dispatch.
 Built-ins register at init time. `Execute(name, params, cwd)` resolves the tool,
 checks permissions, and returns output, side effects, and audit metadata.
 
-Shell selection: `SAN_SHELL` → supported Unix `$SHELL` → platform default.
-Prompts name the interpreter; execution titles use stored labels (`bash`, `zsh`,
-`pwsh`, `PS`). Tool/rule identifiers remain `Bash` (including zsh) or `PowerShell`.
-Windows offers its other shell via `/tools`.
-Use `IsShellTool` to identify either.
+Shell selection: `SAN_SHELL` → supported Unix `$SHELL` (bash, zsh, fish) →
+platform default. Prompts name the interpreter; execution titles use stored
+labels (`bash`, `zsh`, `fish`, `pwsh`, `PS`). Tool/rule identifiers are `Bash`
+(including zsh), `Fish`, or `PowerShell`; a bare Bash or Fish rule names the
+same shell slot, while a pattern stays its own shell's syntax. Windows
+offers its other shell via `/tools`. Use `IsShellTool` to identify any of them.
 
 ## Contract
 
@@ -51,7 +52,8 @@ context; otherwise work directly.
 
 ## Shell arguments
 
-The model-facing `Bash` interface requires `command` (string) and accepts:
+The model-facing shell interfaces (`Bash`, `Fish`, `PowerShell`) require
+`command` (string) and accept:
 
 - `description`: optional short string describing the work.
 - `execution_mode`: optional string, one of `foreground` (default),

@@ -48,16 +48,17 @@ func TestRunningWorkerHonorsParentRevocation(t *testing.T) {
 }
 
 func TestWorkerToolSelection(t *testing.T) {
+	shell := shellToolName(t)
 	e := &Executor{}
-	e.SetParentTools(func() []string { return []string{"Read", "Agent", "Bash"} })
+	e.SetParentTools(func() []string { return []string{"Read", "Agent", shell} })
 	for _, tc := range []struct {
 		name    string
 		tools   []string
 		want    []string
 		invalid bool
 	}{
-		{"inherit", nil, []string{"Read", "Bash"}, false}, {"none", []string{}, []string{}, false}, {"subset", []string{"Read"}, []string{"Read"}, false},
-		{"unknown", []string{"not-a-tool"}, nil, true}, {"duplicate", []string{"Read", "Read"}, nil, true}, {"parent-only", []string{"Agent"}, nil, true}, {"outside parent", []string{"Skill"}, nil, true}, {"pattern", []string{"Bash(git *)"}, nil, true},
+		{"inherit", nil, []string{"Read", shell}, false}, {"none", []string{}, []string{}, false}, {"subset", []string{"Read"}, []string{"Read"}, false},
+		{"unknown", []string{"not-a-tool"}, nil, true}, {"duplicate", []string{"Read", "Read"}, nil, true}, {"parent-only", []string{"Agent"}, nil, true}, {"outside parent", []string{"Skill"}, nil, true}, {"pattern", []string{shell + "(git *)"}, nil, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			resolved, err := e.selectTools(tool.AgentExecRequest{AllowTools: tc.tools})
@@ -150,9 +151,10 @@ func TestPinnedWorkerDefinitionAndLiveCeiling(t *testing.T) {
 }
 
 func TestFlowFingerprintIncludesArgumentRulesAndMode(t *testing.T) {
+	shell := shellToolName(t)
 	a := NewExecutorAdapter(&Executor{})
-	def := &AgentConfig{AllowTools: ToolList{{Name: "Bash", Pattern: "git diff*"}}}
-	req := tool.AgentExecRequest{ResolvedAgentConfig: def, AllowTools: []string{"Bash"}}
+	def := &AgentConfig{AllowTools: ToolList{{Name: shell, Pattern: "git diff*"}}}
+	req := tool.AgentExecRequest{ResolvedAgentConfig: def, AllowTools: []string{shell}}
 	resolved, first, err := a.PrepareFlowWorker(req)
 	if err != nil {
 		t.Fatal(err)

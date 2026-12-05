@@ -7,7 +7,7 @@ import (
 )
 
 func TestBashDetailsShellLabelJSON(t *testing.T) {
-	for _, label := range []string{"", "bash", "zsh", "pwsh", "PS"} {
+	for _, label := range []string{"", "bash", "zsh", "fish", "pwsh", "PS"} {
 		encoded, err := json.Marshal(BashDetails{ShellLabel: label})
 		if err != nil {
 			t.Fatal(err)

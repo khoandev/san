@@ -20,7 +20,8 @@ func TestACPWorkerShellInput(t *testing.T) {
 	for _, background := range []bool{false, true} {
 		for _, secret := range []bool{false, true} {
 			t.Run(fmt.Sprintf("background=%t/secret=%t", background, secret), func(t *testing.T) {
-				command := `printf 'Continue? [y/N] '; read -r a; echo "answer=$a"`
+				shell := shellTool(t)
+				command, _ := readScripts(shell)
 				if secret {
 					command = `printf 'Password: '; read -s a; echo refused`
 				}
@@ -35,7 +36,7 @@ func TestACPWorkerShellInput(t *testing.T) {
 						return aitest.Says("done")(ctx, req)
 					}
 					if workerRequest(req) {
-						return aitest.Asks(ai.ToolCall{ID: "shell", Name: "Bash", Input: string(args)})(ctx, req)
+						return aitest.Asks(ai.ToolCall{ID: "shell", Name: shell.Kind.ToolName(), Input: string(args)})(ctx, req)
 					}
 					return aitest.Asks(ai.ToolCall{ID: "launch", Name: "Agent", Input: fmt.Sprintf(`{"prompt":"WORKER_BRIEF","run_in_background":%t}`, background)})(ctx, req)
 				})
@@ -69,14 +70,15 @@ func TestACPWorkerShellInput(t *testing.T) {
 func TestACPShellInput(t *testing.T) {
 	for _, secret := range []bool{false, true} {
 		t.Run(map[bool]string{false: "ordinary", true: "secret refused"}[secret], func(t *testing.T) {
-			command := `printf 'Continue? [y/N] '; read -r a; echo "answer=$a"`
+			shell := shellTool(t)
+			command, secretCommand := readScripts(shell)
 			want := "answer=yes"
 			if secret {
-				command = `printf 'Password: '; if read -s a; then echo unexpected; else echo refused; fi`
+				command = secretCommand
 				want = "refused"
 			}
 			args, _ := json.Marshal(map[string]any{"command": command, "timeout_ms": 3000})
-			driver := aitest.New(aitest.Asks(ai.ToolCall{ID: "shell", Name: "Bash", Input: string(args)}), aitest.Says("done"))
+			driver := aitest.New(aitest.Asks(ai.ToolCall{ID: "shell", Name: shell.Kind.ToolName(), Input: string(args)}), aitest.Says("done"))
 			var forms atomic.Int32
 			f := newACPFixtureOptions(t, driver, func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
 				return acpChoice("allow_once"), nil

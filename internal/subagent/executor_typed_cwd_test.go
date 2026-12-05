@@ -31,8 +31,10 @@ func TestTypedCwdHandoffPersistsBeforeContinuation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer parent.Close()
-	args, _ := json.Marshal(map[string]any{"command": "cd '" + target + "'"})
-	d := aitest.New(aitest.Asks(ai.ToolCall{ID: "change-cwd", Name: "Bash", Input: string(args)}), aitest.Says("continued"))
+	// Keep the command plain so fish and bash agree: quoting would require
+	// review under fish, where this worker has no approval UI.
+	args, _ := json.Marshal(map[string]any{"command": "cd " + target})
+	d := aitest.New(aitest.Asks(ai.ToolCall{ID: "change-cwd", Name: shellToolName(t), Input: string(args)}), aitest.Says("continued"))
 	e := NewExecutor(continuationProvider{d}, cwd, "aitest", nil)
 	if err := e.SetSessions(store, parent); err != nil {
 		t.Fatal(err)

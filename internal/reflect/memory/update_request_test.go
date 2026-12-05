@@ -14,18 +14,28 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/sdk-go/pkg/ai/aitest"
 )
 
+// shellTool is the shell tool this host registers, so fixtures do not assume
+// Bash when the selected interpreter is fish or PowerShell.
+func shellTool() string {
+	if shell, err := proc.DefaultShell(); err == nil {
+		return shell.Kind.ToolName()
+	}
+	return tool.ToolBash
+}
+
 func completedPrefix(text string) *ai.Request {
 	user := ai.UserMessage(text)
 	user.ID = core.NewMessageID()
 	return &ai.Request{
 		Messages: []ai.Message{user, core.AssistantMessage("Understood.", "", nil)},
-		Tools:    []ai.Schema{{Name: tool.ToolRead}, {Name: tool.ToolWrite}, {Name: tool.ToolEdit}, {Name: tool.ToolBash}},
+		Tools:    []ai.Schema{{Name: tool.ToolRead}, {Name: tool.ToolWrite}, {Name: tool.ToolEdit}, {Name: shellTool()}},
 	}
 }
 
@@ -119,7 +129,7 @@ var (
 	addProposal    = ai.ToolCall{ID: "add", Name: tool.ToolWrite, Input: `{"file_path":"build.md","content":"---\nname: Build\ndescription: Build command\ntype: project\n---\nUse make."}`}
 	readBuild      = readNote("build.md")
 	updateProposal = ai.ToolCall{ID: "edit", Name: tool.ToolEdit, Input: `{"file_path":"build.md","old_string":"Use make.","new_string":"Use go build."}`}
-	forgetProposal = ai.ToolCall{ID: "forget", Name: tool.ToolBash, Input: `{"command":"rm build.md"}`}
+	forgetProposal = ai.ToolCall{ID: "forget", Name: shellTool(), Input: `{"command":"rm build.md"}`}
 )
 
 func readNote(file string) ai.ToolCall {

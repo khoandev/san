@@ -11,13 +11,13 @@ their output asynchronously.
 
 ## Purpose
 
-When the agent invokes `Bash` with `execution_mode: "background_job"` or
-`"background_service"`, or spawns a background subagent via `Agent`, the work is
-registered as a `BackgroundTask` here.
-The TUI's task panel reads from this registry; completion notifications flow
-back to the agent automatically. `AgentStop` cancels a running agent task; on
-Unix, a background Bash command reports its own process-group ID so Bash can
-terminate it directly.
+When the agent invokes the shell tool (`Bash` or `Fish`) with
+`execution_mode: "background_job"` or `"background_service"`, or spawns a
+background subagent via `Agent`, the work is registered as a `BackgroundTask`
+here. The TUI's task panel reads from this registry; completion notifications
+flow back to the agent automatically. `AgentStop` cancels a running agent task;
+on Unix, a background shell command reports its own process-group ID so the
+shell tool can terminate it directly.
 
 ## Contract
 

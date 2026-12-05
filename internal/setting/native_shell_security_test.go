@@ -162,3 +162,75 @@ func TestNativeZshPermissionPolicy(t *testing.T) {
 		}
 	}
 }
+
+// Fish has its own grammar, so only plain commands — the subset both shells
+// read the same way — skip review. Everything else is a guess the Bash parser
+// must not make.
+func TestFishReviewReason(t *testing.T) {
+	for _, cmd := range []string{`git status`, `ls -la`, `rg pattern .`, `cd repo`, `pwd`, "git log --oneline -5"} {
+		if reason := shellReviewReason("Fish", cmd); reason != "" {
+			t.Errorf("plain fish command %q needs review: %s", cmd, reason)
+		}
+	}
+	for _, cmd := range []string{
+		`echo $HOME`, `set -l x (pwd)`, `cat file | wc -l`, `printf 'hi\n'`,
+		`cd repo; and git status`, `ls *.go`, `echo hi > out`, "ls\nrm -rf /tmp/x",
+		`ls and rm -rf /tmp/x`, `ls or rm -rf /tmp/x`, `not ls`,
+	} {
+		if reason := shellReviewReason("Fish", cmd); reason == "" {
+			t.Errorf("fish command accepted without review: %s", cmd)
+		}
+	}
+	if reason := shellReviewReason("Bash", `echo $HOME`); reason != "" {
+		t.Errorf("Bash behavior changed: %s", reason)
+	}
+}
+
+func TestFishPermissionPolicy(t *testing.T) {
+	args := map[string]any{"command": "git status"}
+	if got := BuildRule("Fish", args); got != "Fish(git:status)" {
+		t.Fatalf("rule name = %q", got)
+	}
+	rules := ExactAllowRules("Fish", args)
+	if len(rules) != 1 || rules[0] != "Fish(git:status)" {
+		t.Fatalf("exact rules = %v", rules)
+	}
+	for _, patterns := range [][]string{rules, {"Fish(git status)"}, {"Bash(git status)"}} {
+		if pattern, ok := MatchAllowList("Fish", args, patterns); !ok || pattern == "" {
+			t.Fatalf("allow list %v did not cover the call", patterns)
+		}
+	}
+	// A rule written for the Bash tool still names the shell tool after a
+	// switch to fish, and vice versa.
+	if !MatchRule("Fish(git status)", "Bash(git status)") || !MatchRule("Bash(git status)", "Fish(git status)") {
+		t.Fatal("shell rules no longer span Bash and Fish")
+	}
+	if MatchRule("Fish(git status)", "PowerShell(git status)") {
+		t.Fatal("shell languages are not interchangeable with PowerShell")
+	}
+
+	if rules := ExactAllowRules("Fish", map[string]any{"command": `echo $HOME`}); rules != nil {
+		t.Fatalf("invented exact rules: %v", rules)
+	}
+	if !IsReadOnlyShellCommand("Fish", "ls -la") {
+		t.Fatal("plain read-only command rejected")
+	}
+	if IsReadOnlyShellCommand("Fish", `ls $HOME`) {
+		t.Fatal("fish expansion classified read-only")
+	}
+	if IsReadOnlyShellCommand("Fish", "ls and rm -rf /tmp/x") {
+		t.Fatal("fish word operator classified read-only")
+	}
+	if reason := UnrecoverableReason("Fish", map[string]any{"command": "rm -rf /tmp/x"}); reason != "destructive command" {
+		t.Fatalf("destructive fish command = %q", reason)
+	}
+
+	d := (&Data{}).HasPermissionToUseTool("Fish", map[string]any{"command": `echo $HOME`}, &SessionPermissions{Mode: ModeAutoPilot})
+	if d.Behavior != perm.Prompt || !d.Judgeable {
+		t.Fatalf("expected Autopilot review, got %+v", d)
+	}
+	d = (&Data{}).HasPermissionToUseTool("Fish", args, &SessionPermissions{Mode: ModeNormal})
+	if d.Behavior != perm.Permit {
+		t.Fatalf("plain read-only command prompted: %+v", d)
+	}
+}

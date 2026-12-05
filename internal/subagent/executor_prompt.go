@@ -77,6 +77,7 @@ var toolActivityParams = map[string]string{
 	"Write":      "file_path",
 	"Edit":       "file_path",
 	"Bash":       "command",
+	"Fish":       "command",
 	"PowerShell": "command",
 	"WebFetch":   "url",
 	"WebSearch":  "query",

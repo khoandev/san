@@ -23,13 +23,14 @@ func TestACPBackgroundOutputAndOwnership(t *testing.T) {
 		t.Skip("Unix shell fixture")
 	}
 	var id string
+	shell := shellTool(t)
 	control := func(name string) aitest.Turn {
 		return func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 			return aitest.Asks(ai.ToolCall{ID: "control", Name: name, Input: fmt.Sprintf(`{"task_id":%q}`, id)})(ctx, req)
 		}
 	}
 	driver := aitest.New(
-		aitest.Asks(ai.ToolCall{ID: "launch", Name: "Bash", Input: `{"command":"printf acp-task-result","execution_mode":"background_job"}`}), aitest.Says("launched"),
+		aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"printf acp-task-result","execution_mode":"background_job"}`}), aitest.Says("launched"),
 		control("TaskOutput"), aitest.Says("read"),
 		control("TaskOutput"), aitest.Says("isolated"),
 	)
@@ -87,7 +88,8 @@ func TestACPBackgroundOutputAndOwnership(t *testing.T) {
 func TestACPBackgroundDenied(t *testing.T) {
 	for _, choice := range []string{"reject_once", "unoffered"} {
 		t.Run(choice, func(t *testing.T) {
-			f := newACPFixture(t, aitest.New(aitest.Asks(ai.ToolCall{ID: "launch", Name: "Bash", Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("denied")), func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
+			shell := shellTool(t)
+			f := newACPFixture(t, aitest.New(aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("denied")), func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
 				return acpChoice(choice), nil
 			})
 			id := f.session(t, t.TempDir())
@@ -108,6 +110,7 @@ func TestACPBackgroundConcurrentSessions(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Unix shell fixture")
 	}
+	shell := shellTool(t)
 	f := newACPFixture(t, aitest.Always(func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 		for _, message := range req.Messages {
 			for _, block := range message.Content {
@@ -116,7 +119,7 @@ func TestACPBackgroundConcurrentSessions(t *testing.T) {
 				}
 			}
 		}
-		return aitest.Asks(ai.ToolCall{ID: "same-call-id", Name: "Bash", Input: `{"command":"printf isolated","execution_mode":"background_job"}`})(ctx, req)
+		return aitest.Asks(ai.ToolCall{ID: "same-call-id", Name: shell.Kind.ToolName(), Input: `{"command":"printf isolated","execution_mode":"background_job"}`})(ctx, req)
 	}), func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
 		return acpChoice("allow_once"), nil
 	})
@@ -155,8 +158,9 @@ func TestACPBackgroundCancelAndDisconnect(t *testing.T) {
 		t.Run(fmt.Sprint(explicit), func(t *testing.T) {
 			var id string
 			var approvals, stops atomic.Int32
+			shell := shellTool(t)
 			driver := aitest.New(
-				aitest.Asks(ai.ToolCall{ID: "launch", Name: "Bash", Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("launched"),
+				aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("launched"),
 				func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 					return aitest.Asks(ai.ToolCall{ID: "stop", Name: "TaskStop", Input: fmt.Sprintf(`{"task_id":%q}`, id)})(ctx, req)
 				}, aitest.Says("stopped"),

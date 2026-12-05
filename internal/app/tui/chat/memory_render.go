@@ -29,7 +29,7 @@ type memoryOp struct {
 }
 
 func parseMemoryOp(store system.MemoryStore, toolName, input string) (memoryOp, bool) {
-	if toolName == tool.ToolBash {
+	if toolName == tool.ToolBash || toolName == tool.ToolFish {
 		return parseMemoryRemove(store, input)
 	}
 	if toolName != tool.ToolWrite && toolName != tool.ToolEdit && toolName != tool.ToolRead {

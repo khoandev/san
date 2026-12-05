@@ -104,9 +104,9 @@ func (e *Engine) matchesIfCondition(cmd setting.HookCmd, input HookInput) bool {
 		if setting.MatchesToolPattern(input.ToolName, input.ToolInput, rule, cmd.If) {
 			return true
 		}
-		if input.ToolName == "Bash" {
+		if input.ToolName == "Bash" || input.ToolName == "Fish" {
 			if raw, ok := input.ToolInput["command"].(string); ok {
-				return setting.MatchRule("Bash("+strings.TrimSpace(raw)+")", cmd.If)
+				return setting.MatchRule(input.ToolName+"("+strings.TrimSpace(raw)+")", cmd.If)
 			}
 		}
 		return false

@@ -450,8 +450,8 @@ func (t *ShellTool) executeBackground(ctx context.Context, shell proc.Shell, com
 		"toolName":    t.Name(),
 	}
 	if pgid, ok := proc.GroupLeaderPID(cmd); ok {
-		output += fmt.Sprintf("\nProcess group ID: %d\n\nTo stop it while it is still running, use Bash:\nkill -TERM -- -%d\nIf it does not exit after a short wait:\nkill -KILL -- -%d",
-			pgid, pgid, pgid)
+		output += fmt.Sprintf("\nProcess group ID: %d\n\nTo stop it while it is still running, use %s:\nkill -TERM -- -%d\nIf it does not exit after a short wait:\nkill -KILL -- -%d",
+			pgid, t.Name(), pgid, pgid)
 		backgroundMeta["processGroupId"] = pgid
 	} else {
 		output += "\n\nThis platform does not provide a reliable process group. Use the system process controls for PID " + fmt.Sprint(bgTask.PID) + "."
@@ -516,7 +516,15 @@ func prepareCwdTracking(shell proc.Shell, command string) (string, string, func(
 	if shell.Kind == proc.ShellPowerShell {
 		return command, tmp.Name(), cleanup
 	}
-	wrapped := "trap '" + pwdCommand() + " > \"$" + cwdFileEnvVar + "\"' EXIT\n" + command
+	var wrapped string
+	if shell.Kind == proc.ShellFish {
+		// fish has no EXIT trap; the fish_exit event fires however the shell
+		// ends, including through an explicit exit.
+		wrapped = "function __san_track_cwd --on-event fish_exit\n    " + pwdCommand() +
+			" > \"$" + cwdFileEnvVar + "\"\nend\n" + command
+	} else {
+		wrapped = "trap '" + pwdCommand() + " > \"$" + cwdFileEnvVar + "\"' EXIT\n" + command
+	}
 	return wrapped, tmp.Name(), cleanup
 }
 
@@ -538,8 +546,13 @@ func shellCommand(ctx context.Context, shell proc.Shell, script string, env []st
 		return cmd
 	}
 	args := []string{"-c", script}
-	if shell.Kind == proc.ShellZsh {
+	switch shell.Kind {
+	case proc.ShellZsh:
 		args = append([]string{"-f"}, args...)
+	case proc.ShellFish:
+		// Match zsh -f: the user's config.fish may alias or override the
+		// commands the model writes.
+		args = append([]string{"--no-config"}, args...)
 	}
 	cmd := exec.CommandContext(ctx, shell.Path, args...)
 	cmd.Env = env

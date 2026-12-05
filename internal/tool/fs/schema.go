@@ -126,6 +126,8 @@ func (t *ShellTool) SchemaWithDirectoryHelp(help string) core.ToolSchema {
 		description = fmt.Sprintf(powerShellDescription, shell, help)
 	} else if shell.Kind == proc.ShellZsh {
 		description += "\n\nUses zsh -f (no user startup files) and inherited environment. Complex or native syntax requires review; Autopilot can review it. Tool/rule name stays Bash."
+	} else if shell.Kind == proc.ShellFish {
+		description += "\n\n" + fishDescription
 	}
 	// The second shell is only in play once the user turns it on, so the
 	// division of labour is written there and never names a missing tool.
@@ -144,7 +146,7 @@ const unixShellDescription = `Executes a %s command and returns its output.
 
 - Starts in the session cwd; do not prepend cd to it. %s; other shell state does not persist.
 - Use for discovery (rg/find/ls); bound large output with head/wc. Use Read/Edit/Write for file contents.
-- No TTY or interactive stdin: use non-interactive flags or heredocs. Read-only commands may run without approval.
+- No TTY or interactive stdin: use non-interactive flags or piped input. Read-only commands may run without approval.
 - Background processes detach; results include the process-group ID and stop commands.`
 
 const powerShellDescription = `Executes a %s command and returns its output.
@@ -153,6 +155,15 @@ const powerShellDescription = `Executes a %s command and returns its output.
 - Starts in the session cwd; do not prepend Set-Location to it. %s; other shell state does not persist.
 - Use for discovery (Get-ChildItem/Select-String/rg); limit output with Select-Object -First. Use Read/Edit/Write for file contents.
 - No interactive console: use non-interactive flags. Simple read-only pipelines may run without approval.`
+
+// fishDescription teaches fish's language: it is not POSIX sh, and a bash
+// command usually fails rather than silently doing something else.
+const fishDescription = `Uses fish --no-config (no user startup files) and inherited environment; the tool and rule name is Fish. Write fish syntax, not POSIX sh:
+
+- Assign with set: set -l name value; read with $name. No VAR=value prefixes.
+- Command substitution is (command); arithmetic is math. No heredocs.
+- Use and/or/not or ; to chain commands; && and || work but are not idiomatic.
+- Read-only plain commands may run without approval. Anything with expansions, substitutions, quoting, redirections or operators requires review; Autopilot can review it.`
 
 func shellParameters() map[string]any {
 	return map[string]any{

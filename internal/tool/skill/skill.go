@@ -160,7 +160,7 @@ func (t *SkillTool) execute(ctx context.Context, params map[string]any, cwd stri
 	// Include skill directory info for scripts/references/assets
 	if sk.SkillDir != "" {
 		if len(sk.Scripts) > 0 {
-			sb.WriteString("Available scripts (use Bash to execute):\n")
+			sb.WriteString("Available scripts (use the shell tool to execute):\n")
 			for _, script := range sk.Scripts {
 				sb.WriteString(fmt.Sprintf("  - %s/scripts/%s\n", sk.SkillDir, script))
 			}

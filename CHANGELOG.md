@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 - Add the OpenCode Zen provider, including its keyless free tier: identity
   headers, the `filePath` Read schema, and the client's TLS fingerprint
+- Support fish as a first-class shell: the `Fish` tool, fish syntax guidance,
+  fish-aware permission rules and review, and `fish(...)` execution titles
 
 ### Changed
 - Store user configuration under `~/.config/san` instead of `~/.san`; move an

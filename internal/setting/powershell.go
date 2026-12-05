@@ -69,6 +69,9 @@ func IsReadOnlyShellCommand(toolName, cmd string) bool {
 	switch toolName {
 	case "Bash":
 		return IsReadOnlyBashCommand(cmd)
+	case "Fish":
+		// Only the plain subset is read the same way by both shells.
+		return fishReviewReason(cmd) == "" && IsReadOnlyBashCommand(cmd)
 	case "PowerShell":
 		return IsReadOnlyPowerShellCommand(cmd)
 	}
@@ -282,5 +285,5 @@ func matchPowerShellRule(cmd, pattern string, statements [][]string) bool {
 // isBareShellRule reports a rule naming a shell tool with no pattern, which
 // covers whichever shell tool the platform has.
 func isBareShellRule(pattern string) bool {
-	return pattern == "Bash" || pattern == "PowerShell"
+	return pattern == "Bash" || pattern == "Fish" || pattern == "PowerShell"
 }

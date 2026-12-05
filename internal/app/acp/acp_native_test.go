@@ -22,14 +22,14 @@ import (
 
 func TestACPShellDirHelp(t *testing.T) {
 	for _, schema := range (agentruntime.BuildParams{ShellDirHelp: acpShellDirHelp}).Schemas() {
-		if schema.Name == "Bash" {
+		if tool.IsShellTool(schema.Name) {
 			if strings.Contains(schema.Description, "updates the session working directory") || !strings.Contains(schema.Description, "subsequent commands start in the original session working directory") {
 				t.Fatal(schema.Description)
 			}
 			return
 		}
 	}
-	t.Fatal("missing Bash schema")
+	t.Fatal("missing shell schema")
 }
 
 func TestACPToolResponsesCleanup(t *testing.T) {

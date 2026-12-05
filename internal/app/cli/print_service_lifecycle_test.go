@@ -11,13 +11,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/sdk-go/pkg/ai"
 	"github.com/genai-io/sdk-go/pkg/ai/aitest"
 )
 
-// Exercise the real application boundary and Bash adapter, not RunHeadless: a
+// Exercise the real application boundary and shell adapter, not RunHeadless: a
 // completed agent turn alone must not own application service shutdown.
 func TestPrintStopsServicesOnExit(t *testing.T) {
 	for _, fail := range []bool{false, true} {
@@ -40,10 +41,14 @@ func TestPrintStopsServicesOnExit(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = task.Default().StopServices(""); task.ResetDefault() })
 
+			shell, err := proc.DefaultShell()
+			if err != nil {
+				t.Fatal(err)
+			}
 			boom := errors.New("print lifecycle agent failure")
 			p := &printLifecycleProvider{t: t, fail: fail, boom: boom}
 			p.client = ai.NewClientWithDriver(aitest.New(
-				aitest.Asks(ai.ToolCall{ID: "service", Name: "Bash", Input: `{"command":"exec sleep 60","execution_mode":"background_service"}`}),
+				aitest.Asks(ai.ToolCall{ID: "service", Name: shell.Kind.ToolName(), Input: `{"command":"exec sleep 60","execution_mode":"background_service"}`}),
 				aitest.Says("done"),
 			), ai.Model{ID: "print-lifecycle", API: "aitest", ContextWindow: 200000})
 			id := llm.ProviderID("print-lifecycle-test")

@@ -38,9 +38,9 @@ func (s *acpSession) configureAgents() error {
 		cwd := source.WorkingDirectory
 		policy := s.permissions.ForDirectory(cwd)
 		return acpWorkerResolver{resolve: func(ctx context.Context, name string, input map[string]any, force bool, reason string) perm.Resolution {
-			if name == "Bash" {
+			if name == "Bash" || name == "Fish" {
 				if mode, _ := input["execution_mode"].(string); mode != "" && mode != "foreground" {
-					return perm.Resolution{Decision: "deny", By: "config", Reason: "ACP workers may only run foreground Bash commands"}
+					return perm.Resolution{Decision: "deny", By: "config", Reason: "ACP workers may only run foreground shell commands"}
 				}
 			}
 			if !background {
