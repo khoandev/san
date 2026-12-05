@@ -52,8 +52,22 @@ context; otherwise work directly.
 
 ## Shell arguments
 
-The model-facing shell interfaces (`Bash`, `Fish`, `PowerShell`) require
-`command` (string) and accept:
+The model-facing shell interfaces (`Bash`, `Fish`, `PowerShell`) accept one of
+two call shapes: `command` (string) for one action, or `steps` (array of command
+arrays) to batch known work into one tool call. The shapes are exclusive, and
+`steps` cannot run in the background.
+
+`steps` is a dependency list. Inner arrays are groups: commands in one group
+declare no output dependency, so read-only commands in it run together; a
+mutating command runs alone in order. Later groups wait for every earlier group.
+At most 10 groups and 20 commands total are accepted. Each command starts in the
+session cwd.
+
+Permissions, deny and ask rules, hooks, and always-allow rules evaluate each
+command in a macro call, not the wrapper. A macro may run without approval only
+when every command is classified read-only.
+
+Both shapes also accept:
 
 - `description`: optional short string describing the work.
 - `execution_mode`: optional string, one of `foreground` (default),
@@ -61,12 +75,18 @@ The model-facing shell interfaces (`Bash`, `Fish`, `PowerShell`) require
 - `timeout_ms`: optional positive integer in milliseconds for finite foreground
   commands and background jobs (default 120000, maximum 600000). Omit it or use
   `null` for services. It limits execution, not how long to wait before returning.
+  In a `steps` call it applies to each command.
 
 JSON `null` for an optional argument is treated as omitted. Prefer leaving
 `execution_mode` out for ordinary commands: foreground execution returns the
 result before the next step. Use background jobs only for genuinely independent
 work, and services only for long-running processes with an explicit readiness
 check and cleanup plan. Starting a service does not prove it is healthy.
+
+Batch known work in one call: put independent reads, searches, and listings in
+the same group, and put dependent edits and validation in later groups. Do not
+add probes that need output the call does not have yet. This replaces several
+provider-visible tool turns with one while keeping dependency order.
 
 The old `timeout`, `run_in_background`, and `lifetime` fields are runtime-only
 compatibility inputs, not model-schema properties. Explicit conflicts between

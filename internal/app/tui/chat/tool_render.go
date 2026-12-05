@@ -1203,6 +1203,20 @@ func extractToolArgs(input string) string {
 	if c, ok := params["command"].(string); ok {
 		return c
 	}
+	if steps, ok := params["steps"].([]any); ok {
+		count := 0
+		for _, step := range steps {
+			if group, ok := step.([]any); ok {
+				count += len(group)
+			}
+		}
+		if count == 1 {
+			return "1 command"
+		}
+		if count > 1 {
+			return fmt.Sprintf("%d commands", count)
+		}
+	}
 	if p, ok := params["pattern"].(string); ok {
 		return p
 	}

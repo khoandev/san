@@ -1013,11 +1013,16 @@ func subagentPermissionFuncWithPrompt(mode PermissionMode, allowRules, denyRules
 			case perm.IsSafeTool(name), name == tool.ToolSendMessage, name == tool.ToolSkill:
 				return true, ""
 			case tool.IsShellTool(name):
-				command, _ := input["command"].(string)
-				if setting.IsReadOnlyShellCommand(name, command) {
-					return true, ""
+				commands := setting.ShellCommands(name, input)
+				if len(commands) == 0 {
+					return false, fmt.Sprintf("tool %s is denied in %s mode: only commands classified as read-only are allowed; general-purpose interpreters are not classified as read-only", name, display)
 				}
-				return false, fmt.Sprintf("tool %s is denied in %s mode: only commands classified as read-only are allowed; general-purpose interpreters are not classified as read-only", name, display)
+				for _, command := range commands {
+					if !setting.IsReadOnlyShellCommand(name, command) {
+						return false, fmt.Sprintf("tool %s is denied in %s mode: only commands classified as read-only are allowed; general-purpose interpreters are not classified as read-only", name, display)
+					}
+				}
+				return true, ""
 			}
 			return false, fmt.Sprintf("tool %s is denied in %s mode", name, display)
 		}

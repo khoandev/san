@@ -87,6 +87,9 @@ const editPathsKey = "_san_edit_paths"
 // target when the path is absolute. An Edit payload may target several files,
 // so "any path matches" is the deny/ask semantic.
 func pathForms(toolName string, args map[string]any) []map[string]any {
+	if forms := shellCommandForms(toolName, args); len(forms) > 0 {
+		return forms
+	}
 	paths := ruleFilePaths(toolName, args)
 	if len(paths) == 0 {
 		return []map[string]any{args}
@@ -150,6 +153,89 @@ func editPayloadString(args map[string]any) string {
 		}
 	}
 	return ""
+}
+
+// ShellCommands returns every command a shell call will run, in execution
+// order. A macro call carries steps; a normal call carries one command. It
+// returns nil for other tools or a malformed call.
+func ShellCommands(toolName string, args map[string]any) []string {
+	if !isShellTool(toolName) {
+		return nil
+	}
+	if command, ok := args["command"].(string); ok && strings.TrimSpace(command) != "" {
+		return []string{command}
+	}
+	raw, ok := args["steps"]
+	if !ok {
+		return nil
+	}
+	switch steps := raw.(type) {
+	case [][]string:
+		commands := make([]string, 0)
+		for _, group := range steps {
+			for _, command := range group {
+				if strings.TrimSpace(command) == "" {
+					return nil
+				}
+				commands = append(commands, command)
+			}
+		}
+		if len(commands) == 0 {
+			return nil
+		}
+		return commands
+	case []any:
+		commands := make([]string, 0)
+		for _, item := range steps {
+			group, ok := item.([]any)
+			if !ok {
+				if values, ok := item.([]string); ok {
+					for _, command := range values {
+						if strings.TrimSpace(command) == "" {
+							return nil
+						}
+						commands = append(commands, command)
+					}
+					continue
+				}
+				return nil
+			}
+			for _, item := range group {
+				command, ok := item.(string)
+				if !ok || strings.TrimSpace(command) == "" {
+					return nil
+				}
+				commands = append(commands, command)
+			}
+		}
+		if len(commands) == 0 {
+			return nil
+		}
+		return commands
+	default:
+		return nil
+	}
+}
+
+func isShellTool(name string) bool {
+	return name == "Bash" || name == "Fish" || name == "PowerShell"
+}
+
+// shellCommandForms expands a macro call into one argument map per command, so
+// deny, ask, and allow matching see the commands instead of the wrapper.
+func shellCommandForms(toolName string, args map[string]any) []map[string]any {
+	commands := ShellCommands(toolName, args)
+	if len(commands) == 0 {
+		return nil
+	}
+	forms := make([]map[string]any, 0, len(commands))
+	for _, command := range commands {
+		form := maps.Clone(args)
+		delete(form, "steps")
+		form["command"] = command
+		forms = append(forms, form)
+	}
+	return forms
 }
 
 // cleanPathArgs normalizes the file path before matching an allow rule.
@@ -286,8 +372,17 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 // earlier in the pipeline and still override this, except that Bypass
 // Permissions deliberately skips confirmation checks after honoring deny rules.
 func ModeDefaultForCall(toolName string, args map[string]any, mode OperationMode) PermissionDecision {
-	if cmd, ok := args["command"].(string); ok && IsReadOnlyShellCommand(toolName, cmd) {
-		return decide(perm.Permit, "mode", "mode: read-only "+strings.ToLower(toolName)+" command")
+	if commands := ShellCommands(toolName, args); len(commands) > 0 {
+		readOnly := true
+		for _, cmd := range commands {
+			if !IsReadOnlyShellCommand(toolName, cmd) {
+				readOnly = false
+				break
+			}
+		}
+		if readOnly {
+			return decide(perm.Permit, "mode", "mode: read-only "+strings.ToLower(toolName)+" command")
+		}
 	}
 	// Listing scheduled jobs is read-only; create/delete still follow the
 	// mode default like any other mutating call.
@@ -360,8 +455,11 @@ func BuildRule(toolName string, args map[string]any) string {
 
 	switch toolName {
 	case "Bash", "Fish":
-		// For the Unix shells, use the command with prefix matching support
-		if cmd, ok := args["command"].(string); ok {
+		// For the Unix shells, use the command with prefix matching support.
+		// A macro call's first command is enough for one rule string; matching
+		// expands every command through shellCommandForms.
+		if commands := ShellCommands(toolName, args); len(commands) > 0 {
+			cmd := commands[0]
 			// Prefer the first meaningful subcommand so compound commands like
 			// "cd repo && git status" build reusable rules.
 			if normalized := meaningfulBashCommands(cmd); len(normalized) > 0 {
@@ -377,8 +475,8 @@ func BuildRule(toolName string, args map[string]any) string {
 	case "PowerShell":
 		// The whole command, so a grant covers exactly the command approved.
 		// An empty argument would match every PowerShell call.
-		if cmd, ok := args["command"].(string); ok {
-			argStr = normalizePowerShell(cmd)
+		if commands := ShellCommands(toolName, args); len(commands) > 0 {
+			argStr = normalizePowerShell(commands[0])
 		}
 
 	case "WebFetch":
@@ -558,8 +656,12 @@ func extractBashCommands(cmd string) []string {
 // covered by the allow set.
 func MatchesToolPattern(toolName string, args map[string]any, rule, pattern string) bool {
 	if toolName == "PowerShell" {
-		cmd, _ := args["command"].(string)
-		return matchPowerShellDeny(cmd, pattern)
+		for _, cmd := range ShellCommands(toolName, args) {
+			if matchPowerShellDeny(cmd, pattern) {
+				return true
+			}
+		}
+		return false
 	}
 	if path := ruleFilePath(toolName, args); path != "" {
 		name, glob := parseRule(pattern)
@@ -584,14 +686,11 @@ func MatchesToolPattern(toolName string, args map[string]any, rule, pattern stri
 		return false
 	}
 
-	cmd, ok := args["command"].(string)
-	if !ok || cmd == "" {
-		return false
-	}
-
-	for _, form := range bashRuleForms(cmd) {
-		if MatchRule(toolName+"("+form+")", pattern) {
-			return true
+	for _, cmd := range ShellCommands(toolName, args) {
+		for _, form := range bashRuleForms(cmd) {
+			if MatchRule(toolName+"("+form+")", pattern) {
+				return true
+			}
 		}
 	}
 
@@ -610,13 +709,27 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 		return "", false
 	}
 	if toolName == "PowerShell" {
-		cmd, _ := args["command"].(string)
-		for _, pattern := range patterns {
-			if matchPowerShellAllow(cmd, pattern) {
-				return pattern, true
+		commands := ShellCommands(toolName, args)
+		if len(commands) == 0 {
+			return "", false
+		}
+		firstMatch := ""
+		for _, cmd := range commands {
+			matched := ""
+			for _, pattern := range patterns {
+				if matchPowerShellAllow(cmd, pattern) {
+					matched = pattern
+					break
+				}
+			}
+			if matched == "" {
+				return "", false
+			}
+			if firstMatch == "" {
+				firstMatch = matched
 			}
 		}
-		return "", false
+		return firstMatch, true
 	}
 	if isUnixShellTool(toolName) {
 		if i := slices.IndexFunc(patterns, isBareShellRule); i >= 0 {
@@ -661,34 +774,38 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 		return "", false
 	}
 
-	cmd, ok := args["command"].(string)
-	if !ok || strings.TrimSpace(cmd) == "" {
+	commands := ShellCommands(toolName, args)
+	if len(commands) == 0 {
 		return "", false
 	}
-	subcommands := bashSubcommandRuleForms(toolName, cmd)
-	if len(subcommands) == 0 {
-		return "", false
-	}
-
-	var firstMatch string
-	for _, forms := range subcommands {
-		matched := ""
-		for _, pattern := range patterns {
-			for _, form := range forms {
-				if MatchRule(toolName+"("+form+")", pattern) {
-					matched = pattern
+	firstMatch := ""
+	for _, cmd := range commands {
+		if strings.TrimSpace(cmd) == "" {
+			return "", false
+		}
+		subcommands := bashSubcommandRuleForms(toolName, cmd)
+		if len(subcommands) == 0 {
+			return "", false
+		}
+		for _, forms := range subcommands {
+			matched := ""
+			for _, pattern := range patterns {
+				for _, form := range forms {
+					if MatchRule(toolName+"("+form+")", pattern) {
+						matched = pattern
+						break
+					}
+				}
+				if matched != "" {
 					break
 				}
 			}
-			if matched != "" {
-				break
+			if matched == "" {
+				return "", false
 			}
-		}
-		if matched == "" {
-			return "", false
-		}
-		if firstMatch == "" {
-			firstMatch = matched
+			if firstMatch == "" {
+				firstMatch = matched
+			}
 		}
 	}
 	return firstMatch, true
@@ -699,11 +816,13 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 // or the home directory. It is the only check bypass mode cannot skip — a
 // circuit breaker against model error, not a permission policy.
 func CircuitBreakerReason(toolName string, args map[string]any) string {
-	if cmd, ok := unixShellCommandArg(toolName, args); ok && isRootOrHomeRemoval(cmd) {
-		return "removal targets the filesystem root or home directory"
-	}
-	if cmd, ok := shellCommandArg("PowerShell", toolName, args); ok && isPowerShellRootOrHomeRemoval(cmd) {
-		return "removal targets a drive root or the home directory"
+	for _, cmd := range ShellCommands(toolName, args) {
+		if isUnixShellTool(toolName) && isRootOrHomeRemoval(cmd) {
+			return "removal targets the filesystem root or home directory"
+		}
+		if toolName == "PowerShell" && isPowerShellRootOrHomeRemoval(cmd) {
+			return "removal targets a drive root or the home directory"
+		}
 	}
 	return ""
 }
@@ -717,14 +836,16 @@ func ConfirmationTier(toolName string, args map[string]any) (reason string, judg
 	if reason := RecoverableReason(toolName, args); reason != "" {
 		return reason, true
 	}
-	if cmd, ok := unixShellCommandArg(toolName, args); ok && toolName == "Bash" {
+	if toolName == "Bash" {
 		// Native zsh syntax can change what a Bash-parseable command means, so
 		// it needs review even when a rule matches. Fish is not fenced here:
 		// the Bash parser refuses to derive grants for it (see
 		// bashSubcommandRuleForms), leaving the call an ordinary review rather
 		// than a confirmation tier that workers hard-deny.
-		if reason := nativeZshReviewReason(cmd); reason != "" {
-			return reason, true
+		for _, cmd := range ShellCommands(toolName, args) {
+			if reason := nativeZshReviewReason(cmd); reason != "" {
+				return reason, true
+			}
 		}
 	}
 	return "", false
@@ -733,11 +854,13 @@ func ConfirmationTier(toolName string, args map[string]any) (reason string, judg
 // RecoverableReason is the recoverable confirmation tier (work-discarding git
 // commands) — the tier the AutoPilot judge may weigh and bypass mode skips.
 func RecoverableReason(toolName string, args map[string]any) string {
-	if cmd, ok := unixShellCommandArg(toolName, args); ok && isGitDiscardingCommand(cmd) {
-		return "git command that discards work"
-	}
-	if cmd, ok := shellCommandArg("PowerShell", toolName, args); ok && powerShellGitDiscarding(cmd) {
-		return "git command that discards work"
+	for _, cmd := range ShellCommands(toolName, args) {
+		if isUnixShellTool(toolName) && isGitDiscardingCommand(cmd) {
+			return "git command that discards work"
+		}
+		if toolName == "PowerShell" && powerShellGitDiscarding(cmd) {
+			return "git command that discards work"
+		}
 	}
 	return ""
 }
@@ -754,7 +877,7 @@ func UnrecoverableReason(toolName string, args map[string]any) string {
 			}
 		}
 	case "Bash", "Fish":
-		if cmd, ok := unixShellCommandArg(toolName, args); ok {
+		for _, cmd := range ShellCommands(toolName, args) {
 			if isDestructiveCommand(cmd) {
 				return "destructive command"
 			}
@@ -763,8 +886,10 @@ func UnrecoverableReason(toolName string, args map[string]any) string {
 			}
 		}
 	case "PowerShell":
-		if cmd, ok := shellCommandArg("PowerShell", toolName, args); ok && isDestructivePowerShellCommand(cmd) {
-			return "destructive command"
+		for _, cmd := range ShellCommands(toolName, args) {
+			if isDestructivePowerShellCommand(cmd) {
+				return "destructive command"
+			}
 		}
 	}
 	return ""

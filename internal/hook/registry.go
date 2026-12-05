@@ -2,6 +2,7 @@ package hook
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 
 	"github.com/genai-io/san/internal/setting"
@@ -100,13 +101,23 @@ func (e *Engine) matchesIfCondition(cmd setting.HookCmd, input HookInput) bool {
 	}
 	switch input.HookEventName {
 	case string(PreToolUse), string(PostToolUse), string(PostToolUseFailure), string(PermissionRequest), string(PermissionDenied):
-		rule := setting.BuildRule(input.ToolName, input.ToolInput)
-		if setting.MatchesToolPattern(input.ToolName, input.ToolInput, rule, cmd.If) {
-			return true
+		commands := setting.ShellCommands(input.ToolName, input.ToolInput)
+		if len(commands) == 0 {
+			rule := setting.BuildRule(input.ToolName, input.ToolInput)
+			return setting.MatchesToolPattern(input.ToolName, input.ToolInput, rule, cmd.If)
 		}
-		if input.ToolName == "Bash" || input.ToolName == "Fish" {
-			if raw, ok := input.ToolInput["command"].(string); ok {
-				return setting.MatchRule(input.ToolName+"("+strings.TrimSpace(raw)+")", cmd.If)
+		for _, command := range commands {
+			form := maps.Clone(input.ToolInput)
+			delete(form, "steps")
+			form["command"] = command
+			rule := setting.BuildRule(input.ToolName, form)
+			if setting.MatchesToolPattern(input.ToolName, form, rule, cmd.If) {
+				return true
+			}
+			if input.ToolName == "Bash" || input.ToolName == "Fish" {
+				if setting.MatchRule(input.ToolName+"("+strings.TrimSpace(command)+")", cmd.If) {
+					return true
+				}
 			}
 		}
 		return false

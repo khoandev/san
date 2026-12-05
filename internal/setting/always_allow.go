@@ -38,21 +38,30 @@ func ExactAllowRules(toolName string, args map[string]any) []string {
 	var rules []string
 	switch toolName {
 	case "Bash", "Fish":
-		cmd, _ := args["command"].(string)
-		if shellReviewReason(toolName, cmd) != "" {
+		commands := ShellCommands(toolName, args)
+		if len(commands) == 0 {
 			return nil
 		}
-		file := parseBashAST(cmd)
-		if file == nil {
-			return nil
-		}
-		for _, c := range extractCommandsAST(file) {
-			if c.Name == "" || len(c.RedirPaths) > 0 || c.InSubshell || c.HasAssign || runsCode(c.Name) {
+		for _, cmd := range commands {
+			if shellReviewReason(toolName, cmd) != "" {
 				return nil
 			}
-			c.Name = c.Argv0 // the rule names the executable as written
-			if rule := toolName + "(" + normalizeParsedCommand(c) + ")"; !slices.Contains(rules, rule) {
-				rules = append(rules, rule)
+			file := parseBashAST(cmd)
+			if file == nil {
+				return nil
+			}
+			parsed := extractCommandsAST(file)
+			if len(parsed) == 0 {
+				return nil
+			}
+			for _, c := range parsed {
+				if c.Name == "" || len(c.RedirPaths) > 0 || c.InSubshell || c.HasAssign || runsCode(c.Name) {
+					return nil
+				}
+				c.Name = c.Argv0 // the rule names the executable as written
+				if rule := toolName + "(" + normalizeParsedCommand(c) + ")"; !slices.Contains(rules, rule) {
+					rules = append(rules, rule)
+				}
 			}
 		}
 	case "Edit":
@@ -68,11 +77,20 @@ func ExactAllowRules(toolName string, args map[string]any) []string {
 			return nil
 		}
 	case "PowerShell":
-		cmd, _ := args["command"].(string)
-		if !isSimplePowerShell(cmd) || runsCode(commandName(strings.Fields(cmd)[0])) {
+		commands := ShellCommands(toolName, args)
+		if len(commands) == 0 {
 			return nil
 		}
-		fallthrough
+		for _, cmd := range commands {
+			fields := strings.Fields(cmd)
+			if len(fields) == 0 || !isSimplePowerShell(cmd) || runsCode(commandName(fields[0])) {
+				return nil
+			}
+			rule := "PowerShell(" + normalizePowerShell(cmd) + ")"
+			if !slices.Contains(rules, rule) {
+				rules = append(rules, rule)
+			}
+		}
 	default:
 		rules = []string{BuildRule(toolName, args)}
 	}
