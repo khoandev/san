@@ -37,6 +37,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		HookUITimeout:           "30s",
 		ContextBar:              &yes,
 		GitBar:                  &yes,
+		RTK:                     &yes,
 		ThinkingDisplay:         ThinkingDisplayCollapsed,
 		BashPreviewLines:        &three,
 		AgentPreviewLines:       &three,

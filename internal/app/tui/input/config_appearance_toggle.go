@@ -37,14 +37,21 @@ func (p *appearancePanel) resetBarChoices() {
 // Unfocused controls use a neutral fill; the focused value shares the popup's
 // active-tab accent so color marks navigation, not every enabled preference.
 func renderBarToggle(opt appearanceOption, hovered bool, width int) string {
-	head, selected := appearanceRowHead(opt, hovered)
+	return renderToggleRow(opt.label, opt.desc, opt.barOn, hovered, width)
+}
+
+// renderToggleRow draws the compact Off / On control shared by every boolean
+// preference row. Optimization rows reuse it so a new token option gets the
+// same layout as the status-bar toggles.
+func renderToggleRow(label, desc string, on, hovered bool, width int) string {
+	head, selected := rowHead(label, hovered)
 	offStyle, onStyle := appearanceToggleStyle, appearanceToggleStyle
-	if opt.barOn {
+	if on {
 		onStyle = selected
 	} else {
 		offStyle = selected
 	}
-	return withDesc(head+offStyle.Render("Off")+" "+onStyle.Render("On"), opt.desc, width)
+	return withDesc(head+offStyle.Render("Off")+" "+onStyle.Render("On"), desc, width)
 }
 
 // renderPreviewStepper draws the preview-lines row in the toggles' layout: the
@@ -62,11 +69,17 @@ func renderPreviewStepper(opt appearanceOption, hovered bool, width int) string 
 // appearanceRowHead is a control row's caret and padded label, plus the style
 // of its selected value: the active-tab accent while the row has the cursor.
 func appearanceRowHead(opt appearanceOption, hovered bool) (string, lipgloss.Style) {
-	caret, label, selected := "  ", appearanceLabelStyle.Render(opt.label), appearanceToggleSelectedStyle
+	return rowHead(opt.label, hovered)
+}
+
+// rowHead is a control row's caret and padded label, plus the style of its
+// selected value.
+func rowHead(label string, hovered bool) (string, lipgloss.Style) {
+	caret, rendered, selected := "  ", appearanceLabelStyle.Render(label), appearanceToggleSelectedStyle
 	if hovered {
-		caret, label, selected = widgets.Cursor(true), appearanceCursorStyle.Render(opt.label), appearanceToggleFocusedStyle
+		caret, rendered, selected = widgets.Cursor(true), appearanceCursorStyle.Render(label), appearanceToggleFocusedStyle
 	}
-	return caret + label + strings.Repeat(" ", max(18-lipgloss.Width(opt.label), 1)), selected
+	return caret + rendered + strings.Repeat(" ", max(18-lipgloss.Width(label), 1)), selected
 }
 
 // withDesc appends the row's description when it fits.

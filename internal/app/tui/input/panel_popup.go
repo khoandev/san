@@ -73,11 +73,11 @@ func newPanelPopup(glyph, title, tagline string, panels ...Panel) PanelPopup {
 	return PanelPopup{glyph: glyph, title: title, tagline: tagline, panels: panels}
 }
 
-// NewSettingsSelector builds the /settings popup: Appearance, Permissions and
-// General.
+// NewSettingsSelector builds the /settings popup: Appearance, Optimization,
+// Permissions and General.
 func NewSettingsSelector(settings *setting.Settings) PanelPopup {
-	return newPanelPopup("⚙", "Settings", "appearance, permissions & general",
-		newAppearancePanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings))
+	return newPanelPopup("⚙", "Settings", "appearance, optimization, permissions & general",
+		newAppearancePanel(settings), newOptimizationPanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings))
 }
 
 // SetSettings rebinds the Settings panels while keeping the active tab and popup state.

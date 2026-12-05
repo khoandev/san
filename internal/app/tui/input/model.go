@@ -64,7 +64,7 @@ type Model struct {
 	Search     SearchSelector
 	Plugin     PluginSelector
 	Tool       ToolSelector
-	Settings   PanelPopup        // /settings: appearance, permissions, general
+	Settings   PanelPopup        // /settings: appearance, optimization, permissions, general
 	Reflection PanelPopup        // /reflect: Auto Memory, Auto Skill, and Recap
 	Autopilot  AutopilotSelector // /autopilot: the session copilot
 	Transcript TranscriptViewer  // /history and idle Ctrl+O: inspect session messages and tool results

@@ -457,6 +457,16 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.conv.AddNotice("Agent preview: " + preview)
 		return m, nil
+	case input.RTKSavedMsg:
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after RTK save failed", zap.Error(err))
+		}
+		state := "off"
+		if msg.On {
+			state = "on"
+		}
+		m.conv.AddNotice("RTK token optimization " + state)
+		return m, nil
 	case input.AutoUpdateSavedMsg:
 		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
 			log.Logger().Warn("reload settings after auto-update save failed", zap.Error(err))

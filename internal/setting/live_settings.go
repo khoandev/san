@@ -68,6 +68,14 @@ func (s *Settings) AutoUpdate() bool {
 	return s.data == nil || s.data.AutoUpdate == nil || *s.data.AutoUpdate
 }
 
+// RTK reports whether shell commands are routed through the rtk proxy.
+// Opt-in: off unless the user sets "rtk": true.
+func (s *Settings) RTK() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data != nil && s.data.RTK != nil && *s.data.RTK
+}
+
 // AutoMemory reports whether agent-written memory is on. Opt-out: on unless
 // "autoMemory": false is set. SAN_DISABLE_AUTO_MEMORY=1 turns it off.
 func (s *Settings) AutoMemory() bool {
