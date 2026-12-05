@@ -49,7 +49,7 @@ func updateMessage(dir string, index *Index, canAdd bool, tools updateTools, for
 		fmt.Fprintf(&instructions, "\n- Up to %d Write/Edit calls per reply, separate from reads.", maxChangeCalls)
 	}
 	if tools.edit {
-		instructions.WriteString("\n- Edit: keep note types. In MEMORY.md, preserve links and omit replace_all.")
+		instructions.WriteString("\n- Edit: keep note types and MEMORY.md links. Anchor each patch on text you just read.")
 	}
 	if tools.read && forget != "" {
 		for _, shell := range tools.shells {

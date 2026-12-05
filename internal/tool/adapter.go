@@ -272,21 +272,17 @@ func CheckPermission(ctx context.Context, name string, input map[string]any) (bo
 	return check(ctx, name, input)
 }
 
-// normalizeWireArgNames restores the arguments San's Read and Edit tools read.
-// The Zen free tier's gate requires the wire schema to spell them OpenCode's
-// way and refuses the whole request otherwise, so the adapter turns them back
-// before the executor, the permission gate or the preview looks at it.
+// normalizeWireArgNames restores the arguments San's Read tool reads. The Zen
+// free tier's gate requires the wire schema to spell them OpenCode's way and
+// refuses the whole request otherwise, so the adapter turns them back before
+// the executor, the permission gate or the preview looks at it. Edit carries a
+// single payload and has no wire spelling to restore.
 func normalizeWireArgNames(name string, input map[string]any) {
 	if input == nil {
 		return
 	}
-	switch name {
-	case "Read":
+	if name == "Read" {
 		restoreArg(input, "filePath", "file_path")
-	case "Edit":
-		restoreArg(input, "oldString", "old_string")
-		restoreArg(input, "newString", "new_string")
-		restoreArg(input, "replaceAll", "replace_all")
 	}
 }
 

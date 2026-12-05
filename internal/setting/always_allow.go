@@ -55,6 +55,18 @@ func ExactAllowRules(toolName string, args map[string]any) []string {
 				rules = append(rules, rule)
 			}
 		}
+	case "Edit":
+		// One exact rule per payload target: a batch needs every file covered
+		// before the saved rules stop it prompting.
+		for _, path := range ruleFilePaths(toolName, args) {
+			rule := toolName + "(" + path + ")"
+			if !slices.Contains(rules, rule) {
+				rules = append(rules, rule)
+			}
+		}
+		if len(rules) == 0 {
+			return nil
+		}
 	case "PowerShell":
 		cmd, _ := args["command"].(string)
 		if !isSimplePowerShell(cmd) || runsCode(commandName(strings.Fields(cmd)[0])) {

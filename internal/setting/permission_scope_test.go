@@ -20,6 +20,9 @@ func TestScopedPermissions(t *testing.T) {
 					continue
 				}
 				args := map[string]any{"file_path": path}
+				if name == "Edit" {
+					args = editArgs(path)
+				}
 				data := &Data{}
 				data.Permissions.Deny = []string{name + "(" + pattern + ")"}
 				scoped := ScopedPermissions{Data: data, CWD: cwd}
@@ -29,7 +32,12 @@ func TestScopedPermissions(t *testing.T) {
 				if scoped.CanApproveByHook(name, args, session) {
 					t.Fatal("hook bypassed deny")
 				}
-				if args["file_path"] != path {
+				orig := args["payload"]
+				if name == "Edit" {
+					if args["payload"] != orig {
+						t.Fatal("model input mutated")
+					}
+				} else if args["file_path"] != path {
 					t.Fatal("model input mutated")
 				}
 			}

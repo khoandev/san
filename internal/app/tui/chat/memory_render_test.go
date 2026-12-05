@@ -23,13 +23,18 @@ func TestParseMemoryOp(t *testing.T) {
 		b, _ := json.Marshal(map[string]string{"file_path": path})
 		return string(b)
 	}
+	editInput := func(path string) string {
+		b, _ := json.Marshal(map[string]string{"payload": "*** SM:EDIT " + path + "\n*** SM:FIND\nx\n*** SM:PUT\ny"})
+		return string(b)
+	}
 	cases := []struct {
 		tool, input, verb string
 		index             bool
 	}{
 		{"Write", input(filepath.Join(mem, "feedback_pnpm.md")), "Saved", false},
 		{"Write", input(filepath.Join(mem, "MEMORY.md")), "Saved", true},
-		{"Edit", input(filepath.Join(mem, "user_role.md")), "Updated", false},
+		{"Edit", editInput(filepath.Join(mem, "user_role.md")), "Updated", false},
+		{"Edit", editInput(system.AutoMemoryIndexName), "Updated", true},
 		{"Read", input(filepath.Join(mem, "user_role.md")), "Read", false},
 		{"Bash", `{"command":"rm -f ` + filepath.Join(mem, "a.md") + " " + filepath.Join(mem, "b.md") + `"}`, "Deleted", false},
 	}
@@ -58,6 +63,10 @@ func TestTurnMemory(t *testing.T) {
 		maps.Copy(args, extra)
 		b, _ := json.Marshal(args)
 		return core.ToolCall{ID: id, Name: name, Input: string(b)}
+	}
+	edit := func(id, path, find, put string) core.ToolCall {
+		b, _ := json.Marshal(map[string]string{"payload": "*** SM:EDIT " + path + "\n*** SM:FIND\n" + find + "\n*** SM:PUT\n" + put})
+		return core.ToolCall{ID: id, Name: "Edit", Input: string(b)}
 	}
 	write := func(name, body string) string {
 		p := filepath.Join(mem, name)
@@ -104,10 +113,10 @@ func TestTurnMemory(t *testing.T) {
 		{Role: core.ChatUser, ToolResult: &core.ToolResult{ToolCallID: "r3", ToolName: "Read", Content: ai.TextContent(attached)}},
 		{Role: core.ChatAssistant, ToolCalls: []core.ToolCall{
 			call("w1", "Write", terse, nil),
-			call("e1", "Edit", terse, nil),
-			call("e2", "Edit", freeze, map[string]string{"old_string": "description: freeze until 10/30", "new_string": "description: freeze until 11/5"}),
+			edit("e1", terse, "name: terse", "name: terse"),
+			edit("e2", freeze, "description: freeze until 10/30", "description: freeze until 11/5"),
 			{ID: "d1", Name: "Bash", Input: `{"command":"rm ` + tabsGone + `"}`},
-			call("e3", "Edit", index, map[string]string{"old_string": "- [Old note](old.md) — x\n- [Freeze](freeze.md) — y", "new_string": "- [Freeze](freeze.md) — y"}),
+			edit("e3", index, "- [Old note](old.md) — x\n- [Freeze](freeze.md) — y", "- [Freeze](freeze.md) — y"),
 		}},
 	}}
 	var got []string

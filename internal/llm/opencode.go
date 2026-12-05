@@ -348,27 +348,23 @@ func opencodeShapeRequest(modelID, sessionID, cwd string, system *string, tools 
 	addOpenCodeArgNames(tools)
 }
 
-// addOpenCodeArgNames spells the Read and Edit arguments the way OpenCode's own
-// tools do.
+// addOpenCodeArgNames spells the Read arguments the way OpenCode's own tool
+// does.
 //
-// The gate resolves the roster's read and edit tools and refuses the whole
-// request when their arguments are not OpenCode's - as a 429 that reads like a
-// spent allowance, not as a schema error. The rename is the wire's only; the
-// tool adapter turns the arguments back before anything in San sees them.
-// Every other tool, and a roster without one, is left alone.
+// The gate resolves the roster's read tool and refuses the whole request when
+// its arguments are not OpenCode's - as a 429 that reads like a spent
+// allowance, not as a schema error. The rename is the wire's only; the tool
+// adapter turns the arguments back before anything in San sees them.
+// Edit carries a single payload, so it has no OpenCode argument spelling to
+// mirror. Every other tool is left alone.
 func addOpenCodeArgNames(tools *[]core.ToolSchema) {
 	if tools == nil {
 		return
 	}
 	for i := range *tools {
 		schema := &(*tools)[i]
-		switch schema.Name {
-		case "Read":
+		if schema.Name == "Read" {
 			renameSchemaProperty(schema, "file_path", "filePath")
-		case "Edit":
-			renameSchemaProperty(schema, "old_string", "oldString")
-			renameSchemaProperty(schema, "new_string", "newString")
-			renameSchemaProperty(schema, "replace_all", "replaceAll")
 		}
 	}
 }

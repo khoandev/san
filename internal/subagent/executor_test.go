@@ -596,7 +596,7 @@ func TestExploreModeCannotElevateThroughAllowTools(t *testing.T) {
 		allowed bool
 	}{
 		{name: "write", allow: ToolNames("Write"), tool: "Write", input: map[string]any{"file_path": "x", "content": "x"}},
-		{name: "edit", allow: ToolNames("Edit"), tool: "Edit", input: map[string]any{"file_path": "x", "old_string": "a", "new_string": "b"}},
+		{name: "edit", allow: ToolNames("Edit"), tool: "Edit", input: map[string]any{"payload": "*** SM:EDIT x\n*** SM:FIND\na\n*** SM:PUT\nb"}},
 		{name: "bare bash touch", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "touch x"}},
 		{name: "configured npm install", allow: ToolList{{Name: "Bash", Pattern: "npm install*"}}, tool: "Bash", input: map[string]any{"command": "npm install"}},
 		{name: "git commit", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git commit -m x"}},

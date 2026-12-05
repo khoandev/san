@@ -9,6 +9,7 @@ import (
 	"github.com/genai-io/san/internal/skill"
 	"github.com/genai-io/san/internal/todo"
 	"github.com/genai-io/san/internal/tool"
+	"github.com/genai-io/san/internal/tool/fs/sloppy"
 )
 
 func effectiveToolConstraints(config *AgentConfig, permMode PermissionMode, schemas []core.ToolSchema) []string {
@@ -75,7 +76,6 @@ func (e *Executor) buildBrief(config *AgentConfig, permMode PermissionMode) syst
 var toolActivityParams = map[string]string{
 	"Read":       "file_path",
 	"Write":      "file_path",
-	"Edit":       "file_path",
 	"Bash":       "command",
 	"Fish":       "command",
 	"PowerShell": "command",
@@ -92,6 +92,12 @@ func formatToolActivityLimit(tracker *todo.Store, toolName string, params map[st
 			return label
 		}
 		return toolName
+	}
+
+	if toolName == "Edit" {
+		if paths := sloppy.TargetPaths(tool.GetString(params, "payload")); len(paths) > 0 {
+			return fmt.Sprintf("Edit(%s)", truncateToolActivity(strings.Join(paths, ", "), maxChars))
+		}
 	}
 
 	if toolName == tool.ToolSendMessage {

@@ -174,22 +174,18 @@ func TestOpenCodeShapeRequestRenamesTheReadPath(t *testing.T) {
 	}
 }
 
-// TestOpenCodeShapeRequestRenamesTheEditArgs pins the other schema the gate
-// validates: OpenCode's edit tool takes `oldString`, `newString` and
-// `replaceAll`, and a roster whose edit tool keeps San's snake_case names is
-// refused as if the allowance were spent.
-func TestOpenCodeShapeRequestRenamesTheEditArgs(t *testing.T) {
+// TestOpenCodeShapeRequestLeavesPayloadEditAlone pins that the sloppy Edit
+// payload is the wire shape: it has no OpenCode argument spelling to mirror,
+// so the schema reaches the gate unchanged.
+func TestOpenCodeShapeRequestLeavesPayloadEditAlone(t *testing.T) {
 	tools := []core.ToolSchema{{
 		Name: "Edit",
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
-				"file_path":   map[string]any{"type": "string"},
-				"old_string":  map[string]any{"type": "string"},
-				"new_string":  map[string]any{"type": "string"},
-				"replace_all": map[string]any{"type": "boolean"},
+				"payload": map[string]any{"type": "string"},
 			},
-			"required": []string{"file_path", "old_string", "new_string"},
+			"required": []string{"payload"},
 		},
 	}}
 	system := "base"
@@ -206,22 +202,15 @@ func TestOpenCodeShapeRequestRenamesTheEditArgs(t *testing.T) {
 	}
 	definition, _ := edit.Definition.(map[string]any)
 	properties, _ := definition["properties"].(map[string]any)
-	for _, name := range []string{"oldString", "newString", "replaceAll"} {
-		if _, ok := properties[name]; !ok {
-			t.Fatalf("properties = %v, want a %s argument", properties, name)
-		}
+	if len(properties) != 1 {
+		t.Fatalf("the payload schema was rewritten: %v", properties)
 	}
-	for _, name := range []string{"old_string", "new_string", "replace_all"} {
-		if _, ok := properties[name]; ok {
-			t.Fatalf("the wire still carries %s: %v", name, properties)
-		}
-	}
-	if _, ok := properties["file_path"]; !ok {
-		t.Fatalf("the path argument was rewritten: %v", properties)
+	if _, ok := properties["payload"]; !ok {
+		t.Fatalf("properties = %v, want a payload argument", properties)
 	}
 	required, _ := definition["required"].([]string)
-	if len(required) != 3 || required[1] != "oldString" || required[2] != "newString" {
-		t.Fatalf("required = %v, want the camelCase pair", required)
+	if len(required) != 1 || required[0] != "payload" {
+		t.Fatalf("required = %v, want [payload]", required)
 	}
 }
 

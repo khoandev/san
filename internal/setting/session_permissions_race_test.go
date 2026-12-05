@@ -32,7 +32,7 @@ func TestSessionPermissionsSurviveConcurrentPostureChange(t *testing.T) {
 	go func() {
 		defer wg.Done()
 		for range 2000 {
-			data.HasPermissionToUseTool("Edit", map[string]any{"file_path": "/repo/a.go"}, perms)
+			data.HasPermissionToUseTool("Edit", editArgs("/repo/a.go"), perms)
 		}
 	}()
 

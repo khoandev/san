@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/perm"
 )
 
@@ -77,35 +78,76 @@ func matchAnyForm(toolName string, args map[string]any, patterns []string) strin
 	return ""
 }
 
-// pathForms includes the submitted path, its cleaned form, and the resolved
-// target when the path is absolute.
+// editPathsKey carries the resolved target list of an Edit payload through the
+// permission pipeline. It never reaches the tool: only permission decisions
+// clone args, while execution receives the model's original input.
+const editPathsKey = "_san_edit_paths"
+
+// pathForms includes every submitted path, its cleaned form, and the resolved
+// target when the path is absolute. An Edit payload may target several files,
+// so "any path matches" is the deny/ask semantic.
 func pathForms(toolName string, args map[string]any) []map[string]any {
-	forms := []map[string]any{args}
-	raw := ruleFilePath(toolName, args)
-	if raw == "" {
-		return forms
+	paths := ruleFilePaths(toolName, args)
+	if len(paths) == 0 {
+		return []map[string]any{args}
 	}
-	cleaned := filepath.Clean(raw)
-	if cleaned != raw {
+	forms := []map[string]any{args}
+	seen := make(map[string]bool, len(paths)*3)
+	add := func(path string) {
+		if path == "" || seen[path] {
+			return
+		}
+		seen[path] = true
 		form := maps.Clone(args)
-		form["file_path"] = cleaned
+		delete(form, editPathsKey)
+		form["file_path"] = path
+		if toolName == "Edit" {
+			// Edit reads its targets from the payload; the form carries the one
+			// resolved path so BuildRule and MatchesToolPattern see it too.
+			form[editPathsKey] = []string{path}
+		}
 		forms = append(forms, form)
 	}
-	if filepath.IsAbs(raw) {
-		if resolved := resolvePath(raw); resolved != raw && resolved != cleaned {
-			form := maps.Clone(args)
-			form["file_path"] = resolved
-			forms = append(forms, form)
+	for _, raw := range paths {
+		add(raw)
+		add(filepath.Clean(raw))
+		if filepath.IsAbs(raw) {
+			add(resolvePath(raw))
 		}
 	}
 	return forms
 }
 
+// ruleFilePaths lists the files a call may touch. Read and Write name one path;
+// Edit names every target in its payload.
+func ruleFilePaths(toolName string, args map[string]any) []string {
+	if paths, ok := args[editPathsKey].([]string); ok && len(paths) > 0 {
+		return paths
+	}
+	if path, ok := args["file_path"].(string); ok && path != "" {
+		switch toolName {
+		case "Read", "Write", "NotebookEdit":
+			return []string{path}
+		}
+	}
+	if toolName == "Edit" {
+		return sloppy.TargetPaths(editPayloadString(args))
+	}
+	return nil
+}
+
 func ruleFilePath(toolName string, args map[string]any) string {
-	switch toolName {
-	case "Read", "Write", "Edit", "NotebookEdit":
-		path, _ := args["file_path"].(string)
-		return path
+	if paths := ruleFilePaths(toolName, args); len(paths) > 0 {
+		return paths[0]
+	}
+	return ""
+}
+
+func editPayloadString(args map[string]any) string {
+	for _, name := range []string{"payload", "patch", "input"} {
+		if payload, ok := args[name].(string); ok && payload != "" {
+			return payload
+		}
 	}
 	return ""
 }
@@ -113,7 +155,7 @@ func ruleFilePath(toolName string, args map[string]any) string {
 // cleanPathArgs normalizes the file path before matching an allow rule.
 func cleanPathArgs(toolName string, args map[string]any) map[string]any {
 	path := ruleFilePath(toolName, args)
-	if path != "" && filepath.Clean(path) != path {
+	if path != "" && filepath.Clean(path) != path && args["file_path"] != nil {
 		args = maps.Clone(args)
 		args["file_path"] = filepath.Clean(path)
 	}
@@ -192,8 +234,10 @@ func (s *Data) confirmationPromptReason(toolName string, args map[string]any, se
 
 	if session != nil && len(session.WorkingDirectories) > 0 {
 		if toolName == "Edit" || toolName == "Write" {
-			if fp, ok := args["file_path"].(string); ok && !isInWorkingDirectory(fp, session.WorkingDirectories) {
-				return "outside working directory", false
+			for _, path := range ruleFilePaths(toolName, args) {
+				if !isInWorkingDirectory(path, session.WorkingDirectories) {
+					return "outside working directory", false
+				}
 			}
 		}
 	}
@@ -328,9 +372,7 @@ func BuildRule(toolName string, args map[string]any) string {
 		}
 
 	case "Read", "Write", "Edit":
-		if fp, ok := args["file_path"].(string); ok {
-			argStr = fp
-		}
+		argStr = ruleFilePath(toolName, args)
 
 	case "PowerShell":
 		// The whole command, so a grant covers exactly the command approved.
@@ -581,6 +623,34 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 			return patterns[i], true
 		}
 	}
+	// A batch Edit is allowed only when every target is covered, the same
+	// stricter contract the Unix shells use for their subcommands.
+	if toolName == "Edit" {
+		paths := ruleFilePaths(toolName, args)
+		if len(paths) > 1 {
+			first := ""
+			for _, path := range paths {
+				form := maps.Clone(args)
+				delete(form, editPathsKey)
+				form["file_path"] = path
+				rule := BuildRule(toolName, form)
+				matched := ""
+				for _, pattern := range patterns {
+					if MatchesToolPattern(toolName, form, rule, pattern) {
+						matched = pattern
+						break
+					}
+				}
+				if matched == "" {
+					return "", false
+				}
+				if first == "" {
+					first = matched
+				}
+			}
+			return first, true
+		}
+	}
 	if !isUnixShellTool(toolName) {
 		rule := BuildRule(toolName, args)
 		for _, pattern := range patterns {
@@ -678,8 +748,8 @@ func RecoverableReason(toolName string, args map[string]any) string {
 func UnrecoverableReason(toolName string, args map[string]any) string {
 	switch toolName {
 	case "Edit", "Write", "NotebookEdit":
-		if fp, ok := args["file_path"].(string); ok {
-			if reason := isSensitivePath(fp); reason != "" {
+		for _, path := range ruleFilePaths(toolName, args) {
+			if reason := isSensitivePath(path); reason != "" {
 				return reason
 			}
 		}

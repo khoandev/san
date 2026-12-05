@@ -7,6 +7,12 @@ import (
 	"github.com/genai-io/san/internal/tool/perm"
 )
 
+// editArgs builds the single argument the Edit tool takes: a sloppy payload
+// naming the file to change.
+func editArgs(path string) map[string]any {
+	return map[string]any{"payload": "*** SM:EDIT " + path + "\n*** SM:FIND\nold\n*** SM:PUT\nnew"}
+}
+
 func TestMatchRule(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -91,7 +97,7 @@ func TestBuildRule(t *testing.T) {
 		{
 			"edit file",
 			"Edit",
-			map[string]any{"file_path": "/path/to/file.go", "old_string": "foo", "new_string": "bar"},
+			editArgs("/path/to/file.go"),
 			"Edit(/path/to/file.go)",
 		},
 		{
@@ -206,7 +212,7 @@ func TestCheckPermission(t *testing.T) {
 		{
 			"edit default needs ask",
 			"Edit",
-			map[string]any{"file_path": "/path/to/file.txt"},
+			editArgs("/path/to/file.txt"),
 			nil,
 			perm.Prompt,
 		},
@@ -215,7 +221,7 @@ func TestCheckPermission(t *testing.T) {
 		{
 			"session allow all edits",
 			"Edit",
-			map[string]any{"file_path": "/path/to/file.txt"},
+			editArgs("/path/to/file.txt"),
 			&SessionPermissions{AllowAllEdits: true},
 			perm.Permit,
 		},
@@ -550,13 +556,13 @@ func TestSensitivePathsRequireConfirmation(t *testing.T) {
 		{
 			"edit .git/hooks blocked even with AllowAllEdits",
 			"Edit",
-			map[string]any{"file_path": "/repo/.git/hooks/pre-commit"},
+			editArgs("/repo/.git/hooks/pre-commit"),
 			perm.Prompt,
 		},
 		{
 			"edit .claude/settings blocked even with allow rule",
 			"Edit",
-			map[string]any{"file_path": "/repo/.claude/settings.json"},
+			editArgs("/repo/.claude/settings.json"),
 			perm.Prompt,
 		},
 		{
@@ -568,7 +574,7 @@ func TestSensitivePathsRequireConfirmation(t *testing.T) {
 		{
 			"edit normal file allowed with session",
 			"Edit",
-			map[string]any{"file_path": "/repo/internal/main.go"},
+			editArgs("/repo/internal/main.go"),
 			perm.Permit,
 		},
 	}
@@ -702,7 +708,7 @@ func TestCheckPermissionWithReason(t *testing.T) {
 		},
 		{
 			"sensitive path has reason",
-			"Edit", map[string]any{"file_path": "/repo/.git/hooks/pre-commit"},
+			"Edit", editArgs("/repo/.git/hooks/pre-commit"),
 			perm.Prompt, "confirmation: .git/ directory",
 		},
 		{
@@ -739,9 +745,7 @@ func TestCheckPermissionWithReason_WorkingDirectoryConstraint(t *testing.T) {
 		AllowedPatterns:    make(map[string]bool),
 	}
 
-	d := settings.HasPermissionToUseTool("Edit", map[string]any{
-		"file_path": "/etc/passwd",
-	}, session)
+	d := settings.HasPermissionToUseTool("Edit", editArgs("/etc/passwd"), session)
 
 	if d.Behavior != perm.Prompt {
 		t.Fatalf("behavior = %v, want %v", d.Behavior, perm.Prompt)
@@ -798,7 +802,7 @@ func TestBypassPermissionsMode(t *testing.T) {
 	}{
 		{
 			"bypass allows normal edit",
-			"Edit", map[string]any{"file_path": "/repo/main.go"},
+			"Edit", editArgs("/repo/main.go"),
 			perm.Permit,
 		},
 		{
@@ -833,7 +837,7 @@ func TestBypassPermissionsMode(t *testing.T) {
 		},
 		{
 			"bypass permits protected path writes",
-			"Edit", map[string]any{"file_path": "/repo/.git/hooks/pre-commit"},
+			"Edit", editArgs("/repo/.git/hooks/pre-commit"),
 			perm.Permit,
 		},
 		{
@@ -881,7 +885,7 @@ func TestDontAskMode(t *testing.T) {
 		},
 		{
 			"dontAsk: edit auto-denied",
-			"Edit", map[string]any{"file_path": "/repo/main.go"},
+			"Edit", editArgs("/repo/main.go"),
 			perm.Reject,
 		},
 		{
@@ -914,7 +918,7 @@ func TestAcceptEditsModeAllowsEditsButPromptsBash(t *testing.T) {
 		AllowedPatterns: make(map[string]bool),
 	}
 
-	if got := settings.CheckPermission("Edit", map[string]any{"file_path": "/repo/main.go"}, session); got != perm.Permit {
+	if got := settings.CheckPermission("Edit", editArgs("/repo/main.go"), session); got != perm.Permit {
 		t.Fatalf("acceptEdits Edit = %v, want Allow", got)
 	}
 	if got := settings.CheckPermission("Bash", map[string]any{"command": "go build ./..."}, session); got != perm.Prompt {
@@ -981,12 +985,12 @@ func TestWorkingDirectoryConstraint(t *testing.T) {
 	}{
 		{
 			"edit inside cwd allowed",
-			"Edit", map[string]any{"file_path": "/home/user/project/src/main.go"},
+			"Edit", editArgs("/home/user/project/src/main.go"),
 			perm.Permit,
 		},
 		{
 			"edit outside cwd prompts",
-			"Edit", map[string]any{"file_path": "/etc/passwd"},
+			"Edit", editArgs("/etc/passwd"),
 			perm.Prompt,
 		},
 		{
@@ -1011,7 +1015,7 @@ func TestWorkingDirectoryConstraint(t *testing.T) {
 		},
 		{
 			"prefix attack blocked",
-			"Edit", map[string]any{"file_path": "/home/user/project-evil/file.go"},
+			"Edit", editArgs("/home/user/project-evil/file.go"),
 			perm.Prompt,
 		},
 	}
@@ -1102,7 +1106,7 @@ func TestCanApproveByHook(t *testing.T) {
 		{
 			"sensitive path blocks edit .git",
 			"Edit",
-			map[string]any{"file_path": "/repo/.git/hooks/pre-commit"},
+			editArgs("/repo/.git/hooks/pre-commit"),
 			false,
 		},
 		{

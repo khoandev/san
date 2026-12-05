@@ -14,6 +14,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
+	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/toolresult"
 )
 
@@ -295,6 +296,7 @@ func renderFileChangeInputPreview(input, diagnostic string, width int) string {
 			NewText   string `json:"newText"`
 		} `json:"edits"`
 		Content string `json:"content"`
+		Payload string `json:"payload"`
 	}
 	if json.Unmarshal([]byte(input), &params) != nil {
 		return ""
@@ -302,6 +304,13 @@ func renderFileChangeInputPreview(input, diagnostic string, width int) string {
 	old, new := params.OldString, params.NewString
 	if old == "" && new == "" {
 		old, new = params.OldText, params.NewText
+	}
+	// A sloppy payload has no old/new pair: preview its first operation.
+	if old == "" && new == "" && params.Payload != "" {
+		if sections, err := sloppy.Parse(params.Payload); err == nil && len(sections) > 0 && len(sections[0].Ops) > 0 {
+			op := sections[0].Ops[0]
+			old, new = op.Pattern.Body, op.Rewrite.Text
+		}
 	}
 	if old == "" && new == "" && len(params.Edits) > 0 {
 		index := editIndexFromDiagnostic(diagnostic)
@@ -1180,6 +1189,12 @@ func extractToolArgs(input string) string {
 
 	if fp, ok := params["file_path"].(string); ok {
 		return fp
+	}
+	// Edit states its targets in the payload header, one section per file.
+	if payload, ok := params["payload"].(string); ok {
+		if paths := sloppy.TargetPaths(payload); len(paths) > 0 {
+			return strings.Join(paths, ", ")
+		}
 	}
 	// The Zen free tier's schema spells the same argument `filePath`.
 	if fp, ok := params["filePath"].(string); ok {

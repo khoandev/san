@@ -17,6 +17,7 @@ import (
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
+	"github.com/genai-io/san/internal/tool/fs/sloppy"
 )
 
 // memoryOp is a Read, Write or Edit of an auto-memory file, or a plain `rm`
@@ -37,11 +38,26 @@ func parseMemoryOp(store system.MemoryStore, toolName, input string) (memoryOp, 
 	}
 	var args struct {
 		FilePath string `json:"file_path"`
+		Payload  string `json:"payload"`
 	}
-	if json.Unmarshal([]byte(input), &args) != nil || !store.Contains(args.FilePath) {
+	if json.Unmarshal([]byte(input), &args) != nil {
 		return memoryOp{}, false
 	}
-	op := memoryOp{path: args.FilePath, index: filepath.Base(args.FilePath) == system.AutoMemoryIndexName}
+	path := args.FilePath
+	if toolName == tool.ToolEdit {
+		path = ""
+		for _, target := range sloppy.TargetPaths(args.Payload) {
+			if _, ok := memoryPath(store, target); ok {
+				path = target
+				break
+			}
+		}
+	}
+	resolved, ok := memoryPath(store, path)
+	if !ok {
+		return memoryOp{}, false
+	}
+	op := memoryOp{path: resolved, index: filepath.Base(resolved) == system.AutoMemoryIndexName}
 	switch toolName {
 	case tool.ToolRead:
 		op.verb = "Read"
@@ -51,6 +67,19 @@ func parseMemoryOp(store system.MemoryStore, toolName, input string) (memoryOp, 
 		op.verb = "Saved"
 	}
 	return op, true
+}
+
+// memoryPath resolves a memory reference against the store and reports whether
+// it names a note directly inside it. Note tools may name the file relatively
+// to the store, since that is the directory their payloads run in.
+func memoryPath(store system.MemoryStore, path string) (string, bool) {
+	if path == "" || store.Off() {
+		return "", false
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(string(store), path)
+	}
+	return path, store.Contains(path)
 }
 
 // parseMemoryRemove reads a plain `rm` of memory files as one Deleted op.
@@ -287,11 +316,18 @@ func (m *ConversationModel) TurnMemory(openedBy string, recalled []string) []Mem
 				continue
 			}
 			var edit struct {
-				Old string `json:"old_string"`
+				Payload string `json:"payload"`
 			}
 			_ = json.Unmarshal([]byte(tc.Input), &edit)
-			for _, l := range indexLink.FindAllStringSubmatch(edit.Old, -1) {
-				dropped[filepath.Join(filepath.Dir(op.path), l[2])] = l[1] // a forgotten memory keeps its title
+			sections, _ := sloppy.Parse(edit.Payload)
+			for _, section := range sections {
+				for _, o := range section.Ops {
+					for _, l := range indexLink.FindAllStringSubmatch(o.Pattern.Body, -1) {
+						if !strings.Contains(o.Rewrite.Text, l[0]) {
+							dropped[filepath.Join(filepath.Dir(op.path), l[2])] = l[1] // a forgotten memory keeps its title
+						}
+					}
+				}
 			}
 		}
 	}

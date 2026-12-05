@@ -195,12 +195,10 @@ func TestEditPreservesBomAndCrlf(t *testing.T) {
 	}
 	readForEdit(t, filePath, tmpDir)
 
-	// Sequential edits, the way multiple changes land under the CC-shaped
-	// schema. old_string/new_string arrive LF-normalized like model output.
+	// Sequential edits. FIND/PUT bodies arrive LF-normalized like model
+	// output; the tool restores the file's CRLF transport on write.
 	result := (&EditTool{}).ExecuteApproved(context.Background(), map[string]any{
-		"file_path":  filePath,
-		"old_string": "title: old\n",
-		"new_string": "title: new\n",
+		"payload": "*** SM:EDIT " + filePath + "\n*** SM:FIND\ntitle: old\n*** SM:PUT\ntitle: new\n",
 	}, tmpDir)
 	if !result.Success {
 		t.Fatalf("first edit failed: %s", result.FormatForLLM())
@@ -228,8 +226,8 @@ func TestEditPreservesBomAndCrlf(t *testing.T) {
 	for _, test := range []struct {
 		oldString, want string
 	}{
-		{"missing", "old_string was not found"},
-		{"old", "old_string matches 2 locations"},
+		{"missing", "did not match"},
+		{"old", "is ambiguous"},
 	} {
 		failed := editOnce(filePath, test.oldString, "replacement", tmpDir)
 		if failed.Success || !strings.Contains(failed.Error, test.want) {

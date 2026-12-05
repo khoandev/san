@@ -2,9 +2,9 @@ package tool
 
 import "testing"
 
-// TestNormalizeWireArgNames keeps San's Read and Edit tools working from the
-// wire schema the Zen free tier requires, which spells their arguments the way
-// OpenCode's own tools do.
+// TestNormalizeWireArgNames keeps San's Read tool working from the wire schema
+// the Zen free tier requires, which spells its arguments the way OpenCode's own
+// tool does. Edit carries a payload, so there is no spelling to restore.
 func TestNormalizeWireArgNames(t *testing.T) {
 	input := map[string]any{"filePath": "/tmp/a"}
 	normalizeWireArgNames("Read", input)
@@ -27,15 +27,9 @@ func TestNormalizeWireArgNames(t *testing.T) {
 		t.Fatalf("an explicit file_path was overwritten: %v", got)
 	}
 
-	input = map[string]any{"oldString": "a", "newString": "b", "replaceAll": true}
+	input = map[string]any{"payload": "*** SM:EDIT a\n*** SM:FIND\nx\n*** SM:PUT\ny"}
 	normalizeWireArgNames("Edit", input)
-	if got := input["old_string"]; got != "a" {
-		t.Fatalf("old_string = %v, want the wire's oldString", got)
-	}
-	if got := input["new_string"]; got != "b" {
-		t.Fatalf("new_string = %v, want the wire's newString", got)
-	}
-	if got := input["replace_all"]; got != true {
-		t.Fatalf("replace_all = %v, want the wire's replaceAll", got)
+	if _, ok := input["payload"].(string); !ok {
+		t.Fatalf("an Edit payload was rewritten: %v", input)
 	}
 }

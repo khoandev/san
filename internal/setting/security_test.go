@@ -43,7 +43,11 @@ func TestFilePermissionsFollowSensitiveSymlinks(t *testing.T) {
 	s := &SessionPermissions{Mode: ModeAutoAccept, WorkingDirectories: []string{dir}}
 	for _, tool := range []string{"Write", "Edit"} {
 		for _, path := range []string{target, link, dangling, traversal, filepath.Join(dirLink, "new-dir", "new-file")} {
-			decision := d.HasPermissionToUseTool(tool, map[string]any{"file_path": path}, s)
+			args := map[string]any{"file_path": path}
+			if tool == "Edit" {
+				args = editArgs(path)
+			}
+			decision := d.HasPermissionToUseTool(tool, args, s)
 			if decision.Behavior != perm.Prompt || decision.Judgeable {
 				t.Errorf("%s(%s) = %+v, want human confirmation", tool, path, decision)
 			}
@@ -59,11 +63,11 @@ func TestFilePermissionsFollowSensitiveSymlinks(t *testing.T) {
 	}
 }
 
-func TestEditDenyUsesFilePath(t *testing.T) {
+func TestEditDenyUsesPayloadTarget(t *testing.T) {
 	d := NewData()
 	d.Permissions.Deny = []string{"Edit(**/.env)"}
 	s := &SessionPermissions{Mode: ModeAutoAccept}
-	args := map[string]any{"file_path": "/repo/.env", "old_string": "old", "new_string": "new"}
+	args := map[string]any{"payload": "*** SM:EDIT /repo/.env\n*** SM:FIND\nold\n*** SM:PUT\nnew"}
 	if got := d.HasPermissionToUseTool("Edit", args, s); got.Behavior != perm.Reject {
 		t.Fatalf("Edit deny = %+v, want Reject", got)
 	}
