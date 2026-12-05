@@ -21,7 +21,7 @@ type fileStamp struct {
 // to enforce the contract their schemas promise: modifying a file "requires a
 // current view" — the file must have been read (or written) before it is modified,
 // and one that changed on disk since must be re-read. Without this, an edit against an
-// outdated view surfaces as a confusing "old_string was not found" failure
+// outdated view surfaces as a confusing "pattern did not match" failure
 // instead of naming the real cause.
 type FileViews struct {
 	mu    sync.Mutex
@@ -89,7 +89,7 @@ const (
 
 // viewOf reports how the file's on-disk state relates to the model's last
 // observation of it. Edit distinguishes stale from none: a stale view may
-// still be edited when old_string matches unambiguously (the result carries
+// still be edited when its anchors match unambiguously (the result carries
 // a warning), while a never-observed file is always rejected.
 func viewOf(filePath string, contexts ...context.Context) (fileView, error) {
 	store := observations(contexts)

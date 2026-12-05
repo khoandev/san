@@ -53,11 +53,9 @@ func TestFileToolsKeepSymlinkAndPermissions(t *testing.T) {
 	}
 }
 
-func editOnce(filePath, oldString, newString, cwd string) toolresult.ToolResult {
+func editOnce(filePath, find, put, cwd string) toolresult.ToolResult {
 	return (&EditTool{}).ExecuteApproved(context.Background(), map[string]any{
-		"file_path":  filePath,
-		"old_string": oldString,
-		"new_string": newString,
+		"payload": "*** SM:EDIT " + filePath + "\n*** SM:FIND\n" + find + "\n*** SM:PUT\n" + put,
 	}, cwd)
 }
 
@@ -70,20 +68,17 @@ func TestEditReplaceAll(t *testing.T) {
 	}
 	readForEdit(t, filePath, tmpDir)
 
-	// Without replace_all the ambiguity is an error that names the way out.
+	// Without "all" the ambiguity is an error that names the way out.
 	res := editOnce(filePath, "count", "total", tmpDir)
-	if res.Success || !strings.Contains(res.Error, "matches 3 locations") || !strings.Contains(res.Error, "replace_all") {
-		t.Fatalf("ambiguous edit should count matches and suggest replace_all, got: %+v", res)
+	if res.Success || !strings.Contains(res.Error, "is ambiguous") || !strings.Contains(res.Error, "*** SM:EDIT "+filePath+" all") {
+		t.Fatalf("ambiguous edit should name the all-match header, got: %+v", res)
 	}
 
 	result := (&EditTool{}).ExecuteApproved(context.Background(), map[string]any{
-		"file_path":   filePath,
-		"old_string":  "count",
-		"new_string":  "total",
-		"replace_all": true,
+		"payload": "*** SM:EDIT " + filePath + " all\n*** SM:FIND\ncount\n*** SM:PUT\ntotal",
 	}, tmpDir)
-	if !result.Success || !strings.Contains(result.Output, "3 replacement(s)") {
-		t.Fatalf("replace_all should report every occurrence, got: %+v", result)
+	if !result.Success || !strings.Contains(result.Output, "Edited") {
+		t.Fatalf("all-match edit should apply every occurrence, got: %+v", result)
 	}
 	got, _ := os.ReadFile(filePath)
 	if string(got) != "total := 1\nprint(total)\nreturn total\n" {
@@ -100,7 +95,7 @@ func TestEditRejectsIdenticalStrings(t *testing.T) {
 	readForEdit(t, filePath, tmpDir)
 
 	res := editOnce(filePath, "hello", "hello", tmpDir)
-	if res.Success || !strings.Contains(res.Error, "must be different") {
+	if res.Success || !strings.Contains(res.Error, "makes no change") {
 		t.Fatalf("a no-op edit must be rejected, got: %+v", res)
 	}
 }
@@ -128,7 +123,7 @@ func TestEditTrailingWhitespaceFallback(t *testing.T) {
 	}
 }
 
-func TestEditIndentationMismatchEchoesFileLines(t *testing.T) {
+func TestEditNoMatchEchoesFileContent(t *testing.T) {
 	tmpDir := t.TempDir()
 	filePath := filepath.Join(tmpDir, "code.go")
 	content := "func main() {\n\tif ok {\n\t\tprintln(\"hi\")\n\t}\n}\n"
@@ -137,18 +132,17 @@ func TestEditIndentationMismatchEchoesFileLines(t *testing.T) {
 	}
 	readForEdit(t, filePath, tmpDir)
 
-	// Model transcribed the leading tabs as spaces — must NOT be applied
-	// (new_string carries the same broken indentation), but the error must
-	// locate the lines and echo the file's real bytes.
-	res := editOnce(filePath, "    if ok {\n        println(\"hi\")\n    }", "    if ok {\n        println(\"bye\")\n    }", tmpDir)
+	// An anchor that never appears must fail closed, locate the closest
+	// region, and echo the file's real bytes for the retry.
+	res := editOnce(filePath, "func main() {\n\tif ok {\n\t\tprintln(\"missing\")\n\t}\n}", "func main() {\n\tif ok {\n\t\tprintln(\"bye\")\n\t}\n}", tmpDir)
 	if res.Success {
-		t.Fatal("indentation mismatch must not be applied")
+		t.Fatal("a missing anchor must not be applied")
 	}
-	if !strings.Contains(res.Error, "lines 2-4") {
-		t.Fatalf("error should locate the mismatch, got: %s", res.Error)
+	if !strings.Contains(res.Error, "did not match") || !strings.Contains(res.Error, "near the closest match") {
+		t.Fatalf("error should ground the miss, got: %s", res.Error)
 	}
-	if !strings.Contains(res.Error, "\tif ok {") {
-		t.Fatalf("error should echo the file's actual tab-indented lines, got: %s", res.Error)
+	if !strings.Contains(res.Error, `println("hi")`) {
+		t.Fatalf("error should echo the file's actual lines, got: %s", res.Error)
 	}
 	got, _ := os.ReadFile(filePath)
 	if string(got) != content {

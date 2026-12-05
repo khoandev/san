@@ -31,7 +31,11 @@ func TestPathDenyRuleHoldsForEverySpelling(t *testing.T) {
 		dir + "/link/key",
 	} {
 		for _, tool := range []string{"Read", "Edit"} {
-			if got := d.HasPermissionToUseTool(tool, map[string]any{"file_path": path}, session); got.Behavior != perm.Reject {
+			args := map[string]any{"file_path": path}
+			if tool == "Edit" {
+				args = editArgs(path)
+			}
+			if got := d.HasPermissionToUseTool(tool, args, session); got.Behavior != perm.Reject {
 				t.Errorf("%s(%s) = %v, want deny", tool, path, got)
 			}
 		}

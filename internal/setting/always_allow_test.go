@@ -34,6 +34,9 @@ func TestAllowRulesForIsExact(t *testing.T) {
 	}
 	for _, tc := range cases {
 		args := map[string]any{"command": tc.arg, "file_path": tc.arg, "url": tc.arg}
+		if tc.tool == "Edit" {
+			args = editArgs(tc.arg)
+		}
 		got := ExactAllowRules(tc.tool, args)
 		if !slices.Equal(got, tc.want) {
 			t.Errorf("%s(%q) = %v, want %v", tc.tool, tc.arg, got, tc.want)

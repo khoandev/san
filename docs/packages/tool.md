@@ -120,6 +120,13 @@ proxy that restricts outbound requests to public destinations.
   targets are retained; new files honor the umask. Replacement changes the
   inode, so hard-link aliases retain their old contents; devices, pipes and
   other non-regular targets are rejected.
+- `Edit` takes one `payload` of sloppy anchored patches (`*** SM:EDIT <path>`,
+  `*** SM:FIND`, `*** SM:PUT`/`*** SM:AFTER`). A payload may carry several
+  files' sections; each file is read, matched and written once, and a call
+  writes nothing unless every section applies. Anchors always resolve against
+  the bytes read before the call, never against earlier operations' output.
+  `fs/sloppy` lexes and parses the payload and exposes `TargetPaths` for
+  permission checks; `fs/sloppyedit` plans and applies it.
 - Foreground shell capture is bounded while the full stream is drained and
   counted. Model output and hook stdout/stderr each retain at most 30,000 bytes
   plus a truncation notice. Interactive capture and unfinished prompt text are

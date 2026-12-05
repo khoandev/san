@@ -109,7 +109,7 @@ Messages:
           If nothing needs changing, reply: No memory changes.
           - Read likely matches first (two files per round, 4 rounds, no rereads). Use file_path only.
           - Up to 4 Write/Edit calls per reply, separate from reads.
-          - Edit: keep note types. In MEMORY.md, preserve links and omit replace_all.
+          - Edit: keep note types and MEMORY.md links. Anchor each patch on text you just read.
           - Write each new topic as a note. Use stable labels and absolute dates when known; put values that may change in the body.
       - type: text
         text: |

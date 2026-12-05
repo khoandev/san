@@ -84,7 +84,7 @@ func TestACPNativeHandoffOwners(t *testing.T) {
 			s.postTool(sdkagent.ToolEnd{ID: "collision", Name: "Write", Result: result})
 			s.postTool(sdkagent.ToolEnd{ID: "collision", Name: "Write", Result: result})
 			editor := tool.AdaptTool(&fs.EditTool{}, core.ToolSchema{Name: "Edit"}, func() string { return dir }, opts...)
-			result, err = editor.Run(core.WithToolCallID(context.Background(), "collision"), ai.ToolCall{ID: "collision", Input: `{"file_path":"created","old_string":"owned content","new_string":"edited content"}`})
+			result, err = editor.Run(core.WithToolCallID(context.Background(), "collision"), ai.ToolCall{ID: "collision", Input: `{"payload":"*** SM:EDIT created\n*** SM:FIND\nowned content\n*** SM:PUT\nedited content\n"}`})
 			if err != nil {
 				t.Error(err)
 			}

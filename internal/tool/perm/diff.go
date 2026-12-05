@@ -2,7 +2,6 @@ package perm
 
 import (
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 
@@ -46,8 +45,79 @@ func GenerateDiff(filePath, oldContent, newContent string) *DiffMetadata {
 	}
 }
 
-// hunkHeaderRegex matches @@ -1,3 +1,4 @@ style headers
-var hunkHeaderRegex = regexp.MustCompile(`^@@\s+-(\d+)(?:,\d+)?\s+\+(\d+)(?:,\d+)?\s+@@`)
+// parseHunkHeader reads a "@@ -1,3 +1,4 @@" header and returns its old and
+// new start lines. A hand parser instead of a regexp: a large diff has one
+// header per hunk, and the regexp's backtracking dominated parsing.
+func parseHunkHeader(line string) (oldStart, newStart int, ok bool) {
+	if !strings.HasPrefix(line, "@@") {
+		return 0, 0, false
+	}
+	// A header always separates "@@" from the old range with whitespace.
+	afterMarker := line[2:]
+	rest := strings.TrimLeft(afterMarker, hunkSpace)
+	if rest == afterMarker {
+		return 0, 0, false
+	}
+	oldField, rest, ok := cutHunkField(rest)
+	if !ok {
+		return 0, 0, false
+	}
+	newField, rest, ok := cutHunkField(rest)
+	if !ok || !strings.HasPrefix(strings.TrimLeft(rest, hunkSpace), "@@") {
+		return 0, 0, false
+	}
+	if oldStart, ok = hunkLineNumber(oldField, '-'); !ok {
+		return 0, 0, false
+	}
+	if newStart, ok = hunkLineNumber(newField, '+'); !ok {
+		return 0, 0, false
+	}
+	return oldStart, newStart, true
+}
+
+// hunkSpace is the regexp's \s, the separators a header may use.
+const hunkSpace = " \t\n\f\r"
+
+// cutHunkField splits off the field up to the next separator, requiring at
+// least one separator after it.
+func cutHunkField(s string) (field, rest string, ok bool) {
+	i := strings.IndexAny(s, hunkSpace)
+	if i <= 0 {
+		return "", "", false
+	}
+	return s[:i], strings.TrimLeft(s[i:], hunkSpace), true
+}
+
+// hunkLineNumber parses "-12,3" or "+12" into 12.
+func hunkLineNumber(field string, sign byte) (int, bool) {
+	if len(field) < 2 || field[0] != sign {
+		return 0, false
+	}
+	field = field[1:]
+	if comma := strings.IndexByte(field, ','); comma >= 0 {
+		if !allDigits(field[comma+1:]) {
+			return 0, false
+		}
+		field = field[:comma]
+	}
+	if !allDigits(field) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(field)
+	return n, err == nil
+}
+
+func allDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
 
 // ParseUnifiedDiff parses unified diff text into structured DiffLine slices.
 func ParseUnifiedDiff(unifiedDiff string) []DiffLine {
@@ -55,18 +125,17 @@ func ParseUnifiedDiff(unifiedDiff string) []DiffLine {
 		return nil
 	}
 
-	var lines []DiffLine
-	diffLines := strings.Split(unifiedDiff, "\n")
-	// A trailing newline splits into a final empty element; dropping it keeps
-	// it from rendering as a phantom numbered context row.
-	if len(diffLines) > 0 && diffLines[len(diffLines)-1] == "" {
-		diffLines = diffLines[:len(diffLines)-1]
-	}
+	// One DiffLine per newline, at most: pre-sizing keeps a large diff from
+	// growing and copying the slice a dozen times.
+	lines := make([]DiffLine, 0, strings.Count(unifiedDiff, "\n"))
+	// A trailing newline would split into a final empty element; dropping it
+	// keeps it from rendering as a phantom numbered context row.
+	body := strings.TrimSuffix(unifiedDiff, "\n")
 
 	var oldLineNo, newLineNo int
 	inHunk := false
 
-	for _, line := range diffLines {
+	for line := range strings.SplitSeq(body, "\n") {
 		// A Windows file's lines keep their \r; a renderer would print it
 		// and send the cursor back over the row.
 		line = strings.TrimSuffix(line, "\r")
@@ -94,12 +163,9 @@ func ParseUnifiedDiff(unifiedDiff string) []DiffLine {
 		}
 
 		// Handle hunk headers
-		if matches := hunkHeaderRegex.FindStringSubmatch(line); matches != nil {
+		if oldStart, newStart, hunk := parseHunkHeader(line); hunk {
 			inHunk = true
-			// Parse starting line numbers from hunk header
-			oldLineNo, _ = strconv.Atoi(matches[1])
-			newLineNo, _ = strconv.Atoi(matches[2])
-
+			oldLineNo, newLineNo = oldStart, newStart
 			lines = append(lines, DiffLine{
 				Type:    DiffLineHunk,
 				Content: line,
@@ -171,11 +237,24 @@ func ParseUnifiedDiff(unifiedDiff string) []DiffLine {
 // reports how many lines were dropped, so callers persist the count as data
 // instead of freezing presentation text into the stored diff.
 func CapUnifiedDiff(diff string, maxLines int) (string, int) {
-	lines := strings.Split(diff, "\n")
-	if len(lines) <= maxLines {
+	total := strings.Count(diff, "\n") + 1
+	if maxLines < 1 {
+		return "", total
+	}
+	if total <= maxLines {
 		return diff, 0
 	}
-	return strings.Join(lines[:maxLines], "\n"), len(lines) - maxLines
+	// Walk to the cut instead of splitting the whole diff: a full rewrite can
+	// produce hundreds of thousands of lines to drop.
+	cut := 0
+	for range maxLines {
+		next := strings.IndexByte(diff[cut:], '\n')
+		if next < 0 {
+			return diff, 0
+		}
+		cut += next + 1
+	}
+	return diff[:cut-1], total - maxLines
 }
 
 // GeneratePreview creates a DiffMetadata for content preview (used by Write tool)

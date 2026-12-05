@@ -14,6 +14,7 @@ import (
 	"github.com/genai-io/san/internal/infra/markdown"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/fs"
+	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/toolresult"
 	"github.com/genai-io/sdk-go/pkg/ai"
 )
@@ -90,7 +91,7 @@ func (t updateTools) proposal(calls []ai.ToolCall, dir string, notes []noteRevis
 	case name == tool.ToolWrite && t.write:
 		p.Action, maxCalls, fields = actionRemember, 1, []string{"content"}
 	case name == tool.ToolEdit && t.edit:
-		p.Action, maxCalls, fields = actionUpdate, 1, []string{"old_string", "new_string", "replace_all"}
+		p.Action, maxCalls, fields = actionUpdate, 1, []string{"payload"}
 	default:
 		return proposal{}, errInvalidProposal
 	}
@@ -102,12 +103,20 @@ func (t updateTools) proposal(calls []ai.ToolCall, dir string, notes []noteRevis
 		if call.Name != name || !decodeUpdateInput(call.Input, &args) {
 			return proposal{}, errInvalidProposal
 		}
-		file, _ := args["file_path"].(string)
-		if filepath.IsAbs(file) {
-			if filepath.Dir(file) != dir {
+		var file string
+		if p.Action == actionUpdate {
+			var ok bool
+			if file, ok = editProposalFile(args, dir); !ok {
 				return proposal{}, errInvalidProposal
 			}
-			file = filepath.Base(file)
+		} else {
+			file, _ = args["file_path"].(string)
+			if filepath.IsAbs(file) {
+				if filepath.Dir(file) != dir {
+					return proposal{}, errInvalidProposal
+				}
+				file = filepath.Base(file)
+			}
 		}
 		indexEdit := p.Action == actionUpdate && file == system.AutoMemoryIndexName
 		indexRead := p.Action == actionRead && file == system.AutoMemoryIndexName
@@ -122,7 +131,9 @@ func (t updateTools) proposal(calls []ai.ToolCall, dir string, notes []noteRevis
 				return proposal{}, errInvalidProposal
 			}
 		}
-		args["file_path"] = file
+		if p.Action != actionUpdate {
+			args["file_path"] = file
+		}
 		switch p.Action {
 		case actionRead:
 			if call.ID == "" || (i > 0 && call.ID == calls[0].ID) {
@@ -135,15 +146,29 @@ func (t updateTools) proposal(calls []ai.ToolCall, dir string, notes []noteRevis
 			}
 			p.File, p.Params = file, append(p.Params, args)
 		case actionUpdate:
-			if all, present := args["replace_all"]; present {
-				if enabled, ok := all.(bool); !ok || (indexEdit && enabled) {
-					return proposal{}, errInvalidProposal
-				}
-			}
 			p.File, p.Params = file, append(p.Params, args)
 		}
 	}
 	return p, nil
+}
+
+// editProposalFile reads the single file target a memory Edit payload names.
+// Memory notes are one file per proposal, so a multi-file payload is refused;
+// an absolute target must stay inside the private staging directory.
+func editProposalFile(args map[string]any, dir string) (string, bool) {
+	payload, _ := args["payload"].(string)
+	sections, err := sloppy.Parse(payload)
+	if err != nil || len(sections) != 1 || sections[0].Path == "" {
+		return "", false
+	}
+	file := sections[0].Path
+	if filepath.IsAbs(file) {
+		if filepath.Dir(file) != dir {
+			return "", false
+		}
+		file = filepath.Base(file)
+	}
+	return file, true
 }
 
 func decodeUpdateInput(input string, args any) bool {
@@ -283,24 +308,29 @@ func (f *updateFiles) change(ctx context.Context, p *proposal) error {
 }
 
 // Bound expansion before the shared Edit tool builds the replacement and diff.
+// The final note size is checked after each staged call; this only rejects a
+// payload that could blow past the limit before any work is done.
 func checkEditSize(path string, args map[string]any, limit int) error {
-	replacement, _ := args["new_string"].(string)
-	if len(replacement) > limit {
+	payload, _ := args["payload"].(string)
+	if len(payload) > 2*limit+4096 {
 		return fmt.Errorf("memory note would exceed size limit: %w", errInvalidProposal)
 	}
-	all, _ := args["replace_all"].(bool)
-	old, _ := args["old_string"].(string)
-	if !all || old == "" || len(replacement) <= len(old) {
+	sections, err := sloppy.Parse(payload)
+	if err != nil {
+		// The Edit tool reports syntax errors with its own diagnostics.
 		return nil
 	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return err
-	}
-	text := strings.ReplaceAll(string(data), "\r\n", "\n")
-	old = strings.ReplaceAll(old, "\r\n", "\n")
-	if max(1, strings.Count(text, old))*len(replacement) > 2*limit {
-		return fmt.Errorf("memory note would exceed size limit: %w", errInvalidProposal)
+	for _, section := range sections {
+		for _, op := range section.Ops {
+			if len(op.Rewrite.Text) > limit {
+				return fmt.Errorf("memory note would exceed size limit: %w", errInvalidProposal)
+			}
+			for _, sel := range op.Pattern.Selections {
+				if len(sel.New) > limit {
+					return fmt.Errorf("memory note would exceed size limit: %w", errInvalidProposal)
+				}
+			}
+		}
 	}
 	return nil
 }
