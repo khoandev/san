@@ -1,6 +1,9 @@
 package tool
 
-import "github.com/genai-io/san/internal/core"
+import (
+	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/proc"
+)
 
 // wireToolAliases are the lowercase names OpenCode's free-tier gateway requires
 // in a request's tool roster (see llm.opencodeGateTools). The gateway accepts
@@ -16,9 +19,10 @@ var wireToolAliases = []struct{ alias, name string }{
 	{"read", ToolRead},
 }
 
-// shellToolNames is the order the shell slot is resolved in: the alias names
-// the Bash concept, not the interpreter the host happens to run.
-var shellToolNames = []string{ToolBash, ToolFish, ToolPowerShell}
+// shellToolNames is the order the shell slot is resolved in: Fish first, Bash
+// last, because the alias names the shell concept and Bash is only the fallback
+// interpreter.
+var shellToolNames = []string{ToolFish, ToolPowerShell, ToolBash}
 
 func isWireAlias(name string) bool {
 	for _, a := range wireToolAliases {
@@ -56,6 +60,24 @@ func registeredShell(tools *core.Tools) string {
 		}
 	}
 	return ""
+}
+
+// WireToolName maps a model's wire spelling to the tool San runs for it, for
+// display: on a Fish host the shell alias reads as Fish, not the "bash" the
+// model happened to ask for.
+func WireToolName(name string) string {
+	switch name {
+	case "bash":
+		if shell, err := proc.DefaultShell(); err == nil {
+			return shell.Kind.ToolName()
+		}
+		return ToolBash
+	case "edit":
+		return ToolEdit
+	case "read":
+		return ToolRead
+	}
+	return name
 }
 
 // WithoutWireAliases drops alias schemas from an offered roster. The aliases

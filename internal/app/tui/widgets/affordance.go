@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+
+	"github.com/genai-io/san/internal/tool"
 )
 
 // Cursor is the two-column lead of a list row: the FocusBar and a space on
@@ -29,6 +31,7 @@ func RadioMark(chosen bool) string {
 // MCP tools ("mcp__codegraph__explore") become "codegraph · explore"; other
 // names pass through.
 func ToolDisplayName(name string) string {
+	name = tool.WireToolName(name)
 	rest, ok := strings.CutPrefix(name, "mcp__")
 	if !ok {
 		return name

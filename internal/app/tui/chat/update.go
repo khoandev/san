@@ -194,6 +194,7 @@ func applyAgentEvent(ui UI, m *Model, ev core.Event) tea.Cmd {
 		}
 		return applyPostInfer(ui, m, e.Response)
 	case sdkagent.ToolUpdate:
+		e.Name = tool.WireToolName(e.Name)
 		if details, ok := e.Partial.Details.(toolresult.AgentDetails); ok {
 			i := m.Tool.IndexOf(e.ID)
 			if tool.IsAgentToolName(e.Name) && i >= 0 && m.Tool.PendingCalls[i].Name == e.Name && !m.Tool.completed[e.ID] && !m.Tool.StartedAt[e.ID].IsZero() {
@@ -223,7 +224,7 @@ func applyAgentEvent(ui UI, m *Model, ev core.Event) tea.Cmd {
 	case sdkagent.ToolEnd:
 		return applyPostTool(ui, m, core.ToolResult{
 			ToolCallID: e.ID,
-			ToolName:   e.Name,
+			ToolName:   tool.WireToolName(e.Name),
 			Content:    sdkagent.ResultContent(e.Result, e.Err),
 			IsError:    e.Err != nil,
 		}, e.Result.Details)
@@ -324,6 +325,9 @@ func applyPostInfer(ui UI, m *Model, resp *ai.Response) tea.Cmd {
 		m.SetStreamThinkingSignature(sig)
 	}
 	calls := resp.Content.ToolCalls()
+	for i := range calls {
+		calls[i].Name = tool.WireToolName(calls[i].Name)
+	}
 	if len(calls) > 0 {
 		m.SetStreamToolCalls(calls)
 		m.Tool.Track(calls)
