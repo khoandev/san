@@ -24,7 +24,7 @@ func Logger() *zap.Logger      // process-wide logger; never nil
 
 - `log.Init()` runs once at app startup (from `internal/app/tui/init.go`).
   Output is suppressed by default; `SAN_DEBUG=1` enables zap, appending
-  to `~/.config/san/debug.log` (reset once it passes 50MB).
+  to `~/.cache/san/debug.log` (reset once it passes 50MB).
 - Code: `internal/infra/log/`. No unit tests; behavior exercised end-to-end.
 
 ## `internal/infra/secret`
@@ -101,9 +101,8 @@ func ParseFrontmatterFile(path string) (frontmatter, body string, err error)
 
 ## `internal/infra/confdir`
 
-One constant and one helper for the repository's configuration directory name.
-It exists so packages that cannot depend on `internal/setting` still resolve
-`.san` paths consistently.
+Shared configuration and cache directory names. It exists so packages that
+cannot depend on `internal/setting` still resolve `.san` paths consistently.
 
 ```go
 package confdir
@@ -111,7 +110,16 @@ package confdir
 const Name = ".san"
 
 func Dir(root string) string
+func UserDir() string  // ~/.config/san
+func CacheDir() string // ~/.cache/san (platform user cache)
 ```
+
+- `UserDir` holds configuration and user data: settings, providers, personas,
+  skills, plugins, secrets and repository memory.
+- `CacheDir` holds generated data that may be deleted: session transcripts,
+  prompt history, task output, debug logs and model data. `UserCacheDir` picks
+  the platform location, so macOS and Windows differ from the Linux example.
+- Code: `internal/infra/confdir/`.
 
 - `Dir(root)` returns `root/.san`.
 - Consumers include `internal/infra/log`, `internal/core/system`, `internal/setting`,

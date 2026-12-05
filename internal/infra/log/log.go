@@ -42,9 +42,9 @@ func Init() error {
 	}
 
 	// Create log directory
-	logDir := confdir.UserDir()
+	logDir := confdir.CacheDir()
 	if logDir == "" {
-		return errors.New("failed to determine config directory")
+		return errors.New("failed to determine cache directory")
 	}
 	if err := os.MkdirAll(logDir, 0o755); err != nil {
 		return err

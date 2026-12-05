@@ -188,7 +188,7 @@ efforts change every few weeks, so they are San's data, in layers
 
 ```
 internal/llm/data/models.dev.json   models.dev, trimmed to San's vendors, built in
-~/.config/san/cache/models.json            the same, refetched daily in the background
+~/.cache/san/models.json                   the same, refetched daily in the background
 internal/llm/data/san.json          what models.dev lacks: per-vendor default
                                     effort and fallbacks, retired models and their
                                     replacements, a model that cannot stop reasoning
