@@ -64,6 +64,8 @@ var nerdIcons = map[string]string{
 	"✏":  "\U000F03EB", // nf-md-pencil
 	"📝":  "\U000F0DC8", // nf-md-file_document_edit
 	"⚡":  "\U000F0241", // nf-md-flash
+	"⧉":  "\U000F018F", // nf-md-content_copy
+	"✂":  "\U000F0190", // nf-md-content_cut
 	"❓":  "\U000F0B59", // nf-md-account_question
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/genai-io/sdk-go/pkg/ai"
 
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/optimization"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -204,6 +205,7 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message {
 	}
 	p.ran = true
 	p.lastRunTurn = currentTurn
+	optimization.AddContextTokensSaved(saved)
 	return pruned
 }
 

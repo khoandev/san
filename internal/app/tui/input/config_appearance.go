@@ -4,8 +4,9 @@
 //   - COLOR THEME — light / dark / auto. Applied live and persisted to the
 //     user-level settings file.
 //
-//   - STATUS BAR — independent context-usage and Git-information toggles.
-//     Both default off; left/right previews Off/On, Enter applies the row.
+//   - STATUS BAR — independent context-usage, Git-information and
+//     optimization-savings toggles. All default off; left/right previews
+//     Off/On, Enter applies the row.
 //
 //   - COMMANDS — the skill-command listing. Off by default keeps enabled
 //     skills out of the slash menu and /help.
@@ -55,6 +56,11 @@ type GitBarSavedMsg struct {
 	On bool
 }
 
+// OptimizationBarSavedMsg is emitted after persisting the savings-row choice.
+type OptimizationBarSavedMsg struct {
+	On bool
+}
+
 // NerdFontSavedMsg is emitted after persisting the Nerd Font icon choice so
 // the app can switch glyph rendering and confirm.
 type NerdFontSavedMsg struct {
@@ -93,6 +99,7 @@ const (
 	kindTheme appearanceKind = iota
 	kindContextBar
 	kindGitBar
+	kindOptimizationBar
 	kindSkillCommands
 	kindNerdFont
 	kindThinkingDisplay
@@ -110,7 +117,7 @@ type appearanceOption struct {
 	label           string
 	desc            string
 	theme           string // kindTheme: the theme value to apply
-	barOn           bool   // kindContextBar / kindGitBar / kindSkillCommands: the on/off value to apply
+	barOn           bool   // kindContextBar / kindGitBar / kindOptimizationBar / kindSkillCommands: the on/off value to apply
 	thinkingDisplay string // kindThinkingDisplay: the display mode to apply
 	previewLines    int    // kindBashPreview: the line count to apply
 }
@@ -125,6 +132,7 @@ func appearanceOptions() []appearanceOption {
 		{section: "COLOR THEME", kind: kindTheme, label: "Auto", desc: "Match terminal appearance automatically", theme: "auto"},
 		{section: "STATUS BAR", kind: kindContextBar, label: "Context usage", desc: "Visual context meter"},
 		{section: "STATUS BAR", kind: kindGitBar, label: "Git information", desc: "Branch, repository and changes"},
+		{section: "STATUS BAR", kind: kindOptimizationBar, label: "Optimization", desc: "Token savings from enabled optimizations"},
 		{section: "COMMANDS", kind: kindSkillCommands, label: "Skill commands", desc: "List skills in the slash menu and /help"},
 		{section: "ICONS", kind: kindNerdFont, label: "Nerd Font", desc: "Patched-font icons; needs a Nerd Font terminal font"},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Full", desc: "Draw the reasoning as it streams", thinkingDisplay: setting.ThinkingDisplayFull},
@@ -144,14 +152,15 @@ type appearancePanel struct {
 	// Baselines are the values persisted on disk, marked "● current" in their
 	// group. A group is "dirty" while the cursor hovers a row that diverges
 	// from its baseline.
-	themeBaseline         string
-	barBaseline           bool
-	gitBarBaseline        bool
-	skillCommandsBaseline bool
-	nerdFontBaseline      bool
-	thinkingBaseline      string
-	bashPreviewBaseline   int
-	agentPreviewBaseline  int
+	themeBaseline           string
+	barBaseline             bool
+	gitBarBaseline          bool
+	optimizationBarBaseline bool
+	skillCommandsBaseline   bool
+	nerdFontBaseline        bool
+	thinkingBaseline        string
+	bashPreviewBaseline     int
+	agentPreviewBaseline    int
 
 	// saveErr holds the last failed persist so Render can surface it inline
 	// instead of silently swallowing it. Cleared on navigation / re-entry.
@@ -169,6 +178,7 @@ func (p *appearancePanel) Enter() {
 	p.themeBaseline = "auto"
 	p.barBaseline = false
 	p.gitBarBaseline = false
+	p.optimizationBarBaseline = false
 	p.skillCommandsBaseline = false
 	p.nerdFontBaseline = false
 	p.thinkingBaseline = setting.DefaultThinkingDisplay
@@ -181,6 +191,7 @@ func (p *appearancePanel) Enter() {
 			}
 			p.barBaseline = data.ShowContextBar()
 			p.gitBarBaseline = data.ShowGitBar()
+			p.optimizationBarBaseline = data.ShowOptimizationBar()
 			p.skillCommandsBaseline = data.SkillCommandsEnabled()
 			p.nerdFontBaseline = data.NerdFontEnabled()
 			p.thinkingBaseline = data.ThinkingDisplayMode()
@@ -269,6 +280,13 @@ func (p *appearancePanel) apply(opt appearanceOption) (tea.Cmd, bool) {
 		}
 		p.gitBarBaseline = opt.barOn
 		return func() tea.Msg { return GitBarSavedMsg{On: opt.barOn} }, true
+	case kindOptimizationBar:
+		if err := setting.SaveOptimizationBar(opt.barOn); err != nil {
+			p.saveErr = err
+			return nil, false
+		}
+		p.optimizationBarBaseline = opt.barOn
+		return func() tea.Msg { return OptimizationBarSavedMsg{On: opt.barOn} }, true
 	case kindSkillCommands:
 		if err := setting.SaveSkillCommands(opt.barOn); err != nil {
 			p.saveErr = err
@@ -362,6 +380,8 @@ func (p *appearancePanel) isCurrent(opt appearanceOption) bool {
 		return opt.barOn == p.barBaseline
 	case kindGitBar:
 		return opt.barOn == p.gitBarBaseline
+	case kindOptimizationBar:
+		return opt.barOn == p.optimizationBarBaseline
 	case kindSkillCommands:
 		return opt.barOn == p.skillCommandsBaseline
 	case kindNerdFont:

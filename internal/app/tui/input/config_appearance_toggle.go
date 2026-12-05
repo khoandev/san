@@ -11,7 +11,7 @@ import (
 )
 
 func isAppearanceBar(opt appearanceOption) bool {
-	return opt.kind == kindContextBar || opt.kind == kindGitBar
+	return opt.kind == kindContextBar || opt.kind == kindGitBar || opt.kind == kindOptimizationBar
 }
 
 // isAppearanceToggle covers every compact Off / On row, including preferences
@@ -30,6 +30,8 @@ func (p *appearancePanel) resetBarChoices() {
 			p.options[i].barOn = p.barBaseline
 		case kindGitBar:
 			p.options[i].barOn = p.gitBarBaseline
+		case kindOptimizationBar:
+			p.options[i].barOn = p.optimizationBarBaseline
 		case kindSkillCommands:
 			p.options[i].barOn = p.skillCommandsBaseline
 		case kindNerdFont:

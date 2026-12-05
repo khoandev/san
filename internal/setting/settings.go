@@ -108,6 +108,9 @@ type Data struct {
 	// GitBar enables the optional repository status row. Nil means off;
 	// a pointer preserves an explicit false across settings overlays.
 	GitBar *bool `json:"gitBar,omitempty"`
+	// OptimizationBar shows the session savings of the enabled token
+	// optimizations beneath the status line. Nil means off.
+	OptimizationBar *bool `json:"optimizationBar,omitempty"`
 	// NerdFont swaps the UI's icons for Nerd Font glyphs. Nil means off, so
 	// terminals without a patched font keep the portable glyphs. Read via
 	// Data.NerdFontEnabled().
@@ -455,6 +458,11 @@ func (s *Data) ShowContextBar() bool {
 // ShowGitBar reports whether the optional repository status row is enabled.
 func (s *Data) ShowGitBar() bool {
 	return s != nil && s.GitBar != nil && *s.GitBar
+}
+
+// ShowOptimizationBar reports whether the token-savings row is enabled.
+func (s *Data) ShowOptimizationBar() bool {
+	return s != nil && s.OptimizationBar != nil && *s.OptimizationBar
 }
 
 // NerdFontEnabled reports whether UI icons use Nerd Font glyphs.
@@ -883,6 +891,7 @@ func (s *Data) Clone() *Data {
 	dst.MemoryUpdate = clonePtr(s.MemoryUpdate)
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.GitBar = clonePtr(s.GitBar)
+	dst.OptimizationBar = clonePtr(s.OptimizationBar)
 	dst.NerdFont = clonePtr(s.NerdFont)
 	dst.RTK = clonePtr(s.RTK)
 	dst.MacroCommands = clonePtr(s.MacroCommands)

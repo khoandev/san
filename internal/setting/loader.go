@@ -502,6 +502,13 @@ func SaveGitBar(on bool) error {
 	return NewLoader().SaveToUser(&Data{GitBar: &on})
 }
 
+// SaveOptimizationBar persists the token-savings row to
+// ~/.config/san/settings.json. An explicit false is retained so switching the
+// row off survives a reload.
+func SaveOptimizationBar(on bool) error {
+	return NewLoader().SaveToUser(&Data{OptimizationBar: &on})
+}
+
 // SaveNerdFont persists the Nerd Font icon choice to
 // ~/.config/san/settings.json. An explicit false is retained so switching the
 // icons off survives a reload.

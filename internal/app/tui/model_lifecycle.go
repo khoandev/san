@@ -101,6 +101,7 @@ func applyStartupSettings(environment *env, settings *setting.Data, cwd string, 
 	hookEngine.SetPermissionMode(environment.OperationModeName())
 	environment.ShowContextBar = settings.ShowContextBar()
 	environment.ShowGitBar = settings.ShowGitBar()
+	environment.ShowOptimizationBar = settings.ShowOptimizationBar()
 	widgets.SetNerdFont(settings.NerdFontEnabled())
 	environment.ThinkingDisplay = settings.ThinkingDisplayMode()
 	environment.BashPreviewLines = settings.BashPreviewLineCount()

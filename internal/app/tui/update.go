@@ -416,6 +416,23 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.conv.AddNotice("Git bar " + state)
 		}
 		return m, nil
+	case input.OptimizationBarSavedMsg:
+		m.env.ShowOptimizationBar = msg.On
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after optimization-bar save failed", zap.Error(err))
+		} else {
+			m.env.ShowOptimizationBar = m.features.Setting.Snapshot().ShowOptimizationBar()
+		}
+		state := "off"
+		if m.env.ShowOptimizationBar {
+			state = "on"
+		}
+		if m.env.ShowOptimizationBar != msg.On {
+			m.conv.AddNotice("Saved, but a project setting keeps the optimization bar " + state)
+		} else {
+			m.conv.AddNotice("Optimization bar " + state)
+		}
+		return m, nil
 	case input.NerdFontSavedMsg:
 		widgets.SetNerdFont(msg.On)
 		if err := m.features.Setting.Reload(m.env.CWD); err != nil {

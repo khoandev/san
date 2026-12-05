@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/optimization"
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
@@ -121,8 +122,14 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 		}
 		return t.executeMacro(ctx, groups, options, description, cwd)
 	}
-	command := groups[0][0]
-	command = rewriteShellCommand(ctx, command, cwd)
+	original := groups[0][0]
+	command := rewriteShellCommand(ctx, original, cwd)
+	if command != original {
+		// Fix the cumulative RTK baseline before its first command runs, so the
+		// savings this command produces are counted in the session.
+		optimization.EnsureRTKBaseline(cwd)
+		defer optimization.RefreshRTKSaved(cwd)
+	}
 
 	if options.background {
 		if resolveErr != nil {

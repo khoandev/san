@@ -10,6 +10,7 @@ import (
 	"github.com/genai-io/san/internal/infra/filecache"
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/llm"
+	"github.com/genai-io/san/internal/optimization"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -53,6 +54,9 @@ type env struct {
 	ShowContextBar bool
 	// ShowGitBar enables the optional, locally polled repository status row.
 	ShowGitBar bool
+	// ShowOptimizationBar enables the optional token-savings row beneath the
+	// status line. Cached here so View never snapshots settings.
+	ShowOptimizationBar bool
 	// ThinkingDisplay mirrors the persisted reasoning-display preference
 	// ("full" / "collapsed" / "hidden"); one of the setting.ThinkingDisplay*
 	// constants, already resolved through setting.Data.ThinkingDisplayMode so
@@ -300,4 +304,5 @@ func (m *env) ResetTokens() {
 	m.ResetContextDisplay()
 	m.ConversationCost = llm.CostTotal{}
 	m.Compressions = 0
+	optimization.Reset()
 }
