@@ -203,7 +203,7 @@ func (t *ShellTool) SchemaWithDirectoryHelp(help string) core.ToolSchema {
 	description += "\n\nRun in the foreground by default. Use background_job only when requested or when you have an independent next step. Use background_service for persistent servers and verify readiness. Services stop when San exits, not on session changes; any self-exit (even code 0) is a failure."
 	macro := macroCommandsEnabled()
 	if macro {
-		description += "\n\nBatch known work in one call: send `steps` instead of `command`. Complete all currently needed work in this batch; during real task execution prefer five or more commands. Put independent read-only commands in the same inner array so they run together; put dependent commands in later arrays, which wait for every earlier one. Do not invent probes that depend on output you do not have yet. Use `command` for one action or a simple lookup."
+		description += "\n\nBatch known work in one call: send `steps` instead of `command`. Whenever you already know two or more commands the task needs, send them together instead of one call each. Each inner array is a dependency group: independent read-only commands in it run together, and later arrays wait for every earlier one. Example: {\"steps\":[[\"git status\",\"git diff --stat\"],[\"go test ./...\"]]}. Complete all currently needed work in this batch. Do not invent probes that depend on output you do not have yet. Use `command` for one action or a simple lookup."
 	}
 	return core.ToolSchema{
 		Name:        name,
@@ -260,7 +260,7 @@ func shellParameters(macro bool) map[string]any {
 	if macro {
 		properties["steps"] = map[string]any{
 			"type":        []string{"array", "null"},
-			"description": "Dependency groups of commands, at most 10 groups and 20 commands total. Commands in one inner array have no output dependency and may run together; later arrays wait. Each command starts in the session cwd.",
+			"description": "Dependency groups of commands, at most 10 groups and 20 commands total. Prefer this over repeated single-command calls when two or more commands are already known. Commands in one inner array have no output dependency and may run together; later arrays wait. Each command starts in the session cwd.",
 			"minItems":    1,
 			"maxItems":    maxShellSteps,
 			"items": map[string]any{
