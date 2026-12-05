@@ -45,14 +45,16 @@ func TestAdaptiveShellSelection(t *testing.T) {
 		{"uppercase zsh override", "ZSH", fish, "linux", ShellZsh, zsh, false, false},
 		{"uppercase pwsh override", "PWSH", "", "windows", ShellPowerShell, pwsh, false, false},
 		{"zsh override", "zsh", fish, "linux", ShellZsh, zsh, false, false},
-		{"fish fallback", "", fish, "linux", ShellBash, bash, true, false},
+		{"fish preference", "", fish, "linux", ShellFish, fish, false, false},
+		{"uppercase fish override", "FISH", zsh, "linux", ShellFish, fish, false, false},
 		{"missing fallback", "", missing, "linux", ShellBash, bash, true, false},
 		{"powershell preference unsupported", "", pwsh, "linux", ShellBash, bash, true, false},
-		{"invalid override", fish, zsh, "linux", "", "", false, true},
+		{"invalid override", "tcsh", zsh, "linux", "", "", false, true},
 		{"missing override", missing, zsh, "linux", "", "", false, true},
 		{"windows ignores SHELL", "", zsh, "windows", ShellPowerShell, pwsh, false, false},
 		{"windows explicit zsh", zsh, "", "windows", "", "", false, true},
 		{"windows named zsh", "ZSH", "", "windows", "", "", false, true},
+		{"windows explicit fish", fish, "", "windows", "", "", false, true},
 		{"powershell selection", "powershell", "", "windows", ShellPowerShell, pwsh, false, false},
 		{"explicit powershell path", ps, "", "linux", ShellPowerShell, ps, false, false},
 	}
@@ -104,5 +106,15 @@ func TestZshKeepsBashIdentity(t *testing.T) {
 	shell := Shell{Kind: ShellZsh, Path: "/bin/zsh"}
 	if shell.String() != "zsh" || shell.Kind.ToolName() != "Bash" {
 		t.Fatalf("zsh labels: %s, %s", shell.String(), shell.Kind.ToolName())
+	}
+}
+
+func TestFishHasOwnIdentity(t *testing.T) {
+	shell := Shell{Kind: ShellFish, Path: "/usr/bin/fish"}
+	if shell.String() != "fish" || shell.Label() != "fish" || shell.Kind.ToolName() != "Fish" {
+		t.Fatalf("fish labels: %s, %s, %s", shell.String(), shell.Label(), shell.Kind.ToolName())
+	}
+	if !IsShellToolName("Fish") || IsShellToolName("fish") {
+		t.Fatal("Fish is a shell tool identity; the label is not")
 	}
 }

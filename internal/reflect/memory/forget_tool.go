@@ -52,7 +52,7 @@ func forgetProposalFor(call ai.ToolCall, dir string, notes []noteRevision, shell
 		return proposal{}, errInvalidProposal
 	}
 	var target string
-	if call.Name == tool.ToolBash {
+	if call.Name == tool.ToolBash || call.Name == tool.ToolFish {
 		files, ok := setting.RemovedFiles(args.Command)
 		if !ok || len(files) != 1 {
 			return proposal{}, errInvalidProposal
@@ -61,7 +61,7 @@ func forgetProposalFor(call ai.ToolCall, dir string, notes []noteRevision, shell
 	}
 	for _, note := range notes {
 		absolute := filepath.Join(dir, note.name)
-		if call.Name == tool.ToolBash && (target == note.name || target == absolute) ||
+		if (call.Name == tool.ToolBash || call.Name == tool.ToolFish) && (target == note.name || target == absolute) ||
 			call.Name == tool.ToolPowerShell && powerShellRemoval(args.Command, note.name, absolute) {
 			return proposal{Action: actionForget, File: note.name, Shell: call.Name}, nil
 		}

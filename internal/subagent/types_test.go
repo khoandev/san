@@ -82,9 +82,9 @@ func TestParseRuleStringHandlesPatternForms(t *testing.T) {
 	}
 }
 
-// An agent written for one shell keeps its shell on the other: a bare Bash or
-// PowerShell names the shell tool. A pattern is its own shell's syntax, so it
-// never carries over.
+// An agent written for one shell keeps its shell on the other: a bare Bash,
+// Fish or PowerShell names the shell tool. A pattern is its own shell's
+// syntax, so it never carries over.
 func TestBareShellRuleNamesEitherShell(t *testing.T) {
 	ps := map[string]any{"command": "Get-ChildItem"}
 	if !(ToolList{{Name: "Bash"}}).Allows("PowerShell", ps) {
@@ -98,5 +98,14 @@ func TestBareShellRuleNamesEitherShell(t *testing.T) {
 	}
 	if !(ToolList{{Name: "PowerShell"}}).Allows("Bash", map[string]any{"command": "ls"}) {
 		t.Error("allow_tools: PowerShell did not allow the Bash tool")
+	}
+	if !(ToolList{{Name: "Bash"}}).Allows("Fish", map[string]any{"command": "ls"}) {
+		t.Error("allow_tools: Bash did not allow the Fish tool")
+	}
+	if !(ToolList{{Name: "Fish"}}).Allows("Bash", map[string]any{"command": "ls"}) {
+		t.Error("allow_tools: Fish did not allow the Bash tool")
+	}
+	if (ToolList{{Name: "Bash", Pattern: "git status"}}).Allows("Fish", map[string]any{"command": "git status"}) {
+		t.Error("a Bash pattern was applied to a fish command")
 	}
 }

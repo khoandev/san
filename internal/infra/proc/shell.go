@@ -17,15 +17,27 @@ type ShellKind string
 const (
 	ShellBash       ShellKind = "bash"
 	ShellZsh        ShellKind = "zsh"
+	ShellFish       ShellKind = "fish"
 	ShellPowerShell ShellKind = "powershell"
 )
 
-// ToolName preserves Bash identifiers for both Unix interpreters.
+// ToolName is the tool identity the model and the permission rules use. Fish
+// speaks a language of its own, so it gets its own identity; zsh keeps Bash's
+// for permission compatibility.
 func (k ShellKind) ToolName() string {
-	if k == ShellPowerShell {
+	switch k {
+	case ShellPowerShell:
 		return "PowerShell"
+	case ShellFish:
+		return "Fish"
 	}
 	return "Bash"
+}
+
+// IsShellToolName reports whether name identifies a shell tool: Bash (also
+// zsh), Fish, or PowerShell.
+func IsShellToolName(name string) bool {
+	return name == "Bash" || name == "Fish" || name == "PowerShell"
 }
 
 // Shell is the interpreter shell commands run under.
@@ -54,7 +66,7 @@ func (s Shell) Label() string {
 		return ""
 	}
 	switch s.Kind {
-	case ShellBash, ShellZsh:
+	case ShellBash, ShellZsh, ShellFish:
 		return string(s.Kind)
 	case ShellPowerShell:
 		if strings.HasPrefix(strings.ToLower(filepath.Base(s.Path)), "pwsh") {
@@ -90,7 +102,7 @@ func resolveShellForPlatform(override, preference, goos string) (Shell, error) {
 	var reason string
 	if goos != "windows" && preference != "" {
 		kind, ok := shellKind(preference)
-		if ok && (kind == ShellBash || kind == ShellZsh) {
+		if ok && kind != ShellPowerShell {
 			if shell, err := resolveShellValue(preference, goos); err == nil {
 				return shell, nil
 			} else {
@@ -119,6 +131,8 @@ func shellKind(value string) (ShellKind, bool) {
 		return ShellBash, true
 	case "zsh":
 		return ShellZsh, true
+	case "fish":
+		return ShellFish, true
 	case "powershell", "pwsh":
 		return ShellPowerShell, true
 	}
@@ -133,6 +147,9 @@ func resolveShellValue(value, goos string) (Shell, error) {
 	if kind == ShellZsh && goos == "windows" {
 		return Shell{}, fmt.Errorf("zsh is unsupported on Windows")
 	}
+	if kind == ShellFish && goos == "windows" {
+		return Shell{}, fmt.Errorf("fish is unsupported on Windows")
+	}
 	var path string
 	var err error
 	switch strings.ToLower(value) {
@@ -144,6 +161,8 @@ func resolveShellValue(value, goos string) (Shell, error) {
 		}
 	case "zsh":
 		path, err = exec.LookPath("zsh")
+	case "fish":
+		path, err = exec.LookPath("fish")
 	case "powershell", "pwsh":
 		for _, name := range []string{"pwsh", "powershell"} {
 			path, err = exec.LookPath(name)

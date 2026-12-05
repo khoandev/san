@@ -36,6 +36,7 @@ func TestACPExecutionDirectoryPermissions(t *testing.T) {
 						target = cwd
 					}
 					var step, writes atomic.Int32
+					shell := shellTool(t)
 					driver := aitest.Always(func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 						if worker && !workerRequest(req) {
 							if hasResult(req) {
@@ -46,7 +47,7 @@ func TestACPExecutionDirectoryPermissions(t *testing.T) {
 						switch step.Add(1) {
 						case 1:
 							if outside {
-								return aitest.Asks(ai.ToolCall{ID: "cd", Name: "Bash", Input: fmt.Sprintf(`{"command":%q}`, "cd '"+target+"'")})(ctx, req)
+								return aitest.Asks(ai.ToolCall{ID: "cd", Name: shell.Kind.ToolName(), Input: fmt.Sprintf(`{"command":%q}`, "cd '"+target+"'")})(ctx, req)
 							}
 							fallthrough
 						case 2:

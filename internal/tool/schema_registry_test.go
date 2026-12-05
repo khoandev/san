@@ -106,7 +106,7 @@ func TestBuiltinToolsAllRegistered(t *testing.T) {
 	if len(want) == 0 {
 		want[tool.ToolBash] = true
 	}
-	for _, name := range []string{tool.ToolBash, tool.ToolPowerShell} {
+	for _, name := range []string{tool.ToolBash, tool.ToolFish, tool.ToolPowerShell} {
 		if _, got := findSchema(schemas, name); got != want[name] {
 			t.Errorf("shell tool %s registered = %v, want %v", name, got, want[name])
 		}
@@ -224,6 +224,8 @@ func TestShellToolFollowsSANShell(t *testing.T) {
 		want = tool.ToolPowerShell
 	case "bash", "zsh":
 		want = tool.ToolBash
+	case "fish":
+		want = tool.ToolFish
 	default:
 		t.Skip("SAN_SHELL is not set to a shell kind")
 	}

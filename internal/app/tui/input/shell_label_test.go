@@ -7,8 +7,8 @@ import (
 )
 
 func TestApprovalRecordedShellTitle(t *testing.T) {
-	for _, name := range []string{"Bash", "PowerShell"} {
-		for _, label := range []string{"", "bash", "zsh", "pwsh", "PS"} {
+	for _, name := range []string{"Bash", "Fish", "PowerShell"} {
+		for _, label := range []string{"", "bash", "zsh", "fish", "pwsh", "PS"} {
 			t.Run(name+"/"+label, func(t *testing.T) {
 				p := &ApprovalModel{request: &perm.PermissionRequest{ToolName: name, BashMeta: &perm.BashMetadata{ShellLabel: label, Description: " \n\t"}}}
 				want := label

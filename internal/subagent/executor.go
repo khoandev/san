@@ -759,6 +759,8 @@ func fileReadToolGuidance(schemas []core.ToolSchema, mode PermissionMode) string
 	switch shell {
 	case tool.ToolBash:
 		guidance = "Read is unavailable. Read file contents with Bash using cat path, head -n 100 path, or rg -n '^' path, subject to the tool constraints."
+	case tool.ToolFish:
+		guidance = "Read is unavailable. Read file contents with Fish using cat path, head -n 100 path, or rg -n '^' path, subject to the tool constraints."
 	case tool.ToolPowerShell:
 		guidance = "Read is unavailable. Read file contents with PowerShell using Get-Content path or Get-Content path -TotalCount 100, subject to the tool constraints."
 	default:

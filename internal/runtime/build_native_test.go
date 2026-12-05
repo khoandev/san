@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/fs"
 	"github.com/genai-io/san/internal/tool/perm"
@@ -18,29 +19,34 @@ import (
 
 func TestBuildParamsShellHelpIsLocalToSchemas(t *testing.T) {
 	const help = "Directory changes apply to this command only"
-	bashHelp := func(p BuildParams) string {
+	shell, err := proc.DefaultShell()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := shell.Kind.ToolName()
+	shellHelp := func(p BuildParams) string {
 		t.Helper()
 		for _, schema := range p.Schemas() {
-			if schema.Name == "Bash" {
+			if schema.Name == name {
 				return schema.Description
 			}
 		}
-		t.Fatal("missing Bash schema")
+		t.Fatalf("missing %s schema", name)
 		return ""
 	}
-	before := bashHelp(BuildParams{})
+	before := shellHelp(BuildParams{})
 	if !strings.Contains(before, "updates the session working directory") {
 		t.Fatal("default help lost session directory behavior")
 	}
-	custom := bashHelp(BuildParams{ShellDirHelp: help})
+	custom := shellHelp(BuildParams{ShellDirHelp: help})
 	if !strings.Contains(custom, help) || strings.Contains(custom, "updates the session working directory") {
 		t.Fatal(custom)
 	}
-	if after := bashHelp(BuildParams{}); after != before {
+	if after := shellHelp(BuildParams{}); after != before {
 		t.Fatal("schema override mutated default help")
 	}
-	for _, schema := range (BuildParams{ShellDirHelp: help, DisabledTools: map[string]bool{"Bash": true}}).Schemas() {
-		if schema.Name == "Bash" {
+	for _, schema := range (BuildParams{ShellDirHelp: help, DisabledTools: map[string]bool{name: true}}).Schemas() {
+		if schema.Name == name {
 			t.Fatal("help override restored disabled tool")
 		}
 	}

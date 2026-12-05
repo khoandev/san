@@ -49,7 +49,7 @@ Agent, persistence, and orchestration:
 | `internal/llm` | `feature` | The active connection, the provider registry, the model store, error classification, cost tracking, and the `vendor_*` adapter reaching every vendor through `genai-io/sdk-go`. |
 | `internal/tool` | `feature` | Built-in tool schemas, registry, adapters, permission checks, execution. Subpackages hold the tool adapters, named after the capability they expose (`fs`, `agent`, `cron`, `skill`, `todo`, `web`, `ask`, `reviewskill`, `group`); `register` blank-imports them all to trigger registration; `perm` and `toolresult` are shared types. |
 | `internal/session` | `feature` | Canonical project/session identity, typed events and native messages, request/state/display projections, assets, resume-directory validation, resume, fork and retention. |
-| `internal/task` | `feature` | Background task storage and shutdown, bash and agent task execution, output storage. |
+| `internal/task` | `feature` | Background task storage and shutdown, shell and agent task execution, output storage. |
 | `internal/todo` | `feature` | Agent to-do list state, background worker items, and the session-owned tracker bound to tool contexts. |
 | `internal/subagent` | `feature` | Subagent registry, loading, matching, execution, storage, progress tools. |
 | `internal/flow` | `feature` | Collaboration blueprints, validation, dependency scheduling, bounded loops/fan-out and checkpoint recovery. Nodes use the existing subagent executor; task detail stays native. |
@@ -77,7 +77,7 @@ Configuration and supporting capabilities:
 | `internal/setting/trust` | `feature` | Collects cross-feature trust findings for entrypoints; asks settings to trust clean workspaces for the session. |
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
 | `internal/search` | `feature` | Search provider implementations and factory. |
-| `internal/autopilot/judge` | `feature` | Tool-free model review of gray-zone permissions and interactive Bash prompts. |
+| `internal/autopilot/judge` | `feature` | Tool-free model review of gray-zone permissions and interactive shell prompts. |
 | `internal/image` | `feature` | Image handling + `core.Image` adapter; provisional — see note in `../operations/dependency-rules.md`. |
 | `internal/upgrade` | `feature` | Replaces the running binary with a newer GitHub release by download-beside-and-rename; shared by `san update` and the TUI's background check. |
 

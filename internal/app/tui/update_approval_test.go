@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
@@ -17,11 +18,22 @@ import (
 	"github.com/genai-io/sdk-go/pkg/ai"
 )
 
+// shellToolName is the registered shell tool in this environment; a hard-coded
+// "Bash" would skip validation when the default interpreter is fish.
+func shellToolName(t *testing.T) string {
+	t.Helper()
+	shell, err := proc.DefaultShell()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return shell.Kind.ToolName()
+}
+
 func TestMainApprovalCarriesExecutionContext(t *testing.T) {
 	m := userPromptModel()
 	m.env.CWD = t.TempDir()
 	m.env.SessionPermissions = setting.NewSessionPermissions()
-	request, err := m.preparePermissionRequest(&runtime.PermGateRequest{RequestID: "main-context", ToolName: "Bash", Input: map[string]any{"command": "touch fixture.txt"}})
+	request, err := m.preparePermissionRequest(&runtime.PermGateRequest{RequestID: "main-context", ToolName: shellToolName(t), Input: map[string]any{"command": "touch fixture.txt"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +71,7 @@ func TestMainPermissionBoundaryRejectsInvalidShellBeforeApproval(t *testing.T) {
 			done := make(chan outcome, 1)
 			go func() {
 				decision, err := tool.HookedPermission(nil, gate)(ctx, sdkagent.PreToolContext{
-					Call: ai.ToolCall{ID: "invalid-shell-call", Name: "Bash", Input: tc.input},
+					Call: ai.ToolCall{ID: "invalid-shell-call", Name: shellToolName(t), Input: tc.input},
 				})
 				done <- outcome{decision, err}
 			}()
@@ -91,7 +103,7 @@ func TestInvalidQueuedApprovalDoesNotHideNextRequest(t *testing.T) {
 	m.env.CWD = t.TempDir()
 	invalid := userPromptApproval(m, context.Background(), "invalid")
 	invalid.PermissionView = nil
-	invalid.Permission.ToolName = "Bash"
+	invalid.Permission.ToolName = shellToolName(t)
 	invalid.Permission.Input = map[string]any{
 		"command": "touch should-not-run-mode-conflict", "execution_mode": "foreground", "run_in_background": true,
 	}

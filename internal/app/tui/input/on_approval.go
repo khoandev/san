@@ -378,7 +378,7 @@ func (p *ApprovalModel) getTitle() string {
 		title = "Edit file"
 	case "Write":
 		title = "Write to file"
-	case tool.ToolBash, tool.ToolPowerShell:
+	case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell:
 		title = p.request.ToolName + " command"
 		if meta := p.request.BashMeta; meta != nil {
 			if description := strings.Join(strings.Fields(ansi.Strip(meta.Description)), " "); description != "" {

@@ -35,8 +35,8 @@ func TestACPShellPermissionTitle(t *testing.T) {
 }
 
 func TestACPShellTitles(t *testing.T) {
-	for _, name := range []string{"Bash", "PowerShell"} {
-		for _, label := range []string{"", "bash", "zsh", "pwsh", "PS"} {
+	for _, name := range []string{"Bash", "Fish", "PowerShell"} {
+		for _, label := range []string{"", "bash", "zsh", "fish", "pwsh", "PS"} {
 			t.Run(name+"/"+label, func(t *testing.T) {
 				for _, status := range []protocol.ToolCallStatus{protocol.ToolCallStatusInProgress, protocol.ToolCallStatusCompleted} {
 					update := acpToolUpdate("call", name, "", status, toolresult.BashDetails{ShellLabel: label})

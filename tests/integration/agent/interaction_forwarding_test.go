@@ -9,6 +9,7 @@ import (
 
 	"github.com/genai-io/san/internal/app/ask"
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/tool"
 	_ "github.com/genai-io/san/internal/tool/fs"
@@ -23,8 +24,12 @@ func TestWorkerForwardedApprovalControlsExecution(t *testing.T) {
 				cwd := t.TempDir()
 				marker := filepath.Join(cwd, "approved-marker")
 				seen := make(chan tool.AgentInteractionSource, 1)
+				shell, err := proc.DefaultShell()
+				if err != nil {
+					t.Fatal(err)
+				}
 				executor := newIntegrationExecutor(t, &testutil.FakeProvider{Responses: []llm.CompletionResponse{
-					testutil.ToolCallResponse(tool.ToolBash, "worker-call", `{"command":"touch approved-marker","description":"test approval"}`),
+					testutil.ToolCallResponse(shell.Kind.ToolName(), "worker-call", `{"command":"touch approved-marker","description":"test approval"}`),
 					testutil.EndTurnResponse("done"),
 				}}, cwd, "fake-model", nil)
 				configureIntegrationApprovals(t, executor, func(ctx context.Context, source tool.AgentInteractionSource, request *perm.PermissionRequest, input map[string]any) ask.PermissionDecision {
@@ -72,7 +77,7 @@ func TestWorkerForwardedApprovalControlsExecution(t *testing.T) {
 				default:
 					t.Fatal("approval was not forwarded")
 				}
-				_, err := os.Stat(marker)
+				_, err = os.Stat(marker)
 				if approve && err != nil {
 					t.Fatalf("approved tool did not execute: %v", err)
 				}

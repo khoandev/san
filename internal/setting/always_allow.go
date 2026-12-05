@@ -32,14 +32,14 @@ func runsCode(name string) bool {
 }
 
 // ExactAllowRules returns the exact allow rules that cover this call, one per
-// Bash subcommand, or nil when no rule can be exact: a redirect, substitution,
-// env assignment, glob character, or a command that runs code.
+// Unix-shell subcommand, or nil when no rule can be exact: a redirect,
+// substitution, env assignment, glob character, or a command that runs code.
 func ExactAllowRules(toolName string, args map[string]any) []string {
 	var rules []string
 	switch toolName {
-	case "Bash":
+	case "Bash", "Fish":
 		cmd, _ := args["command"].(string)
-		if nativeZshReviewReason(cmd) != "" {
+		if shellReviewReason(toolName, cmd) != "" {
 			return nil
 		}
 		file := parseBashAST(cmd)
@@ -51,7 +51,7 @@ func ExactAllowRules(toolName string, args map[string]any) []string {
 				return nil
 			}
 			c.Name = c.Argv0 // the rule names the executable as written
-			if rule := "Bash(" + normalizeParsedCommand(c) + ")"; !slices.Contains(rules, rule) {
+			if rule := toolName + "(" + normalizeParsedCommand(c) + ")"; !slices.Contains(rules, rule) {
 				rules = append(rules, rule)
 			}
 		}

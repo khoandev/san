@@ -172,7 +172,7 @@ func Test_trimToLine(t *testing.T) {
 		"foo\nbar":        "bar",
 		"foo\r\nPrompt: ": "Prompt: ",
 		"no newline":      "no newline",
-		"a\nb\rc":         "c",
+		"a\nb\rc":         "b\rc",
 		"":                "",
 		"done\n":          "",
 	}
@@ -224,7 +224,7 @@ func TestBashExecuteApproved_usesBashPromptResponderFromContext(t *testing.T) {
 	ctx := coretool.ContextWithBashPromptResponderProvider(context.Background(), func(context.Context) coretool.BashPromptResponder {
 		return r
 	})
-	result := (&ShellTool{}).ExecuteApproved(ctx, map[string]any{
+	result := bashTool(t).ExecuteApproved(ctx, map[string]any{
 		"command":    `printf 'Continue? [y/N] '; read -r a; echo "answer=$a"`,
 		"timeout_ms": 2000,
 	}, t.TempDir())
@@ -274,6 +274,10 @@ func Test_lastLine(t *testing.T) {
 		"line\r\nprompt> ":           "prompt>",
 		"trailing\n\n\n":             "trailing",
 		"":                           "",
+		// fish draws the prompt, returns to column 0, then draws its own
+		// "read> " prompt followed by a cursor move.
+		"Continue? [y/N] \r\x1b[32mread\x1b[m> \x1b[K\r\x1b[6C": "Continue? [y/N] read>",
+		"Password: \r\x1b[32mread\x1b[m> \x1b[K\r\x1b[6C":       "Password: read>",
 	}
 	for in, want := range cases {
 		if got := lastLine(in); got != want {

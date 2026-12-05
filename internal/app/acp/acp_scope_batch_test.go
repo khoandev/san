@@ -17,13 +17,14 @@ import (
 func TestACPWorkerBatchDirectorySnapshot(t *testing.T) {
 	cwd, outside := t.TempDir(), t.TempDir()
 	var writes atomic.Int32
+	shell := shellTool(t)
 	driver := aitest.Always(func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 		if hasResult(req) {
 			return aitest.Says("done")(ctx, req)
 		}
 		if workerRequest(req) {
 			return aitest.Asks(
-				ai.ToolCall{ID: "cd", Name: "Bash", Input: fmt.Sprintf(`{"command":%q}`, "cd '"+outside+"'")},
+				ai.ToolCall{ID: "cd", Name: shell.Kind.ToolName(), Input: fmt.Sprintf(`{"command":%q}`, "cd '"+outside+"'")},
 				ai.ToolCall{ID: "write", Name: "Write", Input: `{"file_path":"snapshot.txt","content":"owned"}`},
 			)(ctx, req)
 		}

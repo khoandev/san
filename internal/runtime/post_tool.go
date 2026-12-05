@@ -21,7 +21,7 @@ type WorkspaceCallbacks struct {
 func PostTool(tr core.ToolResult, sideEffect any, hooks *hook.Engine, workspace WorkspaceCallbacks) {
 	if resp, ok := sideEffect.(map[string]any); ok {
 		switch tr.ToolName {
-		case tool.ToolBash, tool.ToolPowerShell:
+		case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell:
 			if cwd := resultString(resp, "cwd"); cwd != "" && workspace.ChangeCwd != nil {
 				workspace.ChangeCwd(cwd)
 			}

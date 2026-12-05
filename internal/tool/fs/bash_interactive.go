@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	xansi "github.com/charmbracelet/x/ansi"
 	"github.com/creack/pty"
 
 	"github.com/genai-io/san/internal/infra/proc"
@@ -158,7 +159,9 @@ loop:
 				}
 			}
 			if ok {
-				_, _ = ptmx.Write([]byte(input + "\n"))
+				// Enter is CR on a terminal. Canonical input translates it to LF,
+				// while a shell line editor (fish's read) runs raw and needs CR.
+				_, _ = ptmx.Write([]byte(input + "\r"))
 			} else {
 				// Declined, or the answer budget is spent: send EOF so a real
 				// prompt reads empty and aborts, while a command not reading stdin
@@ -229,13 +232,15 @@ func isSecretPrompt(prompt string) bool {
 	return false
 }
 
-// trimToLine drops everything up to and including the last newline (\n or \r),
-// keeping only the current unfinished line. A prompt has no trailing newline, so
-// this bounds the pending buffer and keeps a completed line from being read as a
-// prompt.
+// trimToLine drops everything up to and including the last newline, keeping
+// only the current unfinished line. A prompt has no trailing newline, so this
+// bounds the pending buffer and keeps a completed line from being read as a
+// prompt. Carriage returns are kept for lastLine: a shell line editor redraws
+// its prompt with CR, and treating CR as a line break would hide the prompt
+// text printed before the redraw.
 func trimToLine(pending *bytes.Buffer) {
 	b := pending.Bytes()
-	if i := bytes.LastIndexAny(b, "\r\n"); i >= 0 {
+	if i := bytes.LastIndexByte(b, '\n'); i >= 0 {
 		tail := append([]byte(nil), b[i+1:]...)
 		pending.Reset()
 		pending.Write(tail)
@@ -246,29 +251,26 @@ func trimToLine(pending *bytes.Buffer) {
 	}
 }
 
-// lastLine returns the last non-blank line of s, trimmed. pending is bounded to a
-// single line by trimToLine, so this operates on a small buffer.
+// lastLine returns the last non-blank line of s with terminal control
+// sequences removed. CRs are dropped rather than treated as line breaks so a
+// redrawn prompt (fish writes the prompt, CR, then its own "read> " prompt)
+// keeps the question a reader needs, including a password marker.
 func lastLine(s string) string {
-	end := len(s)
-	for end > 0 {
-		if c := s[end-1]; c == '\n' || c == '\r' || c == ' ' || c == '\t' {
-			end--
-			continue
-		}
-		break
+	s = strings.TrimRight(xansi.Strip(s), " \t\r\n")
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		s = s[i+1:]
 	}
-	start := end
-	for start > 0 && s[start-1] != '\n' && s[start-1] != '\r' {
-		start--
-	}
-	return strings.TrimSpace(s[start:end])
+	return strings.TrimSpace(strings.ReplaceAll(s, "\r", ""))
 }
 
 // looksLikePrompt is a heuristic — it reports whether a stalled line's tail
 // looks like an interactive prompt (ends with ? : ] ) >), not reliable prompt
 // detection. It only gates the answer loop; a false positive is harmless because
-// a declined prompt is sent EOF rather than killing the command.
+// a declined prompt is sent EOF rather than killing the command. Terminal
+// control sequences are stripped first: fish's line editor draws its prompt and
+// then moves the cursor, so the raw tail can end in an escape, not the prompt.
 func looksLikePrompt(line string) bool {
+	line = strings.TrimSpace(xansi.Strip(line))
 	if line == "" {
 		return false
 	}

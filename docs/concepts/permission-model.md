@@ -86,21 +86,24 @@ Hooks sit on either side of this gate rather than inside it:
   it neither invokes a hook nor approves the call.
 - A **`PermissionRequest`** hook fires when a call has reached a prompt.
 
-The pipeline lives in `internal/setting/permission.go`. Bash gets special
-treatment: `bash_ast.go` parses the command and matches per-argv patterns
-(`Bash(git status:*)` allows `git status -uall` but not `git push`). Allow
-rules match the executable as written, so `Bash(git:*)` does not cover
-`./x/git`, and a command that expands at run time (`$VAR`, `$(...)`, `<(...)`,
-`$((...))`) matches no narrow allow rule. Deny rules and the safety checks
-match by basename and look inside substitutions, so neither form slips past
-them.
+The pipeline lives in `internal/setting/permission.go`. The Unix shells share
+one analysis: `bash_ast.go` parses the command and matches per-argv patterns
+(`Bash(git status:*)` allows `git status -uall` but not `git push`). Fish has
+its own grammar and no parser here, so only plain commands — literal words and
+blanks, with no quoting, expansion, substitution, redirection or operators —
+reuse that analysis; anything else requires review. Zsh keeps Bash's tool
+identity, and native zsh syntax requires review. Allow rules match the
+executable as written, so `Bash(git:*)` does not cover `./x/git`, and a command
+that expands at run time (`$VAR`, `$(...)`, `<(...)`, `$((...))`) matches no
+narrow allow rule. Deny rules and the safety checks match by basename and look
+inside substitutions, so neither form slips past them.
 
-Provably read-only Bash invocations short-circuit to allow at the
-mode-default step (`setting.IsReadOnlyBashCommand`): every command in the
+Provably read-only shell invocations short-circuit to allow at the
+mode-default step (`setting.IsReadOnlyShellCommand`): every command in the
 chain must be on the read-only list (`rg`, `grep`, `find`, `ls`, read-only
 `git`, …), named without a path, with no output redirection, substitution, or
-env-var prefix.
-This replaces the retired Grep/Glob tools — search runs through Bash
+env-var prefix. Fish qualifies only for the plain subset it shares with Bash.
+This replaces the retired Grep/Glob tools — search runs through the shell tool
 without approval prompts, in every mode including explore. Deny/ask rules
 and the safety checks still run first and override it. The safety checks
 are layered: the circuit breaker (a recursive removal of the filesystem
@@ -220,9 +223,10 @@ terms — there is no PowerShell parser, so every judgment errs one way:
   and elevation — is found anywhere in a statement, so wrapping it in
   `cmd /c` or `pwsh -c` does not hide it. A recursive removal of a drive root
   or the home directory trips the circuit breaker, even in bypass mode.
-- A bare `Bash` or `PowerShell` in an allow, deny or `allow_tools` list names
-  the shell tool, whichever the platform has. A pattern is its shell's syntax:
-  `Bash(git status)` never applies to PowerShell.
+- A bare `Bash`, `Fish` or `PowerShell` in an allow, deny or `allow_tools` list
+  names the shell tool, whichever the platform has; a bare Bash or Fish names
+  the same Unix shell slot. A pattern is its shell's syntax: `Bash(git status)`
+  never applies to PowerShell or to fish.
 
 ## Implementation Pointers
 

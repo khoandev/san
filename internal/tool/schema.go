@@ -1,6 +1,9 @@
 package tool
 
-import "github.com/genai-io/san/internal/core"
+import (
+	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/proc"
+)
 
 // Tool name constants used in runtime comparisons across the codebase.
 const (
@@ -11,6 +14,7 @@ const (
 	ToolWrite     = "Write"
 
 	ToolBash        = "Bash"
+	ToolFish        = "Fish"
 	ToolPowerShell  = "PowerShell"
 	ToolAgent       = "Agent"
 	ToolAgentStop   = "AgentStop"
@@ -27,10 +31,10 @@ const (
 )
 
 // IsShellTool reports whether name is a tool that runs shell commands: Bash
-// or PowerShell. Most platforms register one; a Windows with both may
-// register both.
+// (also zsh), Fish, or PowerShell. Most platforms register one; a Windows with
+// both may register both.
 func IsShellTool(name string) bool {
-	return name == ToolBash || name == ToolPowerShell
+	return proc.IsShellToolName(name)
 }
 
 // IsAgentToolName reports whether the tool name represents an agent-like worker tool.
@@ -62,10 +66,10 @@ type SchemaOptions struct {
 // intentionally never exposed (e.g. TaskOutput) or injected per-turn with
 // tailored parameters (e.g. ReviewSkill) are simply left out of this list rather
 // than skipped at runtime. TestBuiltinOrderCoversEveryRegisteredTool guards
-// the reverse: a registered tool must not be missing from this order. Bash and
-// PowerShell share a slot; whichever the platform lacks is skipped.
+// the reverse: a registered tool must not be missing from this order. Bash,
+// Fish, and PowerShell share a slot; whichever the platform lacks is skipped.
 var builtinToolOrder = []string{
-	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolPowerShell, ToolAskUserQuestion,
+	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolFish, ToolPowerShell, ToolAskUserQuestion,
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,
 	ToolTaskCreate, ToolTaskGet, ToolTaskUpdate,

@@ -66,9 +66,10 @@ func ResetDefaultSettings()              // test-only
   fields).
 - `permission.go` — the rule engine. Big file (19k); deserves to move out
   to a `service/permission/` package per the split above.
-- `bash_ast.go` — bash command parsing for the granular Bash permission
-  rules (read-only matchers like `git status` allowed but `git push`
-  asked).
+- `bash_ast.go` — bash command parsing for the granular Unix-shell permission
+  rules (read-only matchers like `git status` allowed but `git push` asked).
+  Fish reuses it only for plain commands; zsh and fish native syntax is fenced
+  by `native_shell_security.go`.
 - `workdir.go` — cwd resolution and git-root detection.
 - `security.go` — env var sanitization for hook/MCP subprocess execution.
 
@@ -108,6 +109,7 @@ internal/setting/permission_test.go      — large table of permission
 internal/setting/config_extra_test.go    — config merge semantics.
 internal/setting/bash_ast_test.go        — bash command parsing for
                                             permission patterns.
+internal/setting/native_shell_security_test.go — zsh and fish review fences.
 internal/setting/workdir_test.go         — cwd resolution.
 internal/setting/security_test.go        — Edit deny rules and sensitive symlink targets.
 internal/app/cli/print_test.go           — effective print-mode tools and permission policy.

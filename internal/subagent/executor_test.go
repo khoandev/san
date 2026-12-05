@@ -411,6 +411,7 @@ func TestSubagentFileReadingGuidanceFollowsEffectiveTools(t *testing.T) {
 	}{
 		{"read only", []core.ToolSchema{{Name: "Read"}}, "Use Read for file contents"},
 		{"bash only", []core.ToolSchema{{Name: "Bash"}}, "cat path"},
+		{"fish only", []core.ToolSchema{{Name: "Fish"}}, "cat path"},
 		{"powershell only", []core.ToolSchema{{Name: "PowerShell"}}, "Get-Content path"},
 		{"no file tools", nil, "Report the task as blocked"},
 	} {
@@ -422,7 +423,7 @@ func TestSubagentFileReadingGuidanceFollowsEffectiveTools(t *testing.T) {
 		})
 	}
 	for _, shell := range []struct{ name, command string }{
-		{"Bash", "cat path"}, {"PowerShell", "Get-Content path"},
+		{"Bash", "cat path"}, {"Fish", "cat path"}, {"PowerShell", "Get-Content path"},
 	} {
 		guide := fileReadToolGuidance([]core.ToolSchema{{Name: shell.name}}, PermissionExplore)
 		if !strings.Contains(guide, "interpreters") || strings.Contains(guide, "Use Read") {

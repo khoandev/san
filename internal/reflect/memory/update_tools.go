@@ -37,7 +37,7 @@ func availableUpdateTools(req *ai.Request) (tools updateTools) {
 			tools.write = true
 		case tool.ToolEdit:
 			tools.edit = true
-		case tool.ToolBash, tool.ToolPowerShell:
+		case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell:
 			tools.shells = append(tools.shells, schema.Name)
 		}
 	}
@@ -186,7 +186,7 @@ func (f *updateFiles) run(ctx context.Context, name string, args map[string]any)
 		impl = &fs.WriteTool{}
 	case tool.ToolEdit:
 		impl = &fs.EditTool{}
-	case tool.ToolBash, tool.ToolPowerShell:
+	case tool.ToolBash, tool.ToolFish, tool.ToolPowerShell:
 		registered, _ := tool.Get(name)
 		shell, ok := registered.(*fs.ShellTool)
 		if !ok {

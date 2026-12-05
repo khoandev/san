@@ -7,14 +7,63 @@ import (
 	"mvdan.cc/sh/v3/syntax"
 )
 
-// nativeZshReviewReason fences automatic grants made by the Bash parser.
-// This is not a zsh parser: even Bash-parseable text can have zsh semantics.
+// nativeZshReviewReason fences automatic grants made by the Bash parser when
+// the selected interpreter is zsh. This is not a zsh parser: even
+// Bash-parseable text can have zsh semantics.
 func nativeZshReviewReason(cmd string) string {
 	shell, err := proc.DefaultShell()
 	if err != nil {
 		return ""
 	}
 	return zshReviewReason(cmd, shell.Kind)
+}
+
+// shellReviewReason reports why a call to the shell tool toolName needs review,
+// or "" when the Bash parser's answer is safe to use. Fish has a grammar of its
+// own and no parser here, so only plain commands are trusted; zsh is fenced by
+// the selected interpreter because it shares Bash's tool identity.
+func shellReviewReason(toolName, cmd string) string {
+	if toolName == "Fish" {
+		return fishReviewReason(cmd)
+	}
+	return nativeZshReviewReason(cmd)
+}
+
+// fishReviewReason reports why a fish command needs review. Fish has its own
+// grammar, so only the plain subset — literal words and blanks, no expansion,
+// substitution, quoting, redirection or operators — is read the same way by
+// both shells and can be checked by the Bash machinery.
+func fishReviewReason(cmd string) string {
+	if fishPlainCommand(cmd) {
+		return ""
+	}
+	return "native fish syntax requires review"
+}
+
+// fishPlainCommand reports whether cmd is plain enough that fish and bash
+// agree on every token. Quoting, escapes and expansions all differ; a plain
+// command is one the model could have written for either shell.
+func fishPlainCommand(cmd string) bool {
+	for i := 0; i < len(cmd); i++ {
+		switch cmd[i] {
+		case '$', '`', '(', ')', ';', '&', '|', '<', '>', '\\', '{', '}', '[', ']',
+			'!', '~', '#', '"', '\'', '*', '?', '=', '^':
+			return false
+		}
+		if cmd[i] < ' ' && cmd[i] != '\t' {
+			// A newline separates commands; only blanks stay in the plain subset.
+			return false
+		}
+	}
+	// fish spells chaining as words. Bash would read "ls and rm -rf /tmp" as
+	// ls with arguments, so the plain subset must not contain these.
+	for _, word := range strings.Fields(cmd) {
+		switch word {
+		case "and", "or", "not":
+			return false
+		}
+	}
+	return true
 }
 
 func zshReviewReason(cmd string, kind proc.ShellKind) string {
