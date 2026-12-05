@@ -35,11 +35,18 @@ type MacroSavedMsg struct {
 	On bool
 }
 
+// ContextPruningSavedMsg is emitted after the context-pruning switch is
+// persisted.
+type ContextPruningSavedMsg struct {
+	On bool
+}
+
 type optimizationKind int
 
 const (
 	optimizationRTK optimizationKind = iota
 	optimizationMacro
+	optimizationContextPruning
 )
 
 // optimizationOption is one boolean preference row. on is the working preview;
@@ -59,6 +66,7 @@ func optimizationOptions() []optimizationOption {
 	return []optimizationOption{
 		{section: "TOKEN", label: "RTK", kind: optimizationRTK, desc: "Compress supported shell output through rtk"},
 		{section: "TOKEN", label: "Macro", kind: optimizationMacro, desc: "Batch known shell commands in one call"},
+		{section: "TOKEN", label: "Context", kind: optimizationContextPruning, desc: "Drop duplicate and failed tool output near the context limit"},
 	}
 }
 
@@ -86,6 +94,8 @@ func (p *optimizationPanel) Enter() {
 			p.options[i].saved = p.settings != nil && p.settings.RTK()
 		case optimizationMacro:
 			p.options[i].saved = p.settings == nil || p.settings.MacroCommands()
+		case optimizationContextPruning:
+			p.options[i].saved = p.settings == nil || p.settings.ContextPruning()
 		}
 	}
 	p.resetPreviews()
@@ -151,6 +161,13 @@ func (p *optimizationPanel) apply(opt optimizationOption) (tea.Cmd, bool) {
 		}
 		p.options[p.cursor].saved = opt.on
 		return func() tea.Msg { return MacroSavedMsg{On: opt.on} }, true
+	case optimizationContextPruning:
+		if err := setting.SaveContextPruning(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return ContextPruningSavedMsg{On: opt.on} }, true
 	}
 	return nil, false
 }
@@ -178,6 +195,8 @@ func (p *optimizationPanel) Render(width, _ int) string {
 	switch p.options[p.cursor].kind {
 	case optimizationMacro:
 		b.WriteString(appearanceDescStyle.Render("Batching applies to the next shell call. Model restart updates the tool schema."))
+	case optimizationContextPruning:
+		b.WriteString(appearanceDescStyle.Render("Runs only near the context limit and spaces passes, so cached input is rarely rewritten."))
 	default:
 		b.WriteString(appearanceDescStyle.Render("RTK (Rust Token Killer) must be on PATH. Applies to the next shell command."))
 	}

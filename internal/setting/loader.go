@@ -534,6 +534,12 @@ func SaveMacroCommands(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.MacroCommands = &on })
 }
 
+// SaveContextPruning persists the context-pruning switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SaveContextPruning(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.ContextPruning = &on })
+}
+
 // SaveAutoUpdate persists whether background auto-update is on to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoUpdate(on bool) error {

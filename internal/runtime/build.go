@@ -13,6 +13,7 @@ import (
 	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/plugin"
+	"github.com/genai-io/san/internal/runtime/contextprune"
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
@@ -172,6 +173,11 @@ func withRequestContext(appendContext func([]core.Message, bool) ([]core.Message
 	return func(cfg *core.Config) { cfg.Inference.AppendContext = appendContext }
 }
 
+func contextPruningEnabled() bool {
+	settings := setting.DefaultIfInit()
+	return settings == nil || settings.ContextPruning()
+}
+
 func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate, error) {
 	if p.Provider == nil {
 		return nil, nil, fmt.Errorf("no LLM provider configured")
@@ -309,13 +315,19 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 			return client.ShapeInference(system, tool.WithoutWireAliases(schemas))
 		}
 	}
+	pruneOpts := contextprune.DefaultOptions()
+	pruneOpts.Enabled = contextPruningEnabled
+	pruner := contextprune.New(pruneOpts)
 	cfg := core.Config{
 		ID: "main",
 		Inference: core.InferenceConfig{
 			ResolveClient: client.TurnClient,
 			AdaptMessages: client.RequestMessages,
-			Options:       client.CallOptions,
-			Shape:         shape,
+			PruneMessages: func(msgs []core.Message) []core.Message {
+				return pruner.Apply(msgs, client.ContextBudget())
+			},
+			Options: client.CallOptions,
+			Shape:   shape,
 		},
 		Compaction: core.CompactionConfig{
 			Budget:    client.ContextBudget,

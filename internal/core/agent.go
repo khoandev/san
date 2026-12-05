@@ -145,6 +145,11 @@ type InferenceConfig struct {
 	// AdaptMessages projects the conversation for the provider, e.g. removing
 	// unsupported image content. Nil leaves the conversation unchanged.
 	AdaptMessages func([]Message) []Message
+	// PruneMessages trims request-only copies of old tool traffic before
+	// request-only context is appended, so turn boundaries and call IDs come
+	// from the native conversation. It must not change that conversation. Nil
+	// sends every message whole.
+	PruneMessages func([]Message) []Message
 	// AppendContext adds request-only context after client resolution. Retries
 	// use the same context as the first attempt. Its optional callback runs
 	// when the provider responds and may return a display event.

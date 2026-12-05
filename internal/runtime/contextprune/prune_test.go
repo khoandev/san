@@ -1,0 +1,287 @@
+package contextprune
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/genai-io/sdk-go/pkg/ai"
+
+	"github.com/genai-io/san/internal/core"
+)
+
+const bigOutput = "this output is deliberately long enough to matter for the saving gate. " // repeated below
+
+func userMsg(id, text string) core.Message {
+	return core.Message{ID: id, Role: ai.RoleUser, Content: ai.TextContent(text)}
+}
+
+func assistantMsg(id string, calls ...ai.ToolCall) core.Message {
+	content := make(ai.Content, 0, len(calls))
+	for _, call := range calls {
+		content = append(content, ai.ToolCallBlock(call))
+	}
+	return core.Message{ID: id, Role: ai.RoleAssistant, Content: content}
+}
+
+func resultMsg(id, callID, name, text string, isError bool) core.Message {
+	return core.Message{
+		ID:   id,
+		Role: ai.RoleUser,
+		Content: ai.Content{ai.ToolResultBlock(ai.ToolResult{
+			ToolCallID: callID,
+			ToolName:   name,
+			Content:    ai.TextContent(text),
+			IsError:    isError,
+		})},
+	}
+}
+
+func bigText(multiplier int) string {
+	return strings.Repeat(bigOutput, multiplier)
+}
+
+func testOptions() Options {
+	opts := DefaultOptions()
+	opts.ProtectTurns = 0
+	opts.MinPromptRatio = 0
+	opts.HighWaterRatio = 0
+	opts.MinSavingRatio = 0
+	opts.CooldownTurns = 0
+	return opts
+}
+
+func duplicateConversation() []core.Message {
+	return []core.Message{
+		userMsg("u1", "first"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"same.go"}`}),
+		resultMsg("r1", "c1", "Read", bigText(16), false),
+
+		userMsg("u2", "second"),
+		assistantMsg("a2", ai.ToolCall{ID: "c2", Name: "Read", Input: `{"filePath":"same.go"}`}),
+		resultMsg("r2", "c2", "Read", bigText(16), false),
+
+		userMsg("u3", "third"),
+		assistantMsg("a3", ai.ToolCall{ID: "c3", Name: "Read", Input: `{"filePath":"same.go"}`}),
+		resultMsg("r3", "c3", "Read", bigText(16), false),
+	}
+}
+
+func TestDeduplicationKeepsLatestOutput(t *testing.T) {
+	msgs := duplicateConversation()
+	out := New(testOptions()).Apply(msgs, 1_000_000)
+
+	if len(out) != len(msgs) {
+		t.Fatalf("message count = %d, want %d", len(out), len(msgs))
+	}
+	for _, i := range []int{2, 5} {
+		if got := out[i].ToolResults()[0].Text(); !strings.Contains(got, "duplicate of a later Read call") {
+			t.Errorf("result %d = %q, want duplicate placeholder", i, got)
+		}
+	}
+	if got := out[8].ToolResults()[0].Text(); got != bigText(16) {
+		t.Errorf("latest result changed: %q", got)
+	}
+	if got := msgs[2].ToolResults()[0].Text(); got != bigText(16) {
+		t.Errorf("stored history mutated: %q", got)
+	}
+}
+
+func TestDecisionsStayStableAcrossRequests(t *testing.T) {
+	msgs := duplicateConversation()
+	pruner := New(testOptions())
+	first := pruner.Apply(msgs, 1_000_000)
+
+	second := pruner.Apply(msgs, 0) // no new pass; frozen decisions still apply
+
+	if got := second[2].ToolResults()[0].Text(); got != first[2].ToolResults()[0].Text() {
+		t.Fatalf("frozen placeholder changed: %q", got)
+	}
+	if got := second[2].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Fatalf("earlier prune was not replayed: %q", got)
+	}
+}
+
+func TestProtectsRecentTurns(t *testing.T) {
+	msgs := duplicateConversation()
+	opts := testOptions()
+	opts.ProtectTurns = 2
+	out := New(opts).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Error("a result older than the protected window should be pruned")
+	}
+	for _, i := range []int{5, 8} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(16) {
+			t.Errorf("result %d in protected turns was pruned", i)
+		}
+	}
+}
+
+func TestOnlyIdempotentCallsAreDeduplicated(t *testing.T) {
+	cases := []struct {
+		name string
+		call ai.ToolCall
+		want bool
+	}{
+		{"read", ai.ToolCall{ID: "c", Name: "Read", Input: `{"filePath":"x"}`}, true},
+		{"read-only shell", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"command":"git status"}`}, true},
+		{"mutating shell", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"command":"rm -rf build"}`}, false},
+		{"read-only macro", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"steps":[["git status"],["git diff"]]}`}, true},
+		{"macro with mutation", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"steps":[["git status"],["rm -rf build"]]}`}, false},
+		{"background read", ai.ToolCall{ID: "c", Name: "Bash", Input: `{"command":"git status","execution_mode":"background_job"}`}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := idempotent(tc.call.Name, tc.call.Input); got != tc.want {
+				t.Fatalf("idempotent(%s, %s) = %v, want %v", tc.call.Name, tc.call.Input, got, tc.want)
+			}
+		})
+	}
+
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "e1", Name: "Edit", Input: `{"sections":"same"}`}),
+		resultMsg("r1", "e1", "Edit", bigText(16), false),
+		userMsg("u2", "two"),
+		assistantMsg("a2", ai.ToolCall{ID: "e2", Name: "Edit", Input: `{"sections":"same"}`}),
+		resultMsg("r2", "e2", "Edit", bigText(16), false),
+	}
+	for i, got := range New(testOptions()).Apply(msgs, 1_000_000) {
+		if got.ToolResults() != nil && got.ToolResults()[0].Text() != bigText(16) {
+			t.Fatalf("message %d: protected Edit result was pruned", i)
+		}
+	}
+}
+
+func TestFailedDuplicateDoesNotHideTheLastSuccess(t *testing.T) {
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"x"}`}),
+		resultMsg("r1", "c1", "Read", "old but valid contents", false),
+		userMsg("u2", "two"),
+		assistantMsg("a2", ai.ToolCall{ID: "c2", Name: "Read", Input: `{"filePath":"x"}`}),
+		resultMsg("r2", "c2", "Read", "file not found", true),
+	}
+	out := New(testOptions()).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); got != "old but valid contents" {
+		t.Fatalf("successful output was hidden behind a later error: %q", got)
+	}
+	if got := out[5].ToolResults()[0].Text(); got != "file not found" {
+		t.Fatalf("error output changed: %q", got)
+	}
+}
+
+func TestPurgeOldErrorArguments(t *testing.T) {
+	input := `{"sections":"` + strings.Repeat("x", 1200) + `"}`
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "e1", Name: "Edit", Input: input}),
+		resultMsg("r1", "e1", "Edit", "no match", true),
+		userMsg("u2", "two"),
+		userMsg("u3", "three"),
+		userMsg("u4", "four"),
+		userMsg("u5", "five"),
+	}
+	out := New(testOptions()).Apply(msgs, 1_000_000)
+
+	if got := out[1].ToolCalls()[0].Input; got != prunedErrorInput {
+		t.Fatalf("failed call input = %q, want the short marker", got)
+	}
+	if got := out[2].ToolResults()[0].Text(); got != "no match" || !out[2].ToolResults()[0].IsError {
+		t.Fatalf("error result changed: %+v", out[2].ToolResults()[0])
+	}
+
+	young := msgs[:3]
+	for _, got := range New(testOptions()).Apply(young, 1_000_000) {
+		if calls := got.ToolCalls(); len(calls) > 0 && calls[0].Input != input {
+			t.Fatal("young error input was pruned")
+		}
+	}
+}
+
+func TestCacheGateSkipsSmallSavingAgainstLongPrefix(t *testing.T) {
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"x"}`}),
+		resultMsg("r1", "c1", "Read", bigText(16), false),
+		userMsg("u2", "two"),
+		assistantMsg("a2", ai.ToolCall{ID: "c2", Name: "Read", Input: `{"filePath":"x"}`}),
+		resultMsg("r2", "c2", "Read", bigText(16), false),
+		userMsg("u3", strings.Repeat("later context ", 20_000)),
+	}
+	opts := testOptions()
+	opts.MinSavingRatio = 0.9
+	out := New(opts).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); got != bigText(16) {
+		t.Fatal("small saving invalidated a long cached prefix")
+	}
+
+	opts.MinSavingRatio = 0
+	out = New(opts).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Fatal("saving above the gate should prune")
+	}
+}
+
+func TestNoBudgetMeansNoNewPruning(t *testing.T) {
+	msgs := duplicateConversation()
+	out := New(testOptions()).Apply(msgs, 0)
+	for _, i := range []int{2, 5, 8} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(16) {
+			t.Fatalf("result %d pruned without a known budget", i)
+		}
+	}
+}
+
+func TestCanonicalArgumentsFindDuplicates(t *testing.T) {
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"x","limit":10}`}),
+		resultMsg("r1", "c1", "Read", bigText(16), false),
+		userMsg("u2", "two"),
+		assistantMsg("a2", ai.ToolCall{ID: "c2", Name: "Read", Input: `{ "limit" : 10, "filePath" : "x" }`}),
+		resultMsg("r2", "c2", "Read", bigText(16), false),
+	}
+	out := New(testOptions()).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Fatal("differently formatted arguments were not recognized as duplicates")
+	}
+}
+
+func TestImageResultsAreNotPruned(t *testing.T) {
+	image := ai.ImageBlock(ai.Image{MediaType: "image/png", Data: "AAAA"})
+	result := func(id, callID string) core.Message {
+		return core.Message{ID: id, Role: ai.RoleUser, Content: ai.Content{ai.ToolResultBlock(ai.ToolResult{
+			ToolCallID: callID, ToolName: "Read", Content: ai.Content{image},
+		})}}
+	}
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"x"}`}),
+		result("r1", "c1"),
+		userMsg("u2", "two"),
+		assistantMsg("a2", ai.ToolCall{ID: "c2", Name: "Read", Input: `{"filePath":"x"}`}),
+		result("r2", "c2"),
+	}
+	out := New(testOptions()).Apply(msgs, 1_000_000)
+	if got := out[2].ToolResults()[0].Content; len(got) != 1 || got[0].Type != ai.BlockImage {
+		t.Fatal("an image result was replaced by text")
+	}
+}
+
+func TestDisabledRestoresFullContent(t *testing.T) {
+	msgs := duplicateConversation()
+	opts := testOptions()
+	enabled := true
+	opts.Enabled = func() bool { return enabled }
+	pruner := New(opts)
+	pruned := pruner.Apply(msgs, 1_000_000)
+	if !strings.Contains(pruned[2].ToolResults()[0].Text(), "duplicate") {
+		t.Fatal("setup: expected a prune")
+	}
+
+	enabled = false
+	restored := pruner.Apply(msgs, 1_000_000)
+	if got := restored[2].ToolResults()[0].Text(); got != bigText(16) {
+		t.Fatal("turning pruning off must send the full content again")
+	}
+}

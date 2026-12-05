@@ -150,8 +150,11 @@ func TestOptimizationPanelOffPersistsFalse(t *testing.T) {
 func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
 	p := newOptimizationPanel(nil)
 	p.Enter()
-	if len(p.options) != 2 || p.options[1].label != "Macro" || !p.options[1].on {
+	if len(p.options) != 3 || p.options[1].label != "Macro" || !p.options[1].on {
 		t.Fatalf("macro row = %+v, want a second row defaulting on", p.options)
+	}
+	if p.options[2].label != "Context" || !p.options[2].on {
+		t.Fatalf("context row = %+v, want a third row defaulting on", p.options[2])
 	}
 	if p.cursor != 0 || p.Dirty() {
 		t.Fatal("panel should open on RTK with no pending change")
@@ -159,6 +162,9 @@ func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
 	row := ansi.Strip(p.Render(80, 24))
 	if rtk, macro := strings.Index(row, "RTK"), strings.Index(row, "Macro"); macro < 0 || macro <= rtk {
 		t.Fatalf("macro row must follow RTK:\n%s", row)
+	}
+	if macro, context := strings.Index(row, "Macro"), strings.Index(row, "Context"); context < 0 || context <= macro {
+		t.Fatalf("context row must follow Macro:\n%s", row)
 	}
 }
 
