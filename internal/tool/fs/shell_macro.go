@@ -16,6 +16,13 @@ type macroCommandResult struct {
 	result toolresult.ToolResult
 }
 
+// macroCommandsEnabled reports whether shell calls may batch work into steps.
+// Default on when settings are unavailable, matching the opt-out setting.
+func macroCommandsEnabled() bool {
+	settings := setting.DefaultIfInit()
+	return settings == nil || settings.MacroCommands()
+}
+
 // macroNestedKey marks commands that executeMacro already dispatched. The
 // macro reports the shell label once; nested calls must not race on it.
 type macroNestedKey struct{}

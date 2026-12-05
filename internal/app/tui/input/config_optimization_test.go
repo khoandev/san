@@ -13,7 +13,7 @@ import (
 	"github.com/genai-io/san/internal/setting"
 )
 
-// RTK is opt-in and uses the compact Off / On toggle, like the status bars.
+// With no settings handle the panel cannot probe PATH, so RTK starts Off.
 func TestOptimizationPanelDefaultsOff(t *testing.T) {
 	p := newOptimizationPanel(nil)
 	p.Enter()
@@ -29,6 +29,30 @@ func TestOptimizationPanelDefaultsOff(t *testing.T) {
 	}
 	if hint := ansi.Strip(p.HintLine()); !strings.Contains(hint, "←/→") {
 		t.Fatalf("compact toggle must advertise its Off/On keys, got %q", hint)
+	}
+}
+
+// Unset RTK follows the binary; an explicit choice still wins.
+func TestOptimizationPanelRTKFollowsBinary(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	p := newOptimizationPanel(setting.New(&setting.Data{}))
+	p.Enter()
+	if p.options[0].on || p.Dirty() {
+		t.Fatal("missing rtk must open Off")
+	}
+
+	fakeRTK(t)
+	p = newOptimizationPanel(setting.New(&setting.Data{}))
+	p.Enter()
+	if !p.options[0].on || p.Dirty() {
+		t.Fatal("installed rtk must open On")
+	}
+
+	off := false
+	p = newOptimizationPanel(setting.New(&setting.Data{RTK: &off}))
+	p.Enter()
+	if p.options[0].on {
+		t.Fatal("explicit off must open Off")
 	}
 }
 
@@ -119,6 +143,56 @@ func TestOptimizationPanelOffPersistsFalse(t *testing.T) {
 	}
 	if data.RTK == nil || *data.RTK {
 		t.Fatalf("persisted rtk = %v, want explicit false", data.RTK)
+	}
+}
+
+// The macro row sits directly below RTK and is on by default.
+func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
+	p := newOptimizationPanel(nil)
+	p.Enter()
+	if len(p.options) != 2 || p.options[1].label != "Macro" || !p.options[1].on {
+		t.Fatalf("macro row = %+v, want a second row defaulting on", p.options)
+	}
+	if p.cursor != 0 || p.Dirty() {
+		t.Fatal("panel should open on RTK with no pending change")
+	}
+	row := ansi.Strip(p.Render(80, 24))
+	if rtk, macro := strings.Index(row, "RTK"), strings.Index(row, "Macro"); macro < 0 || macro <= rtk {
+		t.Fatalf("macro row must follow RTK:\n%s", row)
+	}
+}
+
+// Turning batching off writes an explicit false and emits the macro message.
+func TestOptimizationPanelMacroOffPersistsFalse(t *testing.T) {
+	home := tempHome(t)
+
+	p := newOptimizationPanel(nil)
+	p.Enter()
+	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyDown}) // RTK -> Macro
+	if !p.options[p.cursor].on || p.Dirty() {
+		t.Fatal("macro should open clean and on")
+	}
+	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyLeft}) // preview Off
+	cmd, done := p.HandleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if !done || p.err != nil {
+		t.Fatalf("save failed: done=%v err=%v", done, p.err)
+	}
+	if msg, ok := cmd().(MacroSavedMsg); !ok || msg.On {
+		t.Fatalf("got %#v, want MacroSavedMsg{On:false}", cmd())
+	}
+
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data struct {
+		Macro *bool `json:"macroCommands"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.Macro == nil || *data.Macro {
+		t.Fatalf("persisted macroCommands = %v, want explicit false", data.Macro)
 	}
 }
 

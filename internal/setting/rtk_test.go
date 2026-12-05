@@ -7,19 +7,28 @@ import (
 	"testing"
 )
 
-func TestRTKIsOptInAndPersists(t *testing.T) {
-	if New(nil).RTK() {
-		t.Fatal("RTK must default off")
+func TestRTKDefaultsToAvailabilityAndPersists(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	if New(nil).RTK() || New(&Data{}).RTK() {
+		t.Fatal("RTK must default off when rtk is not installed")
 	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "rtk"), []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	if !New(nil).RTK() || !New(&Data{}).RTK() {
+		t.Fatal("unset RTK must default on when rtk is installed")
+	}
+
 	off, on := false, true
 	if New(&Data{RTK: &off}).RTK() {
-		t.Fatal("explicit off must stay off")
+		t.Fatal("explicit off must win over an installed rtk")
 	}
+	t.Setenv("PATH", t.TempDir())
 	if !New(&Data{RTK: &on}).RTK() {
 		t.Fatal("explicit on must read back on")
-	}
-	if New(&Data{}).RTK() {
-		t.Fatal("unset RTK must default off")
 	}
 	if !New(mergeSettings(&Data{RTK: &on}, NewData())).RTK() {
 		t.Fatal("an unset overlay dropped the base preference")

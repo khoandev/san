@@ -528,6 +528,12 @@ func SaveRTK(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.RTK = &on })
 }
 
+// SaveMacroCommands persists the shell batching switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SaveMacroCommands(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.MacroCommands = &on })
+}
+
 // SaveAutoUpdate persists whether background auto-update is on to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoUpdate(on bool) error {

@@ -144,6 +144,7 @@ registration itself does not grant trust or restore historical authorizations.
   "contextBar": true,
   "gitBar": true,
   "rtk": true,
+  "macroCommands": false,
   "thinkingDisplay": "collapsed",
   "bashPreviewLines": 3,
   "agentPreviewLines": 3
@@ -176,16 +177,27 @@ on read failure.
 
 ### `rtk`
 
-Opt-in token optimization through [RTK](https://github.com/rtk-ai/rtk); defaults
-to `false`. Set it in `/settings` → Optimization → TOKEN → On. Enabling first
-checks that `rtk` is on `PATH`; when it is missing, the setting stays off and
-the panel reports why.
+Token optimization through [RTK](https://github.com/rtk-ai/rtk). When unset it
+follows the binary: on at startup if `rtk` is on `PATH`, otherwise off. An
+explicit `true` or `false` always wins. Set it in `/settings` → Optimization →
+TOKEN → RTK. Enabling first checks that `rtk` is on `PATH`; when it is missing,
+the setting stays off and the panel reports why.
 
 With `rtk` enabled, each shell command is passed through `rtk rewrite` before
 the shell runs it, so supported commands are compressed transparently. For
 example, `git status` runs as `rtk git status`. Commands RTK cannot safely
 rewrite are left unchanged. The preference applies to the next shell command;
 no restart is needed.
+
+### `macroCommands`
+
+Shell command batching; defaults to `true`. Set it in `/settings` →
+Optimization → TOKEN → Macro. While on, the shell tool advertises `steps` so
+known work can run as dependency groups in one model call: independent
+read-only commands run together, later groups wait, and mutating commands run
+alone. Turning it off rejects `steps` immediately and removes the schema on the
+next session; the schema is built when the session starts, so a running session
+keeps advertising the old shape until it restarts.
 
 ### `bashPreviewLines`
 

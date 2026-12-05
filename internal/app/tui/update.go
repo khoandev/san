@@ -467,6 +467,16 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.conv.AddNotice("RTK token optimization " + state)
 		return m, nil
+	case input.MacroSavedMsg:
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after macro save failed", zap.Error(err))
+		}
+		state := "off"
+		if msg.On {
+			state = "on"
+		}
+		m.conv.AddNotice("Macro command batching " + state)
+		return m, nil
 	case input.AutoUpdateSavedMsg:
 		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
 			log.Logger().Warn("reload settings after auto-update save failed", zap.Error(err))

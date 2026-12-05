@@ -23,6 +23,9 @@ func parseShellCommandGroups(params map[string]any) ([][]string, error) {
 		return nil, fmt.Errorf("command and steps cannot be combined")
 	}
 	if rawSteps != nil {
+		if !macroCommandsEnabled() {
+			return nil, fmt.Errorf("macro commands are disabled in settings; send command instead")
+		}
 		return parseShellSteps(rawSteps)
 	}
 	command, ok := rawCommand.(string)

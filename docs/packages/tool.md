@@ -65,7 +65,9 @@ session cwd.
 
 Permissions, deny and ask rules, hooks, and always-allow rules evaluate each
 command in a macro call, not the wrapper. A macro may run without approval only
-when every command is classified read-only.
+when every command is classified read-only. Batching is on by default; set
+`macroCommands` to `false` in settings to reject `steps` and hide it from the
+schema on the next session.
 
 Both shapes also accept:
 

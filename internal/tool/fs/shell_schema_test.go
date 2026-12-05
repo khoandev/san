@@ -18,6 +18,18 @@ import (
 	"github.com/genai-io/sdk-go/pkg/ai/driver/openai/responses"
 )
 
+func TestShellSchemaHidesStepsWhenMacroDisabled(t *testing.T) {
+	properties := func(macro bool) map[string]any {
+		return shellParameters(macro)["properties"].(map[string]any)
+	}
+	if _, ok := properties(true)["steps"]; !ok {
+		t.Fatal("macro-enabled schema lost steps")
+	}
+	if _, ok := properties(false)["steps"]; ok {
+		t.Fatal("macro-disabled schema still advertises steps")
+	}
+}
+
 func TestShellDirectoryHelp(t *testing.T) {
 	const help = "Directory changes apply to this command only"
 	for _, shell := range []proc.Shell{
