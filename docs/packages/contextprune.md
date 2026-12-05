@@ -46,11 +46,17 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message
 - Duplicate detection pairs each tool result with its call, keeps only
   idempotent calls (`Read`, `WebFetch`, `WebSearch`, read-only shell calls, and
   all-read-only macros), and canonicalizes JSON arguments before comparison.
-  The latest occurrence always survives.
+  The latest occurrence always survives. A shell signature ignores `description`
+  and `timeout_ms`, and a fish command stays read-only when it only adds pipes
+  or quoting.
 - Error purging replaces the arguments of a failed call older than
   `PurgeErrorTurns` with a short JSON marker. The error output stays readable.
   Arguments of delegated or user-authored tools (`Agent`, `Skill`, and similar)
   are never removed.
+- At the high-water mark the pass also replaces a text result larger than
+  `minStaleOutputChars` with a replay marker, but only for a replayable call
+  outside the protected turns. The alternative at that point is compaction,
+  which rewrites the whole history.
 - The current turn and the newest `ProtectTurns` turns are never pruned.
   `Edit`, `Write`, `Agent`, `Skill`, task, todo, and plan tools are protected.
 - A pass runs at a user-turn boundary, or once mid-turn when the prompt crosses
@@ -59,7 +65,8 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message
   `MinPromptRatio` of the budget and the removed tokens are at least
   `MinSavingRatio` of the tokens after the first changed message. That second
   ratio is the cache check: the prefix after the first change must be written
-  again.
+  again. A pass above `HighWaterRatio` skips the ratio, because compaction
+  costs more.
 - Decisions are stored per call ID and replayed on later requests, so a
   placeholder does not flicker between pruned and full.
 

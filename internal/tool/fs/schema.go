@@ -239,7 +239,7 @@ func shellParameters(macro bool) map[string]any {
 	properties := map[string]any{
 		"command": map[string]any{
 			"type":        []string{"string", "null"},
-			"description": "The single command to execute. Omit when using steps.",
+			"description": "The single command to execute. When you already know two or more commands, prefer one steps call and omit this field.",
 		},
 		"description": map[string]any{
 			"type":        []string{"string", "null"},
