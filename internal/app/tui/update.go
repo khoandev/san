@@ -101,6 +101,9 @@ func (m *model) activeOverlay() (overlayPanel, bool) {
 
 type initialPromptMsg string
 
+// continueClickedMsg is a mouse click on the failed-turn resume hint.
+type continueClickedMsg struct{}
+
 // Update wraps the dispatch below so a few things are observed across every
 // branch of it: an overlay closing, which is what restarts a held scrollback
 // print — whichever of the sixteen panels it was, and however it was
@@ -181,6 +184,8 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case initialPromptMsg:
 		m.userInput.Textarea.SetValue(string(msg))
 		return m, m.handleSubmit()
+	case continueClickedMsg:
+		return m, m.continueAfterStop()
 	case updateInstalledMsg:
 		m.updateInstalled = string(msg)
 		return m, nil

@@ -449,9 +449,44 @@ func (m *model) sendToAgent(p pendingMessage) tea.Cmd {
 	if m.deferFlowMainInput(p) {
 		return nil
 	}
+	m.continueReady = false
 	m.pendingStopHook = nil
 	m.pendingMessages.Enqueue(p)
 	return m.sendPendingMessages()
+}
+
+// continueAfterStop resumes a failed turn with one exchange over the retained
+// conversation. It adds no user message, so the model's context gains nothing
+// between the failure and the retry.
+func (m *model) continueAfterStop() tea.Cmd {
+	if !m.continueReady || m.conv.Stream.Active || m.conv.Compact.Active ||
+		m.memoryInput != nil || m.pendingMessages.Len() > 0 ||
+		m.flowMainRequest != nil || m.flowMainCapturing() {
+		return nil
+	}
+	m.continueReady = false
+	startCmd, err := m.ensureAgentRuntime()
+	if err != nil {
+		m.continueReady = true
+		m.conv.AddNotice("Failed to continue: " + err.Error())
+		return tea.Batch(m.CommitMessages()...)
+	}
+	if err := m.features.Agent.Retry(); err != nil {
+		m.continueReady = true
+		m.conv.AddNotice("Failed to continue: " + err.Error())
+		return tea.Batch(m.CommitMessages()...)
+	}
+	m.turnOpenedBy = ""
+	m.drainedThisStep = false
+	m.pendingStopHook = nil
+	// Show the wait before the first inference event arrives, and block a
+	// second F5 from queueing another exchange.
+	m.conv.Stream = chat.StreamState{Active: true, Waiting: true, StartedAt: time.Now()}
+	cmds := []tea.Cmd{m.conv.Spinner.Tick}
+	if startCmd != nil {
+		cmds = append(cmds, startCmd)
+	}
+	return tea.Batch(cmds...)
 }
 
 func (m *model) discardPendingMessages() {
@@ -561,6 +596,7 @@ func (m *model) StopAgentRuntime() error {
 
 // ResetAgentRuntime stops the agent and clears its conversation and UI state.
 func (m *model) ResetAgentRuntime() error {
+	m.continueReady = false
 	m.cancelMemoryInput()
 	m.cancelAutopilot()
 	if err := m.cancelManualCompaction(); err != nil {

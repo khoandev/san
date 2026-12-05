@@ -18,6 +18,7 @@ import (
 var (
 	ErrRuntimeInactive = errors.New("agent session is not active")
 	ErrRuntimeStopped  = errors.New("agent session stopped before the message was accepted")
+	ErrRuntimeBusy     = errors.New("agent is already running a turn")
 )
 
 type run struct {
@@ -310,6 +311,26 @@ func (s *Runtime) Compact(result core.Compaction) (bool, error) {
 		return false, fmt.Errorf("agent is not accepting compaction")
 	}
 	return true, nil
+}
+
+// Retry asks the active agent for one exchange over its conversation as it
+// stands, without adding input. It is the manual continuation after a failed
+// turn; an inactive or busy runtime rejects it.
+func (s *Runtime) Retry() error {
+	s.mu.RLock()
+	run := s.run
+	stopped := run != nil && run.stopped
+	s.mu.RUnlock()
+	if run == nil {
+		return ErrRuntimeInactive
+	}
+	if stopped {
+		return ErrRuntimeStopped
+	}
+	if !run.agent.Retry() {
+		return ErrRuntimeBusy
+	}
+	return nil
 }
 
 // Cancel cancels only the current turn, keeping the runtime active for later input.

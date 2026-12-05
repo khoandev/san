@@ -44,6 +44,15 @@ func (m *model) View() tea.View {
 	v := tea.NewView(content)
 	v.Cursor = cursor
 	v.ReportFocus = true // Recap follows the terminal's focus
+	// The failed-turn hint doubles as a button. Mouse capture is enabled only
+	// while it is on screen, so a normal session keeps native text selection
+	// and terminal scrolling.
+	if m.continueReady && !m.conv.Stream.Active && m.env.Ready {
+		if row, start, end, ok := continueHintRect(content); ok {
+			v.MouseMode = tea.MouseModeCellMotion
+			v.OnMouse = m.continueHintMouse(row+m.env.Height-(strings.Count(content, "\n")+1), start, end)
+		}
+	}
 	// Full-screen panels are transient, not transcript: drawn inline, their
 	// top rows outlive the close. The alternate screen keeps them out of
 	// history and restores the conversation on close. A docked modal stays
@@ -52,6 +61,43 @@ func (m *model) View() tea.View {
 		v.AltScreen = true
 	}
 	return v
+}
+
+// continueHintLabel is the failed-turn resume affordance. Its text is also the
+// hit target for a mouse click, so the renderer and the click handler cannot
+// drift apart.
+const continueHintLabel = "[F5 continue]"
+
+// continueHintRect locates continueHintLabel in the rendered frame. The frame
+// may carry ANSI styling around the label, so columns are measured on the
+// stripped prefix.
+func continueHintRect(content string) (row, start, end int, ok bool) {
+	for i, line := range strings.Split(content, "\n") {
+		idx := strings.Index(line, continueHintLabel)
+		if idx < 0 {
+			continue
+		}
+		start = lipgloss.Width(ansi.Strip(line[:idx]))
+		return i, start, start + len(continueHintLabel), true
+	}
+	return 0, 0, 0, false
+}
+
+// continueHintMouse maps a left click on the hint to a resume request. row is
+// the hint's terminal row, not its frame row: mouse events carry absolute
+// coordinates.
+func (m *model) continueHintMouse(row, start, end int) func(tea.MouseMsg) tea.Cmd {
+	return func(msg tea.MouseMsg) tea.Cmd {
+		click, ok := msg.(tea.MouseClickMsg)
+		if !ok {
+			return nil
+		}
+		event := click.Mouse()
+		if event.Button != tea.MouseLeft || event.Y != row || event.X < start || event.X >= end {
+			return nil
+		}
+		return func() tea.Msg { return continueClickedMsg{} }
+	}
 }
 
 // viewString renders the UI to a styled string; View wraps it in a tea.View.
@@ -324,6 +370,9 @@ func (m *model) renderFooterStatus(status, history string) string {
 }
 
 func (m *model) renderFooterHint(available int, history string) string {
+	if m.continueReady && !m.conv.Stream.Active && lipgloss.Width(continueHintLabel) <= available {
+		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Warning).Render(continueHintLabel)
+	}
 	if history == "" && m.updateInstalled == "" {
 		return ""
 	}

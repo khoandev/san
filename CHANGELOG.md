@@ -10,6 +10,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   headers, the `filePath` Read schema, and the client's TLS fingerprint
 - Support fish as a first-class shell: the `Fish` tool, fish syntax guidance,
   fish-aware permission rules and review, and `fish(...)` execution titles
+- Resume a stopped turn with `F5` or a click on the footer hint: after an error
+  or `Esc`, one exchange reruns over the retained conversation with no added
+  message
 
 ### Changed
 - Store user configuration under `~/.config/san` instead of `~/.san`; move an

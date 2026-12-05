@@ -41,6 +41,11 @@ type ctrlCExpiredMsg struct{}
 // means "let the textarea consume it as text" — that's handled in
 // updateTextarea, not here.
 func (m *model) routeKeypress(msg tea.KeyMsg) (tea.Cmd, bool) {
+	// F5 is global: a failed turn leaves no overlay to own it, and resuming
+	// must not depend on what else has focus.
+	if msg.String() == "f5" {
+		return m.continueAfterStop(), true
+	}
 	if ov, ok := m.activeOverlay(); ok {
 		return ov.HandleKeypress(msg), true
 	}

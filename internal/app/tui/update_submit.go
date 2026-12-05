@@ -321,6 +321,7 @@ func (m *model) submit(p pendingMessage) tea.Cmd {
 	if m.deferFlowMainInput(p) {
 		return tea.Batch(m.CommitMessages()...)
 	}
+	m.continueReady = false
 	if p.Completion != nil {
 		if m.env.LLMProvider == nil {
 			closeAutopilot(p.Completion)

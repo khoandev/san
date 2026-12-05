@@ -126,6 +126,7 @@ func (m *model) replaceSession(opened *session.Session) error {
 	retiring := previous != nil || m.sessionID() != opened.ID()
 	var closeErr error
 	if changed {
+		m.continueReady = false
 		m.retireFlowMain()
 		m.resetRecap()
 		m.cancelMemoryUpdate()

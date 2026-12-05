@@ -74,6 +74,12 @@ type Agent interface {
 	// latch still applies. Observe execution with ExecutionDone or terminal
 	// consumer/write outcome with Wait; neither prevents successor execution.
 	Cancel() *TurnFinalization
+
+	// Retry asks an idle Run for one more exchange over the conversation as it
+	// stands, adding no input. False means a turn is already running or the
+	// mailbox is closing. This is how a caller resumes after a failed turn
+	// without inventing a user message.
+	Retry() bool
 }
 
 // Gate is asked before a tool runs: it may refuse the call, rewrite the

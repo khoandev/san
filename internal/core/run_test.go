@@ -770,3 +770,95 @@ func TestAFailedShorteningStillClosesTheSpan(t *testing.T) {
 		t.Error("the span opened and was never closed")
 	}
 }
+
+// Esc stops the turn but not Run. Retry then owes one more exchange over the
+// same conversation, with no message added.
+func TestRetryAfterCancelRunsAnExchangeWithoutInput(t *testing.T) {
+	release := make(chan struct{}, 4)
+	llm := aitest.Always(released(release))
+	ag := NewAgent(Config{
+		ID:        "test",
+		Inference: InferenceConfig{ResolveClient: testClient(llm)},
+		System:    NewSystem(),
+		Tools:     NewTools(),
+	})
+	go func() {
+		for range ag.Outbox() {
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	runDone := make(chan error, 1)
+	go func() { runDone <- ag.Run(ctx) }()
+
+	ag.Append(UserMessage("first", nil))
+	waitFor(t, "the first inference to start", func() bool { return llm.Calls() == 1 })
+	<-ag.Cancel().ExecutionDone()
+
+	if !ag.Retry() {
+		t.Fatal("Retry rejected an idle agent after a cancel")
+	}
+	waitFor(t, "the retry exchange to reach inference", func() bool { return llm.Calls() == 2 })
+	release <- struct{}{}
+	waitFor(t, "the retry turn to unwind", func() bool { return ag.(*agent).turn.Load() == nil })
+
+	msgs := ag.Messages()
+	if len(msgs) != 2 || msgs[0].Text() != "first" || msgs[1].Text() != "released" {
+		t.Fatalf("retry after cancel changed the conversation: %+v", msgs)
+	}
+
+	ag.Inbox() <- Inbound{Signal: SigStop}
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("Run returned error on shutdown: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run did not exit after SigStop")
+	}
+}
+
+// A failed turn ends Run; the caller restarts the runtime and asks for one
+// exchange over the retained conversation. Retry adds no message, so the
+// context is exactly what failed plus nothing.
+func TestRetryRunsAnExchangeWithoutInput(t *testing.T) {
+	driver := aitest.Always(aitest.Says("resumed"))
+	ag := NewAgent(Config{
+		ID:        "test",
+		Inference: InferenceConfig{ResolveClient: testClient(driver)},
+		System:    NewSystem(),
+		Tools:     NewTools(),
+	})
+	ag.SetMessages([]Message{UserMessage("the failed request", nil)})
+	go func() {
+		for range ag.Outbox() {
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	runDone := make(chan error, 1)
+	go func() { runDone <- ag.Run(ctx) }()
+
+	if !ag.Retry() {
+		t.Fatal("Retry rejected an idle agent")
+	}
+	waitFor(t, "the retry exchange to reach inference", func() bool { return driver.Calls() == 1 })
+	waitFor(t, "the retry turn to unwind", func() bool { return ag.(*agent).turn.Load() == nil })
+
+	msgs := ag.Messages()
+	if len(msgs) != 2 || msgs[0].Text() != "the failed request" || msgs[1].Text() != "resumed" {
+		t.Fatalf("retry changed the conversation: %+v", msgs)
+	}
+
+	ag.Inbox() <- Inbound{Signal: SigStop}
+	select {
+	case err := <-runDone:
+		if err != nil {
+			t.Fatalf("Run returned error on shutdown: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Run did not exit after SigStop")
+	}
+}
