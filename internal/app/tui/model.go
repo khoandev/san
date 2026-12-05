@@ -51,6 +51,9 @@ type model struct {
 	pendingMessages   agentruntime.InputQueue
 	queueContinuation *input.QueueItem // explicit queue Enter, valid only across this cancellation fence
 	pendingPluginRoot string
+	// continueReady marks a failed turn that can be resumed without new input.
+	// F5 asks the agent for one more exchange over the retained conversation.
+	continueReady bool
 
 	// ── Sub-models (one per event source / concern) ─────────────
 	userInput input.Model // Source 1: user keyboard input

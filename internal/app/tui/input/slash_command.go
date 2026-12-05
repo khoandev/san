@@ -360,6 +360,7 @@ var helpKeys = []command.Info{
 	{Name: "Shift+Tab", Description: "Cycle the permission mode"},
 	{Name: "Ctrl+T", Description: "Cycle the thinking effort"},
 	{Name: "Esc", Description: "Interrupt the running turn"},
+	{Name: "F5", Description: "Continue after a stopped turn (or click the hint) without adding a message"},
 	{Name: "Ctrl+O", Description: "Browse history; twice while streaming expands tool output"},
 	{Name: "Ctrl+E", Description: "Expand or collapse tool output"},
 	{Name: widgets.ReplaceIcons("↑/↓"), Description: "Recall earlier prompts"},

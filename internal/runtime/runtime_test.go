@@ -69,6 +69,7 @@ type controlledAgent struct {
 	outbox        chan core.Event
 	started       chan struct{}
 	release       chan struct{}
+	retried       chan struct{}
 	ignoreContext bool
 	messages      []core.Message
 }
@@ -80,6 +81,7 @@ func newControlledAgent(ignoreContext bool) *controlledAgent {
 		outbox:        make(chan core.Event, 8),
 		started:       make(chan struct{}),
 		release:       make(chan struct{}),
+		retried:       make(chan struct{}, 1),
 		ignoreContext: ignoreContext,
 	}
 }
@@ -114,6 +116,14 @@ func (a *controlledAgent) Run(ctx context.Context) error {
 	return nil
 }
 func (a *controlledAgent) Cancel() *core.TurnFinalization { return nil }
+func (a *controlledAgent) Retry() bool {
+	select {
+	case a.retried <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
 
 func sessionWithAgents(agents ...*controlledAgent) *Runtime {
 	next := 0
@@ -145,6 +155,31 @@ func TestRuntimeCompactionRejectionRetainsOwnership(t *testing.T) {
 	}
 	if closed != 0 {
 		t.Fatal("rejected transfer closed caller-owned result")
+	}
+}
+
+func TestRetryReachesTheActiveAgent(t *testing.T) {
+	ag := newControlledAgent(false)
+	sess := sessionWithAgents(ag)
+	t.Cleanup(func() { stopRuntime(t, sess) })
+	if err := sess.Start(BuildParams{}, nil); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	<-ag.started
+	if err := sess.Retry(); err != nil {
+		t.Fatalf("Retry: %v", err)
+	}
+	select {
+	case <-ag.retried:
+	case <-time.After(time.Second):
+		t.Fatal("Retry did not reach the active agent")
+	}
+}
+
+func TestRetryRejectsAnInactiveRuntime(t *testing.T) {
+	var runtime Runtime
+	if err := runtime.Retry(); !errors.Is(err, ErrRuntimeInactive) {
+		t.Fatalf("Retry error = %v, want ErrRuntimeInactive", err)
 	}
 }
 

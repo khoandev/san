@@ -105,6 +105,7 @@ func (m *model) OnToolResult(tr core.ToolResult) *core.ToolResult {
 }
 
 func (m *model) OnTurnEnd(result core.Result) tea.Cmd {
+	m.continueReady = false
 	if m.agentSession != nil && m.agentSession != m.features.Session {
 		result.Finalization.Acknowledge(errors.New("opened session replaced before turn finalization"))
 		return m.ListenForAgentEvents()
@@ -169,6 +170,9 @@ func (m *model) OnTurnEnd(result core.Result) tea.Cmd {
 	// re-arm prompt suggestions for the now-idle textarea.
 	if result.StopReason == core.StopCanceled || m.pendingMessages.Cancelling() == result.Finalization && m.pendingMessages.Cancelling() != nil {
 		log.Logger().Sugar().Debugf("OnTurnEnd: turn was cancelled, holding queues and skipping idle hooks")
+		// An interrupted turn keeps its conversation, so the user can resume it
+		// with F5 instead of retyping the request.
+		m.continueReady = result.StopReason == core.StopCanceled
 		finalizationErr = m.appendTurnState()
 		if cmd := m.startPromptSuggestion(); cmd != nil {
 			commitCmds = append(commitCmds, cmd)
@@ -233,6 +237,10 @@ func (m *model) OnAgentStop(err error) tea.Cmd {
 	if failed {
 		if cmd := m.autopilotRecoverCmd(err); cmd != nil {
 			commitCmds = append(commitCmds, cmd)
+		} else if m.flowMainRequest == nil {
+			// Nothing is driving the session: offer the manual resume. F5
+			// reruns the exchange over the same context, adding no message.
+			m.continueReady = true
 		}
 	}
 	return tea.Batch(commitCmds...)

@@ -74,6 +74,10 @@ type agent struct {
 	// rather than restarting the agent; any message after it starts a turn
 	// however the interrupted turn's unwinding interleaves with it.
 	appended, appendedAtInterrupt atomic.Int64
+
+	// retry latches a Retry request until waitForInput consumes it. It adds
+	// no message: the exchange runs over the conversation as it stands.
+	retry atomic.Bool
 }
 
 // turnHandle binds cancellation and execution completion to one ThinkAct.
@@ -159,27 +163,32 @@ func (a *agent) Run(ctx context.Context) (runErr error) {
 
 	for {
 		glog.Logger().Sugar().Debugf("agent.Run: waitForInput blocking...")
-		if err := a.waitForInput(ctx); err != nil {
+		retry, err := a.waitForInput(ctx)
+		if err != nil {
 			if err == errStopped {
 				return nil
 			}
 			runErr = err
 			return err
 		}
-		glog.Logger().Sugar().Debugf("agent.Run: waitForInput received message")
+		glog.Logger().Sugar().Debugf("agent.Run: waitForInput received work")
 
 		// A fresh message supersedes a latched interrupt: an Esc that landed
 		// while the agent sat idle here had no turn to stop, and keeping the
-		// latch made runOneTurn swallow this message.
+		// latch made runOneTurn swallow this message. A retry supersedes it for
+		// the same reason: the user explicitly asked for another exchange.
 		a.turnMu.Lock()
-		if a.appended.Load() > a.appendedAtInterrupt.Load() {
+		if retry || a.appended.Load() > a.appendedAtInterrupt.Load() {
 			a.interruptPending.Store(false)
 		}
 		a.turnMu.Unlock()
 
 		// An exchange ends only with nothing queued, so another is owed only
-		// for a message that arrived after it had ended.
-		for a.inner.Pending() > 0 {
+		// for a message that arrived after it had ended. A retry is owed one
+		// exchange even with nothing queued: it runs over the conversation as
+		// it stands.
+		for retry || a.inner.Pending() > 0 {
+			retry = false
 			glog.Logger().Sugar().Debugf("agent.Run: starting ThinkAct")
 			result, err, interrupted := a.runOneTurn(ctx)
 			if interrupted {
@@ -291,28 +300,48 @@ const TruncatedResumePrompt = "Your response was truncated due to output token l
 // waitForInput blocks until a queued message is owed an exchange. Signals are
 // handled on the way: SigCompact compacts in place without starting a turn, so
 // a manual /compact while idle spends no inference on the lone summary.
-func (a *agent) waitForInput(ctx context.Context) error {
+// The bool reports a retry: one exchange is owed even with no message queued.
+func (a *agent) waitForInput(ctx context.Context) (bool, error) {
 	for {
 		select {
 		case <-a.wake:
+			if a.retry.Swap(false) {
+				return true, nil
+			}
 			// A wake for a message an exchange already took, or one the
 			// user interrupted, is stale.
 			if a.inner.Pending() > 0 && a.appended.Load() > a.appendedAtInterrupt.Load() {
-				return nil
+				return false, nil
 			}
 		case in, ok := <-a.inbox:
 			if !ok || in.Signal == SigStop {
-				return errStopped
+				return false, errStopped
 			}
 			if in.Signal == SigCompact && in.Compaction != nil {
 				if err := a.applyCompaction(ctx, *in.Compaction, len(a.Messages()), "manual"); err != nil {
-					return err
+					return false, err
 				}
 			}
 		case <-ctx.Done():
-			return ctx.Err()
+			return false, ctx.Err()
 		}
 	}
+}
+
+// Retry asks an idle Run for one exchange over the conversation as it stands.
+// It adds no input, so a failed turn can be resumed without a user message.
+func (a *agent) Retry() bool {
+	a.turnMu.Lock()
+	defer a.turnMu.Unlock()
+	if a.mailboxClosed || a.turn.Load() != nil || a.retry.Load() {
+		return false
+	}
+	a.retry.Store(true)
+	select {
+	case a.wake <- struct{}{}:
+	default:
+	}
+	return true
 }
 
 // emit sends an event to the outbox for external observation.
