@@ -63,10 +63,14 @@ func (t *ShellTool) PreparePermission(ctx context.Context, params map[string]any
 	if err != nil {
 		return nil, err
 	}
-	command, err := tool.RequireString(params, "command")
+	groups, err := parseShellCommandGroups(params)
 	if err != nil {
 		return nil, err
 	}
+	if options.background && len(flattenShellSteps(groups)) > 1 {
+		return nil, fmt.Errorf("steps cannot run in the background")
+	}
+	command := formatShellStepsForDisplay(groups)
 
 	description := tool.GetString(params, "description")
 
@@ -95,7 +99,7 @@ func (t *ShellTool) PreparePermission(ctx context.Context, params map[string]any
 func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, cwd string) (result toolresult.ToolResult) {
 	// Resolve once for execution and its display metadata.
 	shell, resolveErr := t.resolve()
-	if resolveErr == nil {
+	if resolveErr == nil && !isMacroNested(ctx) {
 		tool.ReportShellLabel(ctx, shell.Label())
 	}
 	defer func() { result = withShellLabel(result, shell.Label()) }()
@@ -104,13 +108,21 @@ func (t *ShellTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
-	command, err := tool.RequireString(params, "command")
+	groups, err := parseShellCommandGroups(params)
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
-	command = rewriteShellCommand(ctx, command, cwd)
 	description := tool.GetString(params, "description")
 	timeout := options.timeout
+
+	if len(flattenShellSteps(groups)) > 1 {
+		if options.background {
+			return toolresult.NewErrorResult(t.Name(), "steps cannot run in the background")
+		}
+		return t.executeMacro(ctx, groups, options, description, cwd)
+	}
+	command := groups[0][0]
+	command = rewriteShellCommand(ctx, command, cwd)
 
 	if options.background {
 		if resolveErr != nil {

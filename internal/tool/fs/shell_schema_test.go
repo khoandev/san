@@ -100,10 +100,10 @@ func TestShellSchemaSentToProviders(t *testing.T) {
 				}
 				parameters := function["parameters"].(map[string]any)
 				properties := parameters["properties"].(map[string]any)
-				if len(properties) != 4 || !reflect.DeepEqual(parameters["required"], []any{"command"}) {
+				if len(properties) != 5 || !reflect.DeepEqual(parameters["required"], []any{}) {
 					t.Fatalf("unexpected model arguments: %v", parameters)
 				}
-				for _, field := range []string{"description", "timeout_ms", "execution_mode"} {
+				for _, field := range []string{"command", "description", "timeout_ms", "execution_mode", "steps"} {
 					property := properties[field].(map[string]any)
 					if types, ok := property["type"].([]any); !ok || !slices.Contains(types, any("null")) {
 						t.Fatalf("optional field %s lost null semantics: %v", field, property)
@@ -121,7 +121,8 @@ func TestShellSchemaSentToProviders(t *testing.T) {
 				for _, hint := range []string{
 					"foreground by default", "independent next step", "verify readiness",
 					"San exits, not on session changes", "even code 0",
-					"other shell state does not", "Read/Edit/Write",
+					"other shell state does not", "Read/Edit/Write", "steps", "later arrays",
+					"prefer five or more commands",
 				} {
 					if !strings.Contains(schema.Description, hint) {
 						t.Errorf("shell guidance lost %q", hint)

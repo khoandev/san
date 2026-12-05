@@ -201,6 +201,7 @@ func (t *ShellTool) SchemaWithDirectoryHelp(help string) core.ToolSchema {
 		description += "\n\n" + secondShellNote(name)
 	}
 	description += "\n\nRun in the foreground by default. Use background_job only when requested or when you have an independent next step. Use background_service for persistent servers and verify readiness. Services stop when San exits, not on session changes; any self-exit (even code 0) is a failure."
+	description += "\n\nBatch known work in one call: send `steps` instead of `command`. Complete all currently needed work in this batch; during real task execution prefer five or more commands. Put independent read-only commands in the same inner array so they run together; put dependent commands in later arrays, which wait for every earlier one. Do not invent probes that depend on output you do not have yet. Use `command` for one action or a simple lookup."
 	return core.ToolSchema{
 		Name:        name,
 		Description: description,
@@ -236,8 +237,23 @@ func shellParameters() map[string]any {
 		"type": "object",
 		"properties": map[string]any{
 			"command": map[string]any{
-				"type":        "string",
-				"description": "The command to execute",
+				"type":        []string{"string", "null"},
+				"description": "The single command to execute. Omit when using steps.",
+			},
+			"steps": map[string]any{
+				"type":        []string{"array", "null"},
+				"description": "Dependency groups of commands, at most 10 groups and 20 commands total. Commands in one inner array have no output dependency and may run together; later arrays wait. Each command starts in the session cwd.",
+				"minItems":    1,
+				"maxItems":    maxShellSteps,
+				"items": map[string]any{
+					"type":     "array",
+					"minItems": 1,
+					"maxItems": maxShellCommands,
+					"items": map[string]any{
+						"type":      "string",
+						"minLength": 1,
+					},
+				},
 			},
 			"description": map[string]any{
 				"type":        []string{"string", "null"},
@@ -255,7 +271,7 @@ func shellParameters() map[string]any {
 				"description": "foreground (default/null) waits for completion; background_job returns a task ID immediately; background_service runs a managed service without a deadline.",
 			},
 		},
-		"required": []string{"command"},
+		"required": []string{},
 	}
 }
 
