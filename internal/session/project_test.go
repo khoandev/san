@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -102,6 +103,39 @@ func TestProjectGitWorktreesAndSeparateGitDir(t *testing.T) {
 		})
 	}
 }
+func TestOpenStoreMigratesLegacyProject(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	cwd := t.TempDir()
+	canonical, err := canonicalProjectPath(cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := deriveProjectID("directory", canonical)
+	legacy := filepath.Join(confdir.UserDir(), "projects", id)
+	if err := os.MkdirAll(legacy, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(legacy, "marker"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	store, err := OpenStore(context.Background(), cwd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if _, err := os.Stat(filepath.Join(store.projectDir, "marker")); err != nil {
+		t.Fatalf("project store not moved to cache: %v", err)
+	}
+	if _, err := os.Stat(legacy); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("legacy project store still present: %v", err)
+	}
+}
+
 func TestProjectConcurrentRegistration(t *testing.T) {
 	home, root := t.TempDir(), t.TempDir()
 	var wg sync.WaitGroup

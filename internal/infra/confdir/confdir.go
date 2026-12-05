@@ -19,14 +19,27 @@ func Dir(root string) string {
 	return filepath.Join(root, Name)
 }
 
-// UserDir returns San's per-user configuration directory, ~/.config/san. It is
-// empty when the home directory cannot be determined.
+// UserDir returns San's per-user configuration directory, ~/.config/san. It
+// holds settings and user data only. It is empty when the home directory cannot
+// be determined.
 func UserDir() string {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return ""
 	}
 	return filepath.Join(home, ".config", "san")
+}
+
+// CacheDir returns San's per-user cache directory, ~/.cache/san on Linux, for
+// generated data such as session transcripts, task output and debug logs. The
+// operating system or the user may delete it. It is empty when the user cache
+// directory cannot be determined.
+func CacheDir() string {
+	dir, err := os.UserCacheDir()
+	if err != nil || dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "san")
 }
 
 // RepoRoot is the nearest directory at or above cwd holding a .git entry, or

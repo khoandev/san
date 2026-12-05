@@ -85,8 +85,8 @@ tmux capture-pane -t t_cli -p
 tmux send-keys -t t_cli C-c
 
 # Test 6: Resume specific session by ID
-PROJECT_DIR=~/.config/san/projects/$(pwd | sed 's#/#-#g')
-SESSION_ID=$(find "${PROJECT_DIR}/transcripts" -name '*.jsonl' | head -1 | xargs basename | sed 's/\.jsonl$//')
+PROJECT_DIR=$(find ~/.cache/san/projects -mindepth 1 -maxdepth 1 -type d | head -1)
+SESSION_ID=$(find "${PROJECT_DIR}/sessions" -mindepth 1 -maxdepth 1 -type d | head -1 | xargs basename)
 tmux send-keys -t t_cli "san -r ${SESSION_ID}" Enter
 sleep 2
 tmux capture-pane -t t_cli -p

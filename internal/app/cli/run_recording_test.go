@@ -9,6 +9,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
+	"github.com/genai-io/san/internal/infra/confdir"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/session"
@@ -172,17 +173,20 @@ func TestPrintRecallsBeforeInferenceWithoutTools(t *testing.T) {
 }
 
 func TestPrintStorageFailurePreventsModelInvocation(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
 	cwd := t.TempDir()
-	// A regular file cannot be used as the home-backed session library.
+	// A regular file cannot be used as the cache-backed session library.
 	home := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(home, ".config"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, ".config", "san"), []byte("blocked"), 0600); err != nil {
-		t.Fatal(err)
-	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("LOCALAPPDATA", filepath.Join(home, "AppData", "Local"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+	cacheDir := confdir.CacheDir()
+	if err := os.MkdirAll(filepath.Dir(cacheDir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(cacheDir, []byte("blocked"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	driver := aitest.New(aitest.Says("must not run"))
 	_, err := runRecordedPrint(t.Context(), runtime.BuildParams{CWD: cwd, Provider: staticTestProvider{driver.Client()}, ModelID: "test", MaxTokens: 64, PermissionRules: func(string, map[string]any) runtime.PermDecisionResult {
 		return runtime.PermDecisionResult{Decision: perm.Reject, By: "config"}

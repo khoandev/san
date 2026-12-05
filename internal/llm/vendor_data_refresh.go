@@ -63,11 +63,11 @@ var modelsDevSources = map[string]modelsDevSource{
 
 // modelDataCachePath is where the daily copy lives.
 func modelDataCachePath() string {
-	userDir := confdir.UserDir()
-	if userDir == "" {
+	cacheDir := confdir.CacheDir()
+	if cacheDir == "" {
 		return ""
 	}
-	return filepath.Join(userDir, "cache", "models.json")
+	return filepath.Join(cacheDir, "models.json")
 }
 
 // RefreshModelData fetches models.dev into the cache when the cached copy is

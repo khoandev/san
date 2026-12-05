@@ -179,7 +179,7 @@ and TaskOutput/TaskStop, subject to disabled tools and native permission rules.
 Non-text prompts, session listing/resume-without-replay, WebFetch/WebSearch,
 Workflow, Cron and ReviewSkill are not offered. The planning tracker tools
 (`TaskCreate`/`TaskGet`/`TaskUpdate`) follow `disabledTools` as in the TUI: each
-session owns its tracker, stored under `~/.config/san/tasks/<session-id>/`. ACP is not a
+session owns its tracker, stored under `~/.cache/san/tasks/<session-id>/`. ACP is not a
 replacement for the TUI.
 
 Optional endpoints use the SDK version pinned in `go.mod`.

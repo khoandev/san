@@ -27,11 +27,11 @@ func OpenStore(ctx context.Context, startDir string) (*Store, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	userDir := confdir.UserDir()
-	if userDir == "" {
-		return nil, fmt.Errorf("failed to determine config directory")
+	cacheDir := confdir.CacheDir()
+	if cacheDir == "" {
+		return nil, fmt.Errorf("failed to determine cache directory")
 	}
-	project, err := resolveProject(ctx, userDir, startDir)
+	project, err := resolveProject(ctx, cacheDir, startDir)
 	if err != nil {
 		return nil, err
 	}

@@ -51,10 +51,11 @@ session stays resumable. There is no "session ended" event.
 
 Paths are absolute, symlink-resolved and case-preserved, using the same
 normalization as trust checks. The project directory is
-`~/.config/san/projects/<hash(kind + key)>/`. `project.json` inside it records the key
+`~/.cache/san/projects/<hash(kind + key)>/`. `project.json` inside it records the key
 and a display name; it is descriptive, not an identity registry. A moved
 repository therefore gets a new project; relinking an old one is an explicit
-command, never automatic.
+command, never automatic. Session stores written by earlier releases under
+`~/.config/san/projects` move to the cache the first time the project opens.
 
 Each session fixes `project`, `workspace` and `initial_cwd` at creation. The
 current working directory is session state (`execution_cwd`); changing it
@@ -76,7 +77,7 @@ Configuration does not move into session storage:
 ## Storage layout
 
 ```text
-~/.config/san/projects/<project>/
+~/.cache/san/projects/<project>/
   project.json                     key, display name
   sessions/<sid>/                  everything authoritative about one session
     events.jsonl                   events (sdk-go batch mode)

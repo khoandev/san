@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/infra/atomicfile"
+	"github.com/genai-io/san/internal/infra/confdir"
 )
 
 // projectIdentity is a storage association, never a trust decision.
@@ -37,7 +38,7 @@ func deriveProjectID(kind, key string) string {
 	return hex.EncodeToString(sum[:12])
 }
 
-func resolveProject(ctx context.Context, userDir, cwd string) (projectIdentity, error) {
+func resolveProject(ctx context.Context, dataDir, cwd string) (projectIdentity, error) {
 	var p projectIdentity
 	if err := ctx.Err(); err != nil {
 		return p, err
@@ -73,10 +74,11 @@ func resolveProject(ctx context.Context, userDir, cwd string) (projectIdentity, 
 	}
 	p.Key, p.Kind = key, kind
 	p.ID = deriveProjectID(kind, key)
-	p.Root = filepath.Join(userDir, "projects", p.ID)
+	p.Root = filepath.Join(dataDir, "projects", p.ID)
 	if err := ctx.Err(); err != nil {
 		return p, err
 	}
+	moveLegacyProject(p.ID, p.Root)
 	if err := os.MkdirAll(p.Root, 0o700); err != nil {
 		return p, err
 	}
@@ -89,6 +91,27 @@ func resolveProject(ctx context.Context, userDir, cwd string) (projectIdentity, 
 		}
 	}
 	return p, atomicfile.WriteJSON(filepath.Join(p.Root, "project.json"), projectFile{Version: 1, Kind: kind, Key: key, Name: name}, 0o600)
+}
+
+// moveLegacyProject moves a project store written by earlier releases from the
+// config directory to the cache. The legacy copy stays when the destination
+// already exists or the move fails.
+func moveLegacyProject(id, root string) {
+	userDir := confdir.UserDir()
+	if userDir == "" {
+		return
+	}
+	legacy := filepath.Join(userDir, "projects", id)
+	if _, err := os.Stat(root); err == nil {
+		return
+	}
+	if _, err := os.Stat(legacy); err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(root), 0o700); err != nil {
+		return
+	}
+	_ = os.Rename(legacy, root)
 }
 
 // validateProjectWorkspace validates an explicit workspace without registering it.

@@ -14,12 +14,35 @@ import (
 const maxHistoryEntries = 500
 
 func historyFilePath(cwd string) string {
-	userDir := confdir.UserDir()
-	if userDir == "" {
+	cacheDir := confdir.CacheDir()
+	if cacheDir == "" {
 		return filepath.Join(confdir.Dir(cwd), "history")
 	}
 	encoded := strings.ReplaceAll(strings.TrimSuffix(cwd, "/"), "/", "-")
-	return filepath.Join(userDir, "projects", encoded, "history")
+	path := filepath.Join(cacheDir, "projects", encoded, "history")
+	moveLegacyHistory(encoded, path)
+	return path
+}
+
+// moveLegacyHistory moves a prompt history file written by earlier releases
+// from the config directory to the cache. The legacy copy stays when the
+// destination already exists or the move fails.
+func moveLegacyHistory(encoded, path string) {
+	userDir := confdir.UserDir()
+	if userDir == "" {
+		return
+	}
+	legacy := filepath.Join(userDir, "projects", encoded, "history")
+	if _, err := os.Stat(path); err == nil {
+		return
+	}
+	if _, err := os.Stat(legacy); err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	_ = os.Rename(legacy, path)
 }
 
 func escapeEntry(entry string) string {
