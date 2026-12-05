@@ -932,9 +932,15 @@ func unknownCommandResult(cmd string) string {
 	return fmt.Sprintf("Unknown command: /%s\nType /help for available commands.", cmd)
 }
 
+// SkillCommandInfos lists enabled skills as slash commands. It returns nil
+// while the skillCommands preference is off, so the slash menu and /help omit
+// them.
 func SkillCommandInfos() []command.Info {
-	svc := skill.DefaultIfInit()
-	if svc == nil {
+	return skillCommandInfos(skill.DefaultIfInit(), setting.DefaultIfInit())
+}
+
+func skillCommandInfos(svc *skill.Registry, settings *setting.Settings) []command.Info {
+	if settings == nil || !settings.SkillCommands() || svc == nil {
 		return nil
 	}
 	enabled := svc.ListEnabled()

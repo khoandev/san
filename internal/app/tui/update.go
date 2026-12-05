@@ -498,6 +498,25 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.conv.AddNotice("Context pruning " + state)
 		return m, nil
+	case input.SkillCommandsSavedMsg:
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after skill-command save failed", zap.Error(err))
+		}
+		// Refresh the slash menu so the visibility switch takes effect now.
+		m.userInput.Suggestions.UpdateSuggestions(m.userInput.Textarea.Value())
+		// Report the effective value: a project-level skillCommands outranks the
+		// user level the panel writes.
+		on := m.features.Setting.SkillCommands()
+		state := "off"
+		if on {
+			state = "on"
+		}
+		if on != msg.On {
+			m.conv.AddNotice("Saved, but a project setting keeps skill commands " + state)
+		} else {
+			m.conv.AddNotice("Skill commands " + state)
+		}
+		return m, nil
 	case input.AutoUpdateSavedMsg:
 		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
 			log.Logger().Warn("reload settings after auto-update save failed", zap.Error(err))

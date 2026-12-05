@@ -97,6 +97,14 @@ func (s *Settings) ContextPruning() bool {
 	return s.data == nil || s.data.ContextPruning == nil || *s.data.ContextPruning
 }
 
+// SkillCommands reports whether enabled skills are listed as slash commands in
+// the command menu and /help. Opt-in: off unless "skillCommands": true is set.
+func (s *Settings) SkillCommands() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data != nil && s.data.SkillCommands != nil && *s.data.SkillCommands
+}
+
 // AutoMemory reports whether agent-written memory is on. Opt-out: on unless
 // "autoMemory": false is set. SAN_DISABLE_AUTO_MEMORY=1 turns it off.
 func (s *Settings) AutoMemory() bool {

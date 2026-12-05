@@ -17,7 +17,7 @@ func isAppearanceBar(opt appearanceOption) bool {
 // isAppearanceToggle covers every compact Off / On row, including preferences
 // outside the status-bar group.
 func isAppearanceToggle(opt appearanceOption) bool {
-	return isAppearanceBar(opt) || opt.kind == kindNerdFont
+	return isAppearanceBar(opt) || opt.kind == kindNerdFont || opt.kind == kindSkillCommands
 }
 
 // resetBarChoices initializes the compact toggles from the saved preferences.
@@ -30,6 +30,8 @@ func (p *appearancePanel) resetBarChoices() {
 			p.options[i].barOn = p.barBaseline
 		case kindGitBar:
 			p.options[i].barOn = p.gitBarBaseline
+		case kindSkillCommands:
+			p.options[i].barOn = p.skillCommandsBaseline
 		case kindNerdFont:
 			p.options[i].barOn = p.nerdFontBaseline
 		case kindBashPreview:

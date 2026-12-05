@@ -38,6 +38,8 @@ func (s *Settings) Snapshot() *Data
 func (s *Settings) AllowBypass() bool
 func (s *Settings) RTK() bool
 func (s *Settings) MacroCommands() bool
+func (s *Settings) ContextPruning() bool
+func (s *Settings) SkillCommands() bool
 func (s *Settings) IsGitRepo(cwd string) bool
 func (s *Settings) Reload(cwd string) error
 func (s *Settings) DisabledTools() map[string]bool

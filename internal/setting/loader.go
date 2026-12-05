@@ -547,6 +547,12 @@ func SaveContextPruning(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.ContextPruning = &on })
 }
 
+// SaveSkillCommands persists the skill-command visibility switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SaveSkillCommands(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.SkillCommands = &on })
+}
+
 // SaveAutoUpdate persists whether background auto-update is on to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoUpdate(on bool) error {
