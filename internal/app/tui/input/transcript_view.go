@@ -135,7 +135,7 @@ func (h *TranscriptViewer) rebuildLines() {
 		for j, line := range entry.lines {
 			prefix := "  "
 			if len(h.tools) > 0 && i == h.tools[h.selected] && j == 0 {
-				prefix = "› "
+				prefix = widgets.ReplaceIcons("› ")
 			}
 			lines = append(lines, prefix+line)
 		}
@@ -230,13 +230,13 @@ func (h *TranscriptViewer) Render() string {
 
 // hint lists the keys and, when the body scrolls, the visible line range.
 func (h *TranscriptViewer) hint() string {
-	parts := []string{"↑/↓ scroll", "PgUp/PgDn", "Home/End", "Esc close"}
+	parts := []string{widgets.ReplaceIcons("↑/↓ scroll"), "PgUp/PgDn", "Home/End", "Esc close"}
 	if len(h.tools) > 0 {
 		action := "expand"
 		if h.entries[h.tools[h.selected]].expanded {
 			action = "collapse"
 		}
-		parts = []string{"←/→ tool", "Enter " + action, "↑/↓ scroll", "PgUp/PgDn", "Esc close"}
+		parts = []string{widgets.ReplaceIcons("←/→ tool"), "Enter " + action, widgets.ReplaceIcons("↑/↓ scroll"), "PgUp/PgDn", "Esc close"}
 	}
 	if total := h.body.TotalLineCount(); total > h.body.Height() {
 		first := h.body.YOffset() + 1

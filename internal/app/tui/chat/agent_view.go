@@ -63,12 +63,12 @@ func renderAgentView(v AgentView, p RenderContext) string {
 		}
 		detail, note = toolStatusDetail(name, status, compactFailureReason(reason, p.Width), style, p.Width)
 	}
-	if running && lipgloss.Width(detail) > max(0, p.Width-lipgloss.Width("● Agent")) {
+	if running && lipgloss.Width(detail) > max(0, p.Width-lipgloss.Width(widgets.ReplaceIcons("● Agent"))) {
 		detail = ""
 	}
 	width := toolHeadingWidth(p.Width, detail)
 	label = widgets.TruncateText(label, max(1, width-widgets.ToolIconWidth))
-	icon := "●"
+	icon := widgets.ReplaceIcons("●")
 	if running && !v.AwaitingApproval && !p.DockedModalActive {
 		icon = lipgloss.NewStyle().Foreground(color).Faint(p.Frame%6 < 2).Render(icon)
 	}

@@ -61,7 +61,7 @@ func (p *autoSkillPanel) renderInventory(width, budget int) string {
 	b.WriteString("  " + selflearnSubHeaderStyle.Render("SKILLS"))
 	b.WriteString("\n")
 	if start > 0 {
-		b.WriteString(selflearnMutedStyle.Render(fmt.Sprintf("  ↑ %d more", start)))
+		b.WriteString(selflearnMutedStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  ↑ %d more"), start)))
 		b.WriteString("\n")
 	}
 	for i := start; i < end; i++ {
@@ -69,12 +69,12 @@ func (p *autoSkillPanel) renderInventory(width, budget int) string {
 		b.WriteString("\n")
 	}
 	if end < len(p.items) {
-		b.WriteString(selflearnMutedStyle.Render(fmt.Sprintf("  ↓ %d more", len(p.items)-end)))
+		b.WriteString(selflearnMutedStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  ↓ %d more"), len(p.items)-end)))
 		b.WriteString("\n")
 	}
 	if p.mode == modeConfirm && p.invCursor < len(p.items) {
 		b.WriteString(skillConfirmStyle.Render(
-			fmt.Sprintf("  ⚠ Delete %q? ", p.items[p.invCursor].name)) +
+			fmt.Sprintf(widgets.ReplaceIcons("  ⚠ Delete %q? "), p.items[p.invCursor].name)) +
 			selflearnMutedStyle.Render("y confirm · n cancel"))
 		b.WriteString("\n")
 	}
@@ -86,7 +86,7 @@ func (p *autoSkillPanel) inventoryError() string {
 	if p.actionErr == nil {
 		return ""
 	}
-	return selflearnErrorStyle.Render("  ⚠ "+p.actionErr.Error()) + "\n"
+	return selflearnErrorStyle.Render(widgets.ReplaceIcons("  ⚠ ")+p.actionErr.Error()) + "\n"
 }
 
 // renderItemRow formats one inventory row: cursor caret, name, the skill scope,

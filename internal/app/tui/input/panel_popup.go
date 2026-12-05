@@ -76,7 +76,7 @@ func newPanelPopup(glyph, title, tagline string, panels ...Panel) PanelPopup {
 // NewSettingsSelector builds the /settings popup: Appearance, Optimization,
 // Permissions and General.
 func NewSettingsSelector(settings *setting.Settings) PanelPopup {
-	return newPanelPopup("⚙", "Settings", "appearance, optimization, permissions & general",
+	return newPanelPopup("", "Settings", "appearance, optimization, permissions & general",
 		newAppearancePanel(settings), newOptimizationPanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings))
 }
 
@@ -264,23 +264,26 @@ func (c *PanelPopup) activePanel() Panel {
 // renderHeader renders the title lockup or breadcrumb, an "● unsaved" tag
 // pinned right, and the tab strip below when more than one panel is registered.
 func (c *PanelPopup) renderHeader(width int) string {
-	left := popupGlyphStyle.Render(c.glyph+" ") + popupTitleStyle.Render(c.title)
+	left := popupTitleStyle.Render(c.title)
+	if c.glyph != "" {
+		left = popupGlyphStyle.Render(c.glyph+" ") + left
+	}
 	crumb := c.activeBreadcrumb()
 	switch {
 	case crumb != "":
 		// Multi-panel popups show "title › panel › sub-view"; a single-panel
 		// popup drops the redundant panel name ("title › sub-view").
 		if len(c.panels) > 1 {
-			left += popupCrumbDimStyle.Render("  ›  ") + popupCrumbStyle.Render(c.activePanel().Title())
+			left += popupCrumbDimStyle.Render(widgets.ReplaceIcons("  ›  ")) + popupCrumbStyle.Render(c.activePanel().Title())
 		}
-		left += popupCrumbDimStyle.Render("  ›  ") + popupCrumbStyle.Render(crumb)
+		left += popupCrumbDimStyle.Render(widgets.ReplaceIcons("  ›  ")) + popupCrumbStyle.Render(crumb)
 	case c.tagline != "":
 		left += popupTaglineStyle.Render("   " + c.tagline)
 	}
 
 	line1 := left
 	if p := c.activePanel(); p != nil && p.Dirty() {
-		right := popupUnsavedDotStyle.Render("●") + " " + popupUnsavedTextStyle.Render("unsaved")
+		right := popupUnsavedDotStyle.Render(widgets.ReplaceIcons("●")) + " " + popupUnsavedTextStyle.Render("unsaved")
 		gap := max(width-lipgloss.Width(left)-lipgloss.Width(right), 1)
 		line1 = left + strings.Repeat(" ", gap) + right
 	}

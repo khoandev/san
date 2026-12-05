@@ -423,7 +423,7 @@ func renderFileChangeResultInline(data ToolResultData) string {
 	summary := fileChangeSummary(details)
 
 	var sb strings.Builder
-	sb.WriteString(toolResultStyle.Render(fmt.Sprintf("  %s  %s → %s", toolResultIcon(false), data.ToolName, summary)) + "\n")
+	sb.WriteString(toolResultStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  %s  %s → %s"), toolResultIcon(false), data.ToolName, summary)) + "\n")
 	if data.CollapseDiff {
 		return sb.String()
 	}
@@ -460,7 +460,7 @@ func renderGenericToolResultInline(data ToolResultData) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(summaryStyle.Render(fmt.Sprintf("  %s  %s → %s", icon, toolName, sizeInfo)) + "\n")
+	sb.WriteString(summaryStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  %s  %s → %s"), icon, toolName, sizeInfo)) + "\n")
 	content := data.Content
 	if data.IsError && !data.Expanded {
 		content = compactFailureReason(content, data.Width)
@@ -523,13 +523,13 @@ func renderAskUserCall(input, icon string, width int) string {
 
 func renderAskUserResultInline(data ToolResultData) string {
 	if data.IsError {
-		return toolResultStyle.Render(fmt.Sprintf("  ✗  %s", data.Content)) + "\n"
+		return toolResultStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  ✗  %s"), data.Content)) + "\n"
 	}
 	if strings.Contains(data.Content, "User cancelled") {
-		return toolResultStyle.Render("  ↳ Cancelled") + "\n"
+		return toolResultStyle.Render(widgets.ReplaceIcons("  ↳ Cancelled")) + "\n"
 	}
 	if data.Content == "User did not select any option." {
-		return toolResultStyle.Render("  ↳ No selection") + "\n"
+		return toolResultStyle.Render(widgets.ReplaceIcons("  ↳ No selection")) + "\n"
 	}
 
 	questions := askQuestionTexts(data.ToolInput)
@@ -552,12 +552,12 @@ func renderAskUserResultInline(data ToolResultData) string {
 	}
 
 	if len(answers) == 0 {
-		return toolResultStyle.Render("  ↳ Answered") + "\n"
+		return toolResultStyle.Render(widgets.ReplaceIcons("  ↳ Answered")) + "\n"
 	}
 
 	var sb strings.Builder
 	for _, answer := range answers {
-		sb.WriteString(toolResultStyle.Render("  ↳ "+answer) + "\n")
+		sb.WriteString(toolResultStyle.Render(widgets.ReplaceIcons("  ↳ ")+answer) + "\n")
 	}
 	return sb.String()
 }
@@ -679,12 +679,12 @@ func renderTaskResultInline(data ToolResultData, mdRenderer *MDRenderer) string 
 
 	if process != "" {
 		for line := range strings.SplitSeq(process, "\n") {
-			sb.WriteString(toolResultStyle.Render(fmt.Sprintf("  ⎿  %s", line)) + "\n")
+			sb.WriteString(toolResultStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  ⎿  %s"), line)) + "\n")
 		}
 	}
 
 	if response != "" {
-		sb.WriteString(agentLabelStyle.Render("  ⎿  Response:") + "\n")
+		sb.WriteString(agentLabelStyle.Render(widgets.ReplaceIcons("  ⎿  Response:")) + "\n")
 		rendered := response
 		if mdRenderer != nil {
 			if md, err := mdRenderer.agentBodyRenderer().Render(response); err == nil {
@@ -696,7 +696,7 @@ func renderTaskResultInline(data ToolResultData, mdRenderer *MDRenderer) string 
 		}
 	}
 
-	resultLine := "  ⎿  Done"
+	resultLine := widgets.ReplaceIcons("  ⎿  Done")
 	if doneStats != "" {
 		resultLine += " (" + doneStats + ")"
 	}
@@ -760,7 +760,7 @@ func renderAgentResultDetails(data ToolResultData, details toolresult.AgentDetai
 	if data.Nested {
 		sb.WriteString(style.Render(nestedTrailerPrefix + status))
 	} else {
-		sb.WriteString(style.Render(fmt.Sprintf("  %s  Agent → %s", toolResultIcon(data.IsError && !details.Stopped), status)))
+		sb.WriteString(style.Render(fmt.Sprintf(widgets.ReplaceIcons("  %s  Agent → %s"), toolResultIcon(data.IsError && !details.Stopped), status)))
 	}
 	sb.WriteString("\n")
 	return sb.String()
@@ -881,11 +881,11 @@ func formatAgentDefinition(agent agentInput, width int) string {
 		meta = append(meta, "background")
 	}
 	if len(meta) > 0 {
-		sb.WriteString(toolResultStyle.Render(fmt.Sprintf("  ⎿  [%s]", strings.Join(meta, ", "))) + "\n")
+		sb.WriteString(toolResultStyle.Render(fmt.Sprintf(widgets.ReplaceIcons("  ⎿  [%s]"), strings.Join(meta, ", "))) + "\n")
 	}
 
 	if agent.Prompt != "" {
-		sb.WriteString(agentLabelStyle.Render("  ⎿  Prompt:") + "\n")
+		sb.WriteString(agentLabelStyle.Render(widgets.ReplaceIcons("  ⎿  Prompt:")) + "\n")
 		prompt := agent.Prompt
 		if width > 0 {
 			wrapWidth := max(1, width-lipgloss.Width(agentContentIndent)-toolResultExpandedStyle.GetHorizontalFrameSize())
@@ -1289,7 +1289,7 @@ func formatLineCountValue(lineCount int) string {
 }
 
 func renderToolLine(label string, width int) string {
-	return renderToolLineWithIcon(label, width, "●")
+	return renderToolLineWithIcon(label, width, widgets.ReplaceIcons("●"))
 }
 
 func renderToolLineWithIcon(label string, width int, iconText string) string {

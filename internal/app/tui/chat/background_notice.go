@@ -29,11 +29,11 @@ func renderBackgroundShellCall(toolName, input, taskID string, width int, detail
 	}
 	style := toolCallStyle.Foreground(backgroundIdentityColor(taskID))
 	if detail != "" {
-		return renderStyledShellCall(style, toolName, input, width, "●", detail)
+		return renderStyledShellCall(style, toolName, input, width, widgets.ReplaceIcons("●"), detail)
 	}
 	// Expanded, judged, and failed launches keep the command block for the result below.
 	command, description := extractBashCommand(input)
-	return renderShellCommandBlock(style, toolName, command, description, width, "●", "")
+	return renderShellCommandBlock(style, toolName, command, description, width, widgets.ReplaceIcons("●"), "")
 }
 
 func backgroundStatusStyle(status string) lipgloss.Style {
@@ -94,7 +94,7 @@ func (e agentEnvelope) renderTaskNotice(width int, name, description string, col
 	identity := lipgloss.NewStyle().Foreground(color)
 	budget := width - widgets.ToolIconWidth - ansi.StringWidth(suffix)
 	if budget <= 0 {
-		line := identity.Render("● ") + state
+		line := identity.Render(widgets.ReplaceIcons("● ")) + state
 		if ansi.StringWidth(line) > width {
 			line = state
 		}
@@ -105,6 +105,6 @@ func (e agentEnvelope) renderTaskNotice(width int, name, description string, col
 	if room := budget - ansi.StringWidth(name) - 2; description != "" && room > 0 {
 		label += toolResultStyle.Render(": " + ansi.Truncate(description, room, "…"))
 	}
-	line := identity.Render("●") + " " + label + suffix
+	line := identity.Render(widgets.ReplaceIcons("●")) + " " + label + suffix
 	return ansi.Truncate(line, max(1, width), "…") + "\n"
 }

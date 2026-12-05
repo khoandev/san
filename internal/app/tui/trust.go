@@ -125,11 +125,11 @@ func (p trustPrompt) View() tea.View {
 	b.WriteString("\n  " + dim.Render(wrap("  ", "Trust covers every worktree of this repository. Only trust code you know.")) + "\n\n")
 	for i, label := range []string{"Yes, trust this folder", "No, continue without its configuration"} {
 		if i == p.cursor {
-			b.WriteString(active.Render("  ▸ "+label) + "\n")
+			b.WriteString(active.Render(widgets.ReplaceIcons("  ▸ ")+label) + "\n")
 		} else {
 			b.WriteString("    " + label + "\n")
 		}
 	}
-	b.WriteString("\n" + dim.Render("  ↑/↓ move · enter confirm · esc quit") + "\n")
+	b.WriteString("\n" + dim.Render(widgets.ReplaceIcons("  ↑/↓ move · enter confirm · esc quit")) + "\n")
 	return tea.NewView(b.String())
 }

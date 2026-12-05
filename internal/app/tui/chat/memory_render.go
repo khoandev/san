@@ -133,7 +133,7 @@ func (p RenderContext) memoryStepView(msg core.ChatMessage, idx int) string {
 // renderMemoryRead replaces the compact file operation with a contextual
 // memory notice. Only a completed, successful read uses the past-tense label.
 func renderMemoryRead(tc core.ToolCall, op memoryOp, params ToolCallsParams) string {
-	marker := toolCallStyle.Render(widgets.MemoryMark)
+	marker := toolCallStyle.Render(widgets.MemoryMark())
 	verb := "read"
 	if _, done := params.ResultMap[tc.ID]; !done {
 		verb = "reading"
@@ -155,7 +155,7 @@ func isMemoryUpdateNotice(content string) bool {
 }
 
 func renderMemoryUpdateNotice(content string, width int) string {
-	return renderGutteredLine(widgets.MemoryMark+" ", "  ", sideMarkStyle, content, width)
+	return renderGutteredLine(widgets.MemoryMark()+" ", "  ", sideMarkStyle, content, width)
 }
 
 var recalledMemoryPath = regexp.MustCompile("(?m)^Memory `([^`\\r\\n]+)` \\((?:user|project) store(?:, [^)\\r\\n]*)?\\):\\r?$")
@@ -234,7 +234,7 @@ func renderMemoryRecallNotice(data *core.AutoMemoryRecallNotice, width int) stri
 		if n := len(data.Titles); n > 1 {
 			label = fmt.Sprintf("recalled %d notes", n)
 		}
-		line := widgets.MemoryMark + " Memory · " + label
+		line := widgets.MemoryMark() + " Memory · " + label
 		titles := strings.Join(data.Titles, ", ")
 		if titles != "" && xansi.StringWidth(line+" — "+titles) <= width {
 			line += " — " + titles
@@ -243,7 +243,7 @@ func renderMemoryRecallNotice(data *core.AutoMemoryRecallNotice, width int) stri
 	}
 	var sb strings.Builder
 	for _, title := range data.Titles {
-		sb.WriteString(renderMemoryNotice(toolCallStyle.Render(widgets.MemoryMark), "recalled", title, width))
+		sb.WriteString(renderMemoryNotice(toolCallStyle.Render(widgets.MemoryMark()), "recalled", title, width))
 	}
 	return sb.String()
 }

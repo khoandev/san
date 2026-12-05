@@ -77,13 +77,13 @@ func (m themeSelectorModel) View() tea.View {
 		cursor := "  "
 		style := themeItemStyle()
 		if i == m.cursor {
-			cursor = "▶ "
+			cursor = Icon("▶") + " "
 			style = themeActiveStyle()
 		}
 		fmt.Fprintf(&s, "%s%s  %s\n", cursor, style.Render(opt.label), themeDescStyle().Render(opt.desc))
 	}
 
-	s.WriteString(themeHintStyle().Render("\n↑/↓ to move · enter to confirm · q to quit"))
+	s.WriteString(themeHintStyle().Render(ReplaceIcons("\n↑/↓ to move · enter to confirm · q to quit")))
 	return tea.NewView(s.String())
 }
 

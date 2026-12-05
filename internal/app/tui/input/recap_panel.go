@@ -51,7 +51,7 @@ func (p *recapPanel) HintLine() string {
 	if p.editing {
 		return keycap("enter") + " save  " + keycap("esc") + " cancel"
 	}
-	return keycap("↑↓") + "  " + keycap("enter") + " edit"
+	return keycap(widgets.ReplaceIcons("↑↓")) + "  " + keycap("enter") + " edit"
 }
 
 func (p *recapPanel) Enter() {

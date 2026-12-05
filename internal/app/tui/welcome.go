@@ -50,7 +50,7 @@ var (
 // brandMark keeps the startup and loading mark neutral except for the star,
 // which shares the input prompt's accent.
 func brandMark() string {
-	return brandBracketStyle.Render("<") + " " + brandWordStyle.Render("SAN") + " " + brandStarStyle.Render("✦") + " " + brandBracketStyle.Render("/>")
+	return brandBracketStyle.Render("<") + " " + brandWordStyle.Render("SAN") + " " + brandStarStyle.Render(widgets.ReplaceIcons("✦")) + " " + brandBracketStyle.Render("/>")
 }
 
 func renderWelcome(info welcomeInfo) string {
@@ -85,7 +85,7 @@ func projectName(p string) string {
 }
 
 func plainWelcome(info welcomeInfo) string {
-	parts := []string{"< SAN ✦ />"}
+	parts := []string{widgets.ReplaceIcons("< SAN ✦ />")}
 	if proj := projectName(info.CWD); proj != "" {
 		parts = append(parts, proj)
 	}

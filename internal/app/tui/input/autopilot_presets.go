@@ -31,7 +31,7 @@ func (p *AutopilotSelector) handleExportKey(msg tea.KeyMsg) tea.Cmd {
 		if err != nil {
 			p.status = "save failed: " + err.Error()
 		} else {
-			p.status = "saved → " + widgets.ShortenPath(path)
+			p.status = widgets.ReplaceIcons("saved → ") + widgets.ShortenPath(path)
 			p.presets, _ = setting.ListAutoPilotPresets()
 		}
 		p.view = apMenu
@@ -57,7 +57,7 @@ func (p *AutopilotSelector) renderExport() string {
 	b.WriteString(apValueStyle.Render(p.nameBuffer) + apCursorStyle.Render("_"))
 	if strings.TrimSpace(p.nameBuffer) != "" {
 		b.WriteString("\n\n")
-		b.WriteString(apSummaryStyle.Render("→ " + p.nameBuffer + ".json"))
+		b.WriteString(apSummaryStyle.Render(widgets.ReplaceIcons("→ ") + p.nameBuffer + ".json"))
 	}
 	return b.String()
 }
@@ -104,7 +104,7 @@ func (p *AutopilotSelector) handleImportKey(msg tea.KeyMsg) tea.Cmd {
 		} else {
 			p.snap = cfg.Clone()
 			p.resetMission()
-			p.status = "loaded ← " + name + " · enter to apply"
+			p.status = widgets.ReplaceIcons("loaded ← ") + name + " · enter to apply"
 		}
 		p.view = apMenu
 	}
@@ -131,5 +131,5 @@ func (p *AutopilotSelector) renderImport() string {
 }
 
 func (p *AutopilotSelector) importHint() string {
-	return widgets.HintLine(keycap("↑↓")+" navigate", keycap("enter")+" load", keycap("esc")+" cancel")
+	return widgets.HintLine(keycap(widgets.ReplaceIcons("↑↓"))+" navigate", keycap("enter")+" load", keycap("esc")+" cancel")
 }

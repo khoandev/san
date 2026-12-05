@@ -6,6 +6,8 @@ import (
 	"unicode"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/genai-io/san/internal/app/tui/widgets"
 )
 
 // GitBarParams is the already-read repository snapshot for the optional footer
@@ -52,10 +54,10 @@ func RenderGitBar(p GitBarParams) string {
 	}
 	var sync []string
 	if p.Ahead > 0 {
-		sync = append(sync, fmt.Sprintf("↑%d", p.Ahead))
+		sync = append(sync, fmt.Sprintf(widgets.ReplaceIcons("↑%d"), p.Ahead))
 	}
 	if p.Behind > 0 {
-		sync = append(sync, fmt.Sprintf("↓%d", p.Behind))
+		sync = append(sync, fmt.Sprintf(widgets.ReplaceIcons("↓%d"), p.Behind))
 	}
 	if len(sync) > 0 {
 		suffix += separator + strings.Join(sync, " ")

@@ -76,7 +76,7 @@ func pluginHandleList(reg *coreplugin.Registry) (string, error) {
 		pluginWriteSummary(&sb, p)
 	}
 
-	sb.WriteString("\nLegend: ● enabled  ○ disabled  👤 user  📁 project  💻 local")
+	sb.WriteString(widgets.ReplaceIcons("\nLegend: ● enabled  ○ disabled  👤 user  📁 project  💻 local"))
 	sb.WriteString("\n\nCommands:\n")
 	sb.WriteString("  /plugin install <ref>    Install a plugin from a marketplace\n")
 	sb.WriteString("  /plugin marketplace ...  Manage plugin marketplaces\n")
@@ -88,12 +88,12 @@ func pluginHandleList(reg *coreplugin.Registry) (string, error) {
 }
 
 func pluginWriteSummary(sb *strings.Builder, p *coreplugin.Plugin) {
-	status := "○"
+	status := widgets.ReplaceIcons("○")
 	if p.Enabled {
-		status = "●"
+		status = widgets.ReplaceIcons("●")
 	}
 
-	fmt.Fprintf(sb, "  %s %s %s (%s)\n", status, p.Scope.Icon(), p.FullName(), p.Scope)
+	fmt.Fprintf(sb, "  %s %s %s (%s)\n", status, widgets.ReplaceIcons(p.Scope.Icon()), p.FullName(), p.Scope)
 
 	if p.Manifest.Description != "" {
 		fmt.Fprintf(sb, "      %s\n", p.Manifest.Description)

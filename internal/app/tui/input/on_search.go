@@ -271,9 +271,9 @@ func (s *SearchSelector) Render() string {
 	if s.apiKeyActive {
 		sb.WriteString(widgets.HintLine("Paste API key · Enter confirm · Esc cancel"))
 	} else {
-		hint := "↑/↓ navigate · Enter select · Esc cancel"
+		hint := widgets.ReplaceIcons("↑/↓ navigate · Enter select · Esc cancel")
 		if s.selectedHasEnvVars() {
-			hint = "↑/↓ navigate · Enter select · e edit key · Esc cancel"
+			hint = widgets.ReplaceIcons("↑/↓ navigate · Enter select · e edit key · Esc cancel")
 		}
 		sb.WriteString(widgets.HintLine(hint))
 	}

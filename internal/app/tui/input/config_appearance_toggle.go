@@ -14,6 +14,12 @@ func isAppearanceBar(opt appearanceOption) bool {
 	return opt.kind == kindContextBar || opt.kind == kindGitBar
 }
 
+// isAppearanceToggle covers every compact Off / On row, including preferences
+// outside the status-bar group.
+func isAppearanceToggle(opt appearanceOption) bool {
+	return isAppearanceBar(opt) || opt.kind == kindNerdFont
+}
+
 // resetBarChoices initializes the compact toggles from the saved preferences.
 // Leaving a row discards its un-applied preview, just like leaving a radio
 // choice: Enter always applies only the focused preference.
@@ -24,6 +30,8 @@ func (p *appearancePanel) resetBarChoices() {
 			p.options[i].barOn = p.barBaseline
 		case kindGitBar:
 			p.options[i].barOn = p.gitBarBaseline
+		case kindNerdFont:
+			p.options[i].barOn = p.nerdFontBaseline
 		case kindBashPreview:
 			p.options[i].previewLines = p.bashPreviewBaseline
 		case kindAgentPreview:

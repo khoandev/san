@@ -39,6 +39,7 @@ func mergeSettings(base, overlay *Data) *Data {
 	result.MemoryUpdate = coalescePtr(overlay.MemoryUpdate, base.MemoryUpdate)
 	result.ContextBar = coalescePtr(overlay.ContextBar, base.ContextBar)
 	result.GitBar = coalescePtr(overlay.GitBar, base.GitBar)
+	result.NerdFont = coalescePtr(overlay.NerdFont, base.NerdFont)
 	result.RTK = coalescePtr(overlay.RTK, base.RTK)
 	result.MacroCommands = coalescePtr(overlay.MacroCommands, base.MacroCommands)
 	result.ContextPruning = coalescePtr(overlay.ContextPruning, base.ContextPruning)

@@ -62,7 +62,7 @@ func NewAgentSelector(reg *subagent.Registry) AgentSelector {
 			preferred:   []int{int(agentTabProject), int(agentTabUser), int(agentTabBuiltin)},
 			noun:        "agents",
 			placeholder: "Type to filter agents...",
-			hints:       []string{"↑/↓ navigate", "Enter toggle configured agents", "←/→/Tab switch tab", "Esc cancel"},
+			hints:       []string{widgets.ReplaceIcons("↑/↓ navigate"), "Enter toggle configured agents", widgets.ReplaceIcons("←/→/Tab switch tab"), "Esc cancel"},
 			matchesTab:  agentMatchesTab,
 			searchKeys:  func(a agentItem) []string { return []string{a.Name, a.Description, a.PermissionMode, a.Summary} },
 			nav:         widgets.ListNav{MaxVisible: 10},
@@ -224,13 +224,13 @@ func (s *AgentSelector) renderItemList(sb *strings.Builder, panel widgets.Panel)
 		var statusIcon string
 		var statusStyle lipgloss.Style
 		if a.BuiltinPreview {
-			statusIcon = "◇"
+			statusIcon = widgets.ReplaceIcons("◇")
 			statusStyle = widgets.SelectorStatusNone()
 		} else if a.Enabled {
-			statusIcon = "●"
+			statusIcon = widgets.ReplaceIcons("●")
 			statusStyle = widgets.SelectorStatusConnected()
 		} else {
-			statusIcon = "○"
+			statusIcon = widgets.ReplaceIcons("○")
 			statusStyle = widgets.SelectorStatusNone()
 		}
 

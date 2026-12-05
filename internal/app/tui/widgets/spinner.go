@@ -36,20 +36,20 @@ var (
 // breathing ●. The row settles into a solid ● in its own color when the work
 // is done, so the color says done and the breathing says waiting.
 func LiveDot(frame int) string {
-	return liveDotMark("●", frame)
+	return liveDotMark(Icon("●"), frame)
 }
 
 // LiveTaskDot renders an executing task's filled counterpart to the pending circle.
 func LiveTaskDot(frame int) string {
-	return lipgloss.NewStyle().Foreground(taskDotBreath[frame%len(taskDotBreath)]).Render("●")
+	return lipgloss.NewStyle().Foreground(taskDotBreath[frame%len(taskDotBreath)]).Render(Icon("●"))
 }
 
 // MemoryMark identifies a memory being read or supplied as context.
-const MemoryMark = "✢"
+func MemoryMark() string { return Icon("✢") }
 
 // LiveMemory gives an in-flight memory read the same gentle breath as tools.
 func LiveMemory(frame int) string {
-	return liveDotMark(MemoryMark, frame)
+	return liveDotMark(MemoryMark(), frame)
 }
 
 func liveDotMark(mark string, frame int) string {
@@ -58,10 +58,10 @@ func liveDotMark(mark string, frame int) string {
 
 // ThinkingMark leads reasoning: the star of the San mark, apart from the
 // reply's ●.
-const ThinkingMark = "✦"
+func ThinkingMark() string { return Icon("✦") }
 
 // LiveStar is the breathing ThinkingMark held while the model's reply is
 // awaited, bold so the small glyph reads.
 func LiveStar(frame int) string {
-	return lipgloss.NewStyle().Bold(true).Foreground(starBreath[frame%len(starBreath)]).Render(ThinkingMark)
+	return lipgloss.NewStyle().Bold(true).Foreground(starBreath[frame%len(starBreath)]).Render(ThinkingMark())
 }

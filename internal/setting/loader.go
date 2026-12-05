@@ -502,6 +502,13 @@ func SaveGitBar(on bool) error {
 	return NewLoader().SaveToUser(&Data{GitBar: &on})
 }
 
+// SaveNerdFont persists the Nerd Font icon choice to
+// ~/.config/san/settings.json. An explicit false is retained so switching the
+// icons off survives a reload.
+func SaveNerdFont(on bool) error {
+	return NewLoader().SaveToUser(&Data{NerdFont: &on})
+}
+
 // SaveThinkingDisplay persists the reasoning-display choice to
 // ~/.config/san/settings.json, replacing the field. Callers pass one of the
 // ThinkingDisplay* constants; an unrecognized value resolves to the default on

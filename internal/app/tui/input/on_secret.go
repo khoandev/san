@@ -27,7 +27,7 @@ type SecretPromptResponseMsg struct {
 
 func NewSecretPrompt() SecretPromptModel {
 	ti := textinput.New()
-	ti.Prompt = "› "
+	ti.Prompt = widgets.ReplaceIcons("› ")
 	ti.EchoMode = textinput.EchoPassword
 	ti.EchoCharacter = '•'
 	ti.Focus()

@@ -140,7 +140,7 @@ func compactToolLabel(tc core.ToolCall) string {
 }
 
 func renderCompactToolHeading(label, detail string, width int) string {
-	return renderCompactToolRow(label, detail, width, "●")
+	return renderCompactToolRow(label, detail, width, widgets.ReplaceIcons("●"))
 }
 
 func renderCompactToolRow(label, detail string, width int, icon string) string {
@@ -160,7 +160,7 @@ func compactOutcome(name, outcome string, width int) string {
 
 func optionalToolDetail(label, summary string, width int) string {
 	detail := " · " + summary
-	if width > 0 && lipgloss.Width("● "+label+detail) > width {
+	if width > 0 && lipgloss.Width(widgets.ReplaceIcons("● ")+label+detail) > width {
 		return ""
 	}
 	return toolResultStyle.Render(detail)
@@ -170,7 +170,7 @@ func optionalToolDetail(label, summary string, width int) string {
 // On narrower terminals move the reason below the heading instead of losing it.
 func toolStatusDetail(name, status, reason string, style lipgloss.Style, width int) (detail, note string) {
 	prefix := " · "
-	minimum := lipgloss.Width("● " + name)
+	minimum := lipgloss.Width(widgets.ReplaceIcons("● ") + name)
 	if width > 0 && minimum+lipgloss.Width(prefix+status) > width {
 		return "", ""
 	}

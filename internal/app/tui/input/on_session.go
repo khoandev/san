@@ -276,13 +276,13 @@ func (s *SessionSelector) Render() string {
 		sb.WriteString(widgets.SelectorHintStyle().Render("  No sessions match the filter") + "\n")
 	} else {
 		startIdx, endIdx := s.nav.VisibleRange()
-		s.renderScrollIndicator(&sb, startIdx > 0, "↑ more above")
+		s.renderScrollIndicator(&sb, startIdx > 0, widgets.ReplaceIcons("↑ more above"))
 
 		for i := startIdx; i < endIdx; i++ {
 			s.renderSession(s.filtered[i], i == s.nav.Selected, &sb, s.width)
 		}
 
-		s.renderScrollIndicator(&sb, endIdx < len(s.filtered), "↓ more below")
+		s.renderScrollIndicator(&sb, endIdx < len(s.filtered), widgets.ReplaceIcons("↓ more below"))
 	}
 
 	hint := "Esc cancel"
@@ -292,7 +292,7 @@ func (s *SessionSelector) Render() string {
 	if !s.loading && len(s.filtered) > 0 {
 		hint = "Enter select · " + hint
 		if len(s.filtered) > 1 {
-			hint = "↑/↓ navigate · " + hint
+			hint = widgets.ReplaceIcons("↑/↓ navigate · ") + hint
 		}
 	}
 	sb.WriteString("\n" + widgets.SelectorHint(hint))

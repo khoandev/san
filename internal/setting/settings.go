@@ -108,6 +108,10 @@ type Data struct {
 	// GitBar enables the optional repository status row. Nil means off;
 	// a pointer preserves an explicit false across settings overlays.
 	GitBar *bool `json:"gitBar,omitempty"`
+	// NerdFont swaps the UI's icons for Nerd Font glyphs. Nil means off, so
+	// terminals without a patched font keep the portable glyphs. Read via
+	// Data.NerdFontEnabled().
+	NerdFont *bool `json:"nerdFont,omitempty"`
 	// RTK routes supported shell commands through the rtk proxy to compress
 	// their output. Nil follows the binary: on when rtk is on PATH, off
 	// otherwise. Read via Settings.RTK().
@@ -447,6 +451,12 @@ func (s *Data) ShowContextBar() bool {
 // ShowGitBar reports whether the optional repository status row is enabled.
 func (s *Data) ShowGitBar() bool {
 	return s != nil && s.GitBar != nil && *s.GitBar
+}
+
+// NerdFontEnabled reports whether UI icons use Nerd Font glyphs.
+// Nil (unset) resolves to off — a patched font is required, so this is opt-in.
+func (s *Data) NerdFontEnabled() bool {
+	return s != nil && s.NerdFont != nil && *s.NerdFont
 }
 
 // DefaultBashPreviewLines and MaxBashPreviewLines bound a shell row's output
@@ -863,6 +873,7 @@ func (s *Data) Clone() *Data {
 	dst.MemoryUpdate = clonePtr(s.MemoryUpdate)
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.GitBar = clonePtr(s.GitBar)
+	dst.NerdFont = clonePtr(s.NerdFont)
 	dst.RTK = clonePtr(s.RTK)
 	dst.MacroCommands = clonePtr(s.MacroCommands)
 	dst.ContextPruning = clonePtr(s.ContextPruning)

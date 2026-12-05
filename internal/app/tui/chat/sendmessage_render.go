@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -29,9 +31,9 @@ func parseSendMessage(tc core.ToolCall) sendMessageInput {
 
 func (m sendMessageInput) render(p ToolCallsParams, groupReceipt bool, notes ...string) string {
 	if m.member || groupReceipt {
-		return renderMemberLine("●", "To", m.to, m.subject, p.Width, p.MemberColors, notes...) + "\n"
+		return renderMemberLine(widgets.ReplaceIcons("●"), "To", m.to, m.subject, p.Width, p.MemberColors, notes...) + "\n"
 	}
-	return renderAgentMessageLine("●", "To", m.to, m.subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors, notes...) + "\n"
+	return renderAgentMessageLine(widgets.ReplaceIcons("●"), "To", m.to, m.subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors, notes...) + "\n"
 }
 
 func (m sendMessageInput) renderInput(width int) string {

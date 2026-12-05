@@ -22,9 +22,9 @@ func Cursor(focused bool) string {
 // the rest. Multi-select lists keep [ ] / [x] checkboxes instead.
 func RadioMark(chosen bool) string {
 	if chosen {
-		return lipgloss.NewStyle().Foreground(CurrentTheme.Focus).Render("●")
+		return lipgloss.NewStyle().Foreground(CurrentTheme.Focus).Render(Icon("●"))
 	}
-	return lipgloss.NewStyle().Foreground(CurrentTheme.TextDim).Render("○")
+	return lipgloss.NewStyle().Foreground(CurrentTheme.TextDim).Render(Icon("○"))
 }
 
 // ToolDisplayName turns registry tool names into what a reader recognizes:

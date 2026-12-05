@@ -14,6 +14,7 @@ import (
 
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/input"
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/runtime/mail"
 	"github.com/genai-io/san/internal/session"
@@ -100,6 +101,7 @@ func applyStartupSettings(environment *env, settings *setting.Data, cwd string, 
 	hookEngine.SetPermissionMode(environment.OperationModeName())
 	environment.ShowContextBar = settings.ShowContextBar()
 	environment.ShowGitBar = settings.ShowGitBar()
+	widgets.SetNerdFont(settings.NerdFontEnabled())
 	environment.ThinkingDisplay = settings.ThinkingDisplayMode()
 	environment.BashPreviewLines = settings.BashPreviewLineCount()
 	environment.AgentPreviewLines = settings.AgentPreviewLineCount()

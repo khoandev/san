@@ -72,7 +72,7 @@ func RenderCompactStatus(width, frame int, state CompactState) string {
 		return lipgloss.NewStyle().
 			Foreground(widgets.CurrentTheme.Error).
 			PaddingLeft(1).
-			Render("✗ " + state.LastResult)
+			Render(widgets.ReplaceIcons("✗ ") + state.LastResult)
 	default:
 		return ""
 	}

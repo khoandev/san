@@ -130,7 +130,7 @@ func (v *FlowView) renderPrimaryAction() string {
 }
 
 func (v *FlowView) renderPage() (title, content, hint string) {
-	title, hint = "Flow", "↑/↓ select · Enter open · Esc close"
+	title, hint = "Flow", widgets.ReplaceIcons("↑/↓ select · Enter open · Esc close")
 	switch v.page {
 	case flowPageGoal:
 		title, hint = "Create Flow", "Shift+Enter newline · Esc close"
@@ -149,7 +149,7 @@ func (v *FlowView) renderPage() (title, content, hint string) {
 		title = flowTitle(v.name) + " · Saved plan"
 		hint = "a refine · e edit · s save · Esc close"
 		if v.width >= 64 && v.plan != nil && len(v.plan.Nodes) > 1 {
-			hint = "↑↓ steps · " + hint
+			hint = widgets.ReplaceIcons("↑↓ steps · ") + hint
 		}
 		if ansi.StringWidth(hint+" · d details") <= v.width {
 			hint += " · d details"
@@ -163,7 +163,7 @@ func (v *FlowView) renderPage() (title, content, hint string) {
 		}
 	case flowPageDetails:
 		title, content = "Execution limits · "+flowTitle(v.name), v.body.View()
-		hint = "↑/↓ scroll · Esc review"
+		hint = widgets.ReplaceIcons("↑/↓ scroll · Esc review")
 	case flowPageEdit:
 		title = "Edit source · " + flowTitle(v.name)
 		content = v.templateHelp() + "\n\n" + v.editor.View()
@@ -215,7 +215,7 @@ func (v *FlowView) renderInputs() (title, content, hint string) {
 	} else {
 		hint = "Enter next · Esc review"
 		key := v.keys[v.field]
-		label := widgets.SelectorSelectedLabelStyle().Render("● " + flowInputLabel(key))
+		label := widgets.SelectorSelectedLabelStyle().Render(widgets.ReplaceIcons("● ") + flowInputLabel(key))
 		progress := widgets.DimStyle().Render(fmt.Sprintf("Input %d of %d", v.field+1, len(v.keys)))
 		budget := max(1, v.height-6)
 		if v.message != "" {
@@ -249,7 +249,7 @@ func (v *FlowView) renderInputs() (title, content, hint string) {
 
 // renderInputSummary supplies the scrollable confirmation body, not the run graph.
 func (v *FlowView) renderInputSummary() string {
-	lines := []string{widgets.SelectorSelectedLabelStyle().Render("● Ready to run")}
+	lines := []string{widgets.SelectorSelectedLabelStyle().Render(widgets.ReplaceIcons("● Ready to run"))}
 	if v.plan != nil {
 		lines = append(lines, widgets.DimStyle().Render(widgets.Plural(len(v.plan.Nodes), "step")))
 	}
@@ -347,7 +347,7 @@ func (v *FlowView) renderRun() (title, content, hint string) {
 			hint = "Enter " + v.nativeExecutionTarget() + " · " + hint
 		}
 		if len(v.executionChoices()) > 1 {
-			hint = "↑↓ select · " + hint
+			hint = widgets.ReplaceIcons("↑↓ select · ") + hint
 		}
 	} else {
 		content = v.renderGraph() + "\n\n" + v.renderDetail()
@@ -357,9 +357,9 @@ func (v *FlowView) renderRun() (title, content, hint string) {
 		case v.record.Status == flow.RunRunning:
 			hint = "s stop · " + hint
 			if multiple {
-				mode, controls := "Following", "↑↓ pin"
+				mode, controls := "Following", widgets.ReplaceIcons("↑↓ pin")
 				if !v.follow {
-					mode, controls = "Pinned", "↑↓ · f follow"
+					mode, controls = "Pinned", widgets.ReplaceIcons("↑↓ · f follow")
 				}
 				content = mode + " · " + v.nodeID() + "\n" + content
 				hint = controls + " · " + hint
@@ -370,7 +370,7 @@ func (v *FlowView) renderRun() (title, content, hint string) {
 			hint = "r resume · R rerun · " + hint
 		}
 		if multiple && v.record.Status != flow.RunRunning {
-			hint = "↑↓ · " + hint
+			hint = widgets.ReplaceIcons("↑↓ · ") + hint
 		}
 	}
 	if v.record.Status == flow.RunFailed || v.record.Status == flow.RunStopped || v.record.Status == flow.RunInterrupted {
@@ -433,7 +433,7 @@ func (v *FlowView) renderStepDetails(node *flow.Node) string {
 			} else if ref == "item" || strings.HasPrefix(ref, "item.") {
 				origin = "value from the current plan item"
 			}
-			lines = append(lines, "  Input   {{"+ref+"}} ← "+origin)
+			lines = append(lines, "  Input   {{"+ref+widgets.ReplaceIcons("}} ← ")+origin)
 		}
 	}
 	output := "this step's final answer"
@@ -504,7 +504,7 @@ func (v *FlowView) renderExecutions() string {
 	for i, c := range v.executionChoices() {
 		prefix := "  "
 		if i == v.cursor {
-			prefix = "› "
+			prefix = widgets.ReplaceIcons("› ")
 		}
 		lines = append(lines, prefix+c.label)
 	}
@@ -686,7 +686,7 @@ func (v *FlowView) renderDAG(levels map[string]int, depth int) string {
 	var conditions []string
 	for _, edge := range v.plan.Edges {
 		if edge.Label != "" {
-			conditions = append(conditions, edge.From+" → "+edge.To+" ["+edge.Label+"]")
+			conditions = append(conditions, edge.From+widgets.ReplaceIcons(" → ")+edge.To+" ["+edge.Label+"]")
 		}
 	}
 	if len(conditions) > 0 {
@@ -704,7 +704,7 @@ func (v *FlowView) renderDependencyList(levels map[string]int) string {
 		}
 		suffix := ""
 		if len(upstream) > 0 {
-			suffix = " ← " + strings.Join(upstream, ", ")
+			suffix = widgets.ReplaceIcons(" ← ") + strings.Join(upstream, ", ")
 		}
 		lines = append(lines, strings.Repeat("  ", min(levels[node.ID], 4))+v.graphNode(node.ID)+suffix)
 	}
@@ -722,20 +722,20 @@ func (v *FlowView) graphWindow(lines []string, selected int) string {
 
 func (v *FlowView) marker(id string) string {
 	if v.record == nil {
-		return "○"
+		return widgets.ReplaceIcons("○")
 	}
 	state := v.record.Nodes[id].Status
 	if state == flow.StatusFailed {
-		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Error).Render("●")
+		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Error).Render(widgets.ReplaceIcons("●"))
 	}
 	if v.record.Status == flow.RunRunning && state == flow.StatusRunning {
 		colors := []widgets.AdaptiveColor{widgets.CurrentTheme.Muted, widgets.CurrentTheme.Accent, widgets.CurrentTheme.Primary, widgets.CurrentTheme.TextBright, widgets.CurrentTheme.Primary, widgets.CurrentTheme.Accent}
-		return lipgloss.NewStyle().Foreground(colors[v.phase%len(colors)]).Render("●")
+		return lipgloss.NewStyle().Foreground(colors[v.phase%len(colors)]).Render(widgets.ReplaceIcons("●"))
 	}
 	if state == flow.StatusSucceeded || state == flow.StatusRunning {
-		return "●"
+		return widgets.ReplaceIcons("●")
 	}
-	return "○"
+	return widgets.ReplaceIcons("○")
 }
 
 func (v *FlowView) graphNode(id string) string {

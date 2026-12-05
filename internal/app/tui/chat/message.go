@@ -40,16 +40,16 @@ const (
 // toolResultIcon returns the icon for tool results based on error state.
 func toolResultIcon(isError bool) string {
 	if isError {
-		return "✗"
+		return widgets.Icon("✗")
 	}
-	return "⎿"
+	return widgets.Icon("⎿")
 }
 
 // InputPrompt marks the input line, in the live textarea and in scrollback
 // alike. Its width doubles as the cursor's horizontal offset into the textarea
 // (see app.inputCursor), so the glyph and that offset stay in step by
 // construction.
-const InputPrompt = "❭ "
+func InputPrompt() string { return widgets.Icon("❭") + " " }
 
 var (
 	userMsgStyle = lipgloss.NewStyle()
@@ -143,14 +143,14 @@ var (
 // say the copilot, not the human, typed it (the same "⎿" trailer a tool result
 // hangs under the call it came from).
 func RenderAutopilotMark(note string) string {
-	return autopilotStepStyle.Render("  ⎿  autopilot") +
+	return autopilotStepStyle.Render("  "+widgets.Icon("⎿")+"  autopilot") +
 		toolResultStyle.Render(" · "+note) + "\n"
 }
 
 // RenderUserMessage renders a user message with prompt and optional images.
 // Wrapped and explicitly entered lines align under the text, not the prompt.
 func RenderUserMessage(content, displayContent string, images []core.Attachment, mdRenderer *MDRenderer, width int) string {
-	prompt := InputPromptStyle.Render(InputPrompt)
+	prompt := InputPromptStyle.Render(InputPrompt())
 	if displayContent == "" {
 		displayContent = content
 	}
@@ -283,7 +283,7 @@ const continuationGutter = "  "
 // continue a turn whose marker was already emitted.
 func contentGutter(showBullet bool) string {
 	if showBullet {
-		return bulletStyle.Render("● ")
+		return bulletStyle.Render(widgets.Icon("●") + " ")
 	}
 	return continuationGutter
 }
@@ -294,7 +294,7 @@ func contentGutter(showBullet bool) string {
 // the single leading glyph.
 func thinkingGutter(showIcon bool) string {
 	if showIcon {
-		return ThinkingStyle.Render(widgets.ThinkingMark + " ")
+		return ThinkingStyle.Render(widgets.ThinkingMark() + " ")
 	}
 	return continuationGutter
 }
@@ -456,7 +456,7 @@ func RenderAssistantMessage(params AssistantParams) string {
 	}
 
 	if interrupted {
-		sb.WriteString("  " + ThinkingStyle.Render("↩ cancelled") + "\n")
+		sb.WriteString("  " + ThinkingStyle.Render(widgets.Icon("↩")+" cancelled") + "\n")
 	}
 
 	return sb.String()
@@ -637,14 +637,14 @@ func RenderSideAnswer(question, answer string, width int, md *MDRenderer) string
 	if md != nil {
 		answer = renderMarkdownContent(md, answer)
 	}
-	return renderSideExchange("○", question, answer, width)
+	return renderSideExchange(widgets.Icon("○"), question, answer, width)
 }
 
 // RenderSidePending animates the question marker without a separate status row.
 func RenderSidePending(question string, frame, width int) string {
-	circle := "○"
+	circle := widgets.Icon("○")
 	if frame%2 != 0 {
-		circle = "●"
+		circle = widgets.Icon("●")
 	}
 	return renderSideExchange(circle, question, "", width)
 }
@@ -680,11 +680,11 @@ func RenderAgentNotice(content string, width int, colors map[string]int) string 
 			}
 		}
 		if name != "" && !strings.Contains(name, " ") {
-			return renderMemberLine("●", "From", name, subject, width, colors, note) + "\n"
+			return renderMemberLine(widgets.Icon("●"), "From", name, subject, width, colors, note) + "\n"
 		}
 	}
 	content = strings.Join(strings.Fields(content), " ")
-	line := agentNoticeStyle.Render("●") + toolCallStyle.Render(" "+content)
+	line := agentNoticeStyle.Render(widgets.Icon("●")) + toolCallStyle.Render(" "+content)
 	return widgets.TruncateText(line, max(1, width)) + "\n"
 }
 
@@ -702,7 +702,7 @@ func renderDecision(v *core.JudgeDecision) string {
 	if v.Approved {
 		label, style = "auto-approved", decisionApprovedStyle
 	}
-	line := style.Render("  ↳ " + label)
+	line := style.Render("  " + widgets.Icon("↳") + " " + label)
 	if v.Reason != "" {
 		line += toolResultStyle.Render(" · " + v.Reason)
 	}
@@ -934,7 +934,7 @@ func renderToolCall(sb *strings.Builder, tc core.ToolCall, params ToolCallsParam
 				resultData.statusInHeading = detail != ""
 			} else if !hasResult && params.agentExecuting(tc) && !params.parkedOnUser(tc.ID) {
 				detail = runningRowDetail(tc, params)
-				if rowWidth > 0 && lipgloss.Width(detail) > max(0, rowWidth-lipgloss.Width("● Agent")) {
+				if rowWidth > 0 && lipgloss.Width(detail) > max(0, rowWidth-lipgloss.Width(widgets.Icon("●")+" Agent")) {
 					detail = ""
 				}
 			}
@@ -944,15 +944,15 @@ func renderToolCall(sb *strings.Builder, tc core.ToolCall, params ToolCallsParam
 			label = widgets.TruncateText(label, max(1, rowWidth-widgets.ToolIconWidth))
 		}
 		if hasResult {
-			sb.WriteString(appendRowDetail(renderAgentHeading(label, rowWidth, "●", color)+"\n", detail))
+			sb.WriteString(appendRowDetail(renderAgentHeading(label, rowWidth, widgets.Icon("●"), color)+"\n", detail))
 		} else {
 			// The live dot breathes off the frame counter; on the call a
 			// permission prompt is asking about that would advertise a
 			// subagent as working before it was allowed to spawn.
-			icon := "●"
+			icon := widgets.Icon("●")
 			if params.agentExecuting(tc) && !params.parkedOnUser(tc.ID) {
 				if identified {
-					icon = lipgloss.NewStyle().Foreground(color).Faint(params.Frame%6 < 2).Render("●")
+					icon = lipgloss.NewStyle().Foreground(color).Faint(params.Frame%6 < 2).Render(widgets.Icon("●"))
 				} else {
 					icon = widgets.LiveDot(params.Frame)
 				}
@@ -1001,7 +1001,7 @@ func renderToolCall(sb *strings.Builder, tc core.ToolCall, params ToolCallsParam
 			if tool.IsShellTool(tc.Name) {
 				name = shellCallTitle(tc, params)
 			}
-			detail = xansi.Truncate(detail, max(0, rowWidth-lipgloss.Width("● "+name)), "")
+			detail = xansi.Truncate(detail, max(0, rowWidth-lipgloss.Width(widgets.Icon("●")+" "+name)), "")
 			rowWidth = max(1, rowWidth-lipgloss.Width(detail))
 		}
 		var row string
@@ -1080,10 +1080,10 @@ func shellCallTitle(tc core.ToolCall, params ToolCallsParams) string {
 // modalNamesNoCall.
 func toolCallIcon(tc core.ToolCall, params ToolCallsParams) string {
 	if _, done := params.ResultMap[tc.ID]; done {
-		return "●"
+		return widgets.Icon("●")
 	}
 	if params.parkedOnUser(tc.ID) {
-		return "●"
+		return widgets.Icon("●")
 	}
 
 	idx := -1
@@ -1094,7 +1094,7 @@ func toolCallIcon(tc core.ToolCall, params ToolCallsParams) string {
 		}
 	}
 	if idx == -1 {
-		return "●"
+		return widgets.Icon("●")
 	}
 
 	// In parallel mode every in-flight call breathes; sequentially, only the
@@ -1103,7 +1103,7 @@ func toolCallIcon(tc core.ToolCall, params ToolCallsParams) string {
 		return params.SpinnerView
 	}
 
-	return "●"
+	return widgets.Icon("●")
 }
 
 // runningRowDetail returns a dim " · 12s · 1.2k lines" suffix for a tool call

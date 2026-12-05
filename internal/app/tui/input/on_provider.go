@@ -260,8 +260,8 @@ type providerStatusDisplayInfo struct {
 
 // providerStatusDisplayMap maps provider status to display information.
 var providerStatusDisplayMap = map[llm.Status]providerStatusDisplayInfo{
-	llm.StatusConnected: {"●", widgets.SelectorStatusConnected(), ""},
-	llm.StatusAvailable: {"○", widgets.SelectorStatusReady(), "(available)"},
+	llm.StatusConnected: {widgets.ReplaceIcons("●"), widgets.SelectorStatusConnected(), ""},
+	llm.StatusAvailable: {widgets.ReplaceIcons("○"), widgets.SelectorStatusReady(), "(available)"},
 }
 
 // providerGetStatusDisplay returns the icon, style, and description for a provider status.
@@ -269,7 +269,7 @@ func providerGetStatusDisplay(status llm.Status) (icon string, style lipgloss.St
 	if info, ok := providerStatusDisplayMap[status]; ok {
 		return info.icon, info.style, info.desc
 	}
-	return "◌", widgets.SelectorStatusNone(), ""
+	return widgets.ReplaceIcons("◌"), widgets.SelectorStatusNone(), ""
 }
 
 func providerBestAuthMethodStatus(methods []providerAuthMethodItem) llm.Status {

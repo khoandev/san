@@ -491,12 +491,12 @@ func (p *QuestionPrompt) Render() string {
 
 	footer := strings.Join(hints, " \u00B7 ")
 	if compact {
-		footer = "↑/↓ · Enter · Esc"
+		footer = widgets.ReplaceIcons("↑/↓ · Enter · Esc")
 		if isMulti {
 			footer += " · Space"
 		}
 		if len(p.request.Questions) > 1 {
-			footer += " · ←/→"
+			footer += widgets.ReplaceIcons(" · ←/→")
 		}
 	}
 	sb.WriteString(renderGutteredLine(" ", " ", getQuestionFooterStyle(), ansi.Wrap(footer, max(1, contentWidth-1), " "), contentWidth))

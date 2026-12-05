@@ -115,10 +115,10 @@ func (f *skillConfigForm) save() (tea.Cmd, bool) {
 
 // HintLine renders the bottom hint as monospace keycaps.
 func (f *skillConfigForm) HintLine() string {
-	return keycap("↑↓") + " navigate  " +
+	return keycap(widgets.ReplaceIcons("↑↓")) + " navigate  " +
 		keycap("space") + " toggle  " +
 		keycap("enter") + " edit/save  " +
-		keycap("←→") + " scope"
+		keycap(widgets.ReplaceIcons("←→")) + " scope"
 }
 
 // Render draws the config-zone body. The arm's identity comes from the tab
@@ -163,7 +163,7 @@ func (f *skillConfigForm) Render(width int) string {
 	}
 	if validationErr != nil {
 		b.WriteString("\n")
-		b.WriteString(selflearnErrorStyle.Render("⚠ " + validationErr.Error()))
+		b.WriteString(selflearnErrorStyle.Render(widgets.ReplaceIcons("⚠ ") + validationErr.Error()))
 		b.WriteString("\n")
 	}
 	return b.String()
@@ -220,7 +220,7 @@ func (f *skillConfigForm) cursorPad(i, indent int) string {
 func (f *skillConfigForm) renderBoolRow(i int, row configRow) string {
 	mark := "[ ]"
 	if row.boolGetter(&f.snap) {
-		mark = selflearnCheckStyle.Render("[✓]")
+		mark = selflearnCheckStyle.Render(widgets.ReplaceIcons("[✓]"))
 	}
 	line := f.cursorPad(i, row.indent) + mark + " " + row.label
 	if row.note != "" {

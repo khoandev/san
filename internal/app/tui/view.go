@@ -214,7 +214,7 @@ func (m *model) inputCursor(baseRow int) *tea.Cursor {
 	if cursor == nil { // textarea is blurred
 		return nil
 	}
-	cursor.Position.X += lipgloss.Width(chat.InputPrompt)
+	cursor.Position.X += lipgloss.Width(chat.InputPrompt())
 	cursor.Position.Y += baseRow
 	return cursor
 }
@@ -281,7 +281,7 @@ func (m *model) renderFooter(separator string, showingTasks bool) composerFooter
 	}
 	footer := composerFooter{status: status, routineWait: routineWait}
 	if width := m.env.Width - 1; m.memoryUpdate != nil && m.memoryUpdate.manual && width > 0 {
-		updateStatus := ghostTextStyle.Render(ansi.Truncate(widgets.MemoryMark+" Updating memory…", width, "…"))
+		updateStatus := ghostTextStyle.Render(ansi.Truncate(widgets.MemoryMark()+" Updating memory…", width, "…"))
 		b.WriteString("\n" + updateStatus)
 	}
 	b.WriteString("\n")
@@ -359,7 +359,7 @@ func (m *model) renderFooterHint(available int, history string) string {
 }
 
 func (m model) renderInputView() string {
-	prompt := chat.InputPromptStyle.Render(chat.InputPrompt)
+	prompt := chat.InputPromptStyle.Render(chat.InputPrompt())
 	if m.missionOfferVisible() && !m.userInput.Suggestions.IsVisible() {
 		offer := "Start the mission? enter to start · esc to skip"
 		if m.env.AutoPilot.MissionState == setting.MissionPaused {
@@ -381,7 +381,7 @@ func hangComposerRows(view string) string {
 	if len(lines) < 2 {
 		return view
 	}
-	gutter := strings.Repeat(" ", lipgloss.Width(chat.InputPrompt))
+	gutter := strings.Repeat(" ", lipgloss.Width(chat.InputPrompt()))
 	for i := 1; i < len(lines); i++ {
 		lines[i] = gutter + lines[i]
 	}
@@ -579,7 +579,7 @@ func appendLiveFlowViews(view string, running []task.BackgroundTask, frame, widt
 func styleFlowLiveView(live string, frame int) string {
 	body := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Text)
 	focus := body.Foreground(widgets.CurrentTheme.Focus)
-	marker := focus.Faint(frame%6 < 2).Render("●")
+	marker := focus.Faint(frame%6 < 2).Render(widgets.ReplaceIcons("●"))
 	live = liveFlowNode.ReplaceAllStringFunc(live, func(node string) string {
 		glyph, name, _ := strings.Cut(node, " ")
 		switch {
@@ -619,7 +619,7 @@ func styleFlowLiveView(live string, frame int) string {
 			}
 		}
 	}
-	return strings.Join(lines, "\n")
+	return widgets.ReplaceIcons(strings.Join(lines, "\n"))
 }
 
 func (m model) renderModeStatus() string {
