@@ -558,7 +558,7 @@ func listMarker(it listItem) (marker, content string) {
 	case strings.HasPrefix(it.content, "[ ] "):
 		return "[ ] ", it.content[len("[ ] "):]
 	case strings.HasPrefix(it.content, "[x] "), strings.HasPrefix(it.content, "[X] "):
-		return "[✓] ", it.content[len("[x] "):]
+		return widgets.ReplaceIcons("[✓] "), it.content[len("[x] "):]
 	default:
 		return "• ", it.content
 	}

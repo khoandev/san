@@ -35,7 +35,7 @@ func (p *AutopilotSelector) Render() string {
 			p.header(""),
 			p.renderMenu(p.innerWidth()),
 			widgets.HintLine(
-				keycap("↑↓")+" navigate", keycap("enter")+" edit/toggle", keycap("←→")+" adjust",
+				keycap(widgets.ReplaceIcons("↑↓"))+" navigate", keycap("enter")+" edit/toggle", keycap(widgets.ReplaceIcons("←→"))+" adjust",
 				keycap("esc")+" save & close",
 			),
 		)
@@ -59,9 +59,9 @@ func panelFrame(width, height, w int, header, body, hint string) string {
 // header renders the title lockup ("✦ Autopilot") with a sub-view crumb when
 // inside an editor.
 func (p *AutopilotSelector) header(sub string) string {
-	left := apTitleGlyphStyle.Render("✦ ") + apTitleStyle.Render("Autopilot")
+	left := apTitleGlyphStyle.Render(widgets.ReplaceIcons("✦ ")) + apTitleStyle.Render("Autopilot")
 	if sub != "" {
-		left += apBreadcrumbDimStyle.Render("  ›  ") + apBreadcrumbSubStyle.Render(sub)
+		left += apBreadcrumbDimStyle.Render(widgets.ReplaceIcons("  ›  ")) + apBreadcrumbSubStyle.Render(sub)
 	}
 	return left
 }
@@ -129,7 +129,7 @@ func (p *AutopilotSelector) renderEntry(i int, row apRow, width int) string {
 func (p *AutopilotSelector) renderToggle(i int, row apRow) string {
 	mark, labelStyle, descStyle := "[ ]", apLabelStyle, apDescStyle
 	if row.on && !row.disabled {
-		mark = "[✓]"
+		mark = widgets.ReplaceIcons("[✓]")
 	}
 	switch {
 	case row.disabled || row.idle:

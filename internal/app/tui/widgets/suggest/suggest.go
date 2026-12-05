@@ -613,7 +613,7 @@ func (s *State) renderfileSuggestions(width int) string {
 		}
 	}
 
-	lines = append(lines, "", widgets.HintLine("↑/↓ navigate", "Tab/Enter select", "Esc cancel"))
+	lines = append(lines, "", widgets.HintLine(widgets.ReplaceIcons("↑/↓ navigate"), "Tab/Enter select", "Esc cancel"))
 
 	content := strings.Join(lines, "\n")
 	return suggestionBoxStyle().Width(boxWidth).Render(content)
@@ -669,7 +669,7 @@ func (s *State) renderCommandSuggestions(width int) string {
 		}
 	}
 
-	lines = append(lines, "", widgets.HintLine("↑/↓ navigate", "Tab/Enter select", "Esc cancel"))
+	lines = append(lines, "", widgets.HintLine(widgets.ReplaceIcons("↑/↓ navigate"), "Tab/Enter select", "Esc cancel"))
 
 	content := strings.Join(lines, "\n")
 	return suggestionBoxStyle().Width(boxWidth).Render(content)

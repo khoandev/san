@@ -272,7 +272,7 @@ func renderGroupStatus(p OperationModeParams) string {
 	if p.Group == "" {
 		return ""
 	}
-	parts := []string{fmt.Sprintf("◆ %s/%s", p.Group, p.GroupSelf)}
+	parts := []string{fmt.Sprintf(widgets.ReplaceIcons("◆ %s/%s"), p.Group, p.GroupSelf)}
 	if p.GroupHold {
 		parts = append(parts, "hold")
 	}
@@ -364,15 +364,15 @@ func modeIndicator(mode setting.OperationMode, judgeApprovals, judgeEscalations 
 
 	switch mode {
 	case setting.ModeAutoAccept:
-		icon = "⏵⏵"
+		icon = widgets.ReplaceIcons("⏵⏵")
 		label = " accept edits"
 		clr = widgets.CurrentTheme.Success
 	case setting.ModeAutoPilot:
-		icon = "⏵⏵"
+		icon = widgets.ReplaceIcons("⏵⏵")
 		label = " autopilot"
 		clr = widgets.CurrentTheme.Warning
 	case setting.ModeBypassPermissions:
-		icon = "⏵⏵"
+		icon = widgets.ReplaceIcons("⏵⏵")
 		label = " YOLO"
 		clr = widgets.CurrentTheme.Yolo
 	default:

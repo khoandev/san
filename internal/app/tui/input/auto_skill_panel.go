@@ -23,6 +23,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	reflectskill "github.com/genai-io/san/internal/reflect/skill"
 	"github.com/genai-io/san/internal/setting"
 )
@@ -90,11 +91,11 @@ func (p *autoSkillPanel) HintLine() string {
 	case modeStrategy:
 		return keycap("enter") + " save  " + keycap("esc") + " discard  " + keycap("alt+enter") + " newline"
 	case modeView:
-		return keycap("↑↓") + " scroll  " + keycap("esc") + " back"
+		return keycap(widgets.ReplaceIcons("↑↓")) + " scroll  " + keycap("esc") + " back"
 	case modeConfirm:
 		return keycap("y") + " delete  " + keycap("n") + " cancel"
 	case modeList:
-		return keycap("↑↓") + " navigate  " + keycap("enter") + " view  " +
+		return keycap(widgets.ReplaceIcons("↑↓")) + " navigate  " + keycap("enter") + " view  " +
 			keycap("d") + " delete  " + keycap("esc") + " back"
 	default:
 		return p.form.HintLine()

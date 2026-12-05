@@ -123,7 +123,7 @@ func (s *ProviderSelector) renderItemList(sb *strings.Builder) {
 	endIdx := min(s.scrollOffset+s.modelListLimit(), len(s.visibleItems))
 
 	if s.scrollOffset > 0 {
-		sb.WriteString(widgets.DimStyle().PaddingLeft(2).Render("↑ more above"))
+		sb.WriteString(widgets.DimStyle().PaddingLeft(2).Render(widgets.ReplaceIcons("↑ more above")))
 		sb.WriteString("\n")
 	}
 
@@ -168,7 +168,7 @@ func (s *ProviderSelector) renderItemList(sb *strings.Builder) {
 	}
 
 	if endIdx < len(s.visibleItems) {
-		sb.WriteString(widgets.DimStyle().PaddingLeft(2).Render("↓ more below"))
+		sb.WriteString(widgets.DimStyle().PaddingLeft(2).Render(widgets.ReplaceIcons("↓ more below")))
 		sb.WriteString("\n")
 	}
 }
@@ -248,7 +248,7 @@ func (s *ProviderSelector) renderEmptyState() string {
 
 	content := s.renderTabs() + "\n\n" +
 		s.renderSearchBox() + "\n\n" +
-		warningStyle.Render("  ⚠  No Models Available") + "\n\n" +
+		warningStyle.Render(widgets.ReplaceIcons("  ⚠  No Models Available")) + "\n\n" +
 		msgStyle.Render("  No LLM provider is connected yet.") + "\n" +
 		msgStyle.Render("  Press ") + cmdStyle.Render("Tab") + msgStyle.Render(" to switch to Providers tab and connect one.") + "\n\n" +
 		widgets.HintLine("Tab switch tab · Esc cancel")
@@ -282,7 +282,7 @@ func (s *ProviderSelector) renderModelRow(item providerListItem, isSelected bool
 	if m.ContextWindow == 0 {
 		// With no window the context percentage cannot render and
 		// auto-compaction cannot fire, which is worth flagging in its place.
-		window, windowStyle = "⚠", lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Warning)
+		window, windowStyle = widgets.ReplaceIcons("⚠"), lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Warning)
 	}
 
 	line := fmt.Sprintf("%s  %s  %s",
@@ -378,10 +378,10 @@ func (s *ProviderSelector) renderEffortCell(m providerModelItem, focused bool, w
 	left, right := "  ", "  "
 	arrow := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Focus)
 	if i > 0 {
-		left = arrow.Render("‹") + " "
+		left = arrow.Render(widgets.ReplaceIcons("‹")) + " "
 	}
 	if i < len(m.Efforts)-1 {
-		right = " " + arrow.Render("›")
+		right = " " + arrow.Render(widgets.ReplaceIcons("›"))
 	}
 	return left + lipgloss.NewStyle().Foreground(widgets.CurrentTheme.TextBright).Render(cell) + right
 }
@@ -524,7 +524,7 @@ func (s *ProviderSelector) renderConfirmRemove() string {
 
 func (s *ProviderSelector) renderHints() string {
 	if s.customFormActive {
-		return widgets.HintLine("Tab/↑/↓ switch field · Enter save & connect · Esc cancel")
+		return widgets.HintLine(widgets.ReplaceIcons("Tab/↑/↓ switch field · Enter save & connect · Esc cancel"))
 	}
 	if s.ollamaFormActive {
 		return widgets.HintLine("Enter save & connect · Esc cancel")
@@ -547,12 +547,12 @@ func (s *ProviderSelector) renderHints() string {
 	}
 
 	var parts []string
-	parts = append(parts, "↑/↓ navigate")
+	parts = append(parts, widgets.ReplaceIcons("↑/↓ navigate"))
 	if s.activeTab == providerTabProviders {
-		parts = append(parts, "Ctrl+E edit", "Ctrl+D remove", "Enter connect/refresh", "←/→/Tab switch tab")
+		parts = append(parts, "Ctrl+E edit", "Ctrl+D remove", "Enter connect/refresh", widgets.ReplaceIcons("←/→/Tab switch tab"))
 	} else {
 		if s.focusedModelHasEfforts() {
-			parts = append(parts, "←/→ thinking")
+			parts = append(parts, widgets.ReplaceIcons("←/→ thinking"))
 		}
 		enterHint := "Enter use in project"
 		if s.store != nil && s.store.UserDefaultModel() == nil {
@@ -602,7 +602,7 @@ func (s *ProviderSelector) connectResultStyle() lipgloss.Style {
 	if !s.lastConnectSuccess {
 		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Error)
 	}
-	if strings.HasPrefix(s.lastConnectResult, "⚠") {
+	if strings.HasPrefix(s.lastConnectResult, widgets.ReplaceIcons("⚠")) {
 		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Warning)
 	}
 	// Plain success (e.g. "· 2 models") is supplementary info — the green status

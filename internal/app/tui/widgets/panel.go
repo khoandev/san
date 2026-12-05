@@ -150,12 +150,12 @@ func RenderSearchBox(opts SearchBoxOpts) string {
 
 // MoreAbove returns the "↑ more above" pagination hint.
 func MoreAbove() string {
-	return DimStyle().PaddingLeft(2).Render("↑ more above")
+	return DimStyle().PaddingLeft(2).Render(ReplaceIcons("↑ more above"))
 }
 
 // MoreBelow returns the "↓ more below" pagination hint.
 func MoreBelow() string {
-	return DimStyle().PaddingLeft(2).Render("↓ more below")
+	return DimStyle().PaddingLeft(2).Render(ReplaceIcons("↓ more below"))
 }
 
 // HintLine renders a dim footer of "key action" hints joined by " · ". Each
@@ -183,7 +183,7 @@ func HintLine(parts ...string) string {
 var hintKeyNames = map[string]string{
 	"esc": "Esc", "enter": "Enter", "tab": "Tab", "space": "Space", "home": "Home", "end": "End",
 	"pgup": "PgUp", "pgdn": "PgDn", "pgdown": "PgDn", "dn": "PgDn", "ctrl": "Ctrl", "shift": "Shift",
-	"alt": "Alt", "backspace": "Backspace", "del": "Del", "↑↓": "↑/↓", "←→": "←/→",
+	"alt": "Alt", "backspace": "Backspace", "del": "Del", ReplaceIcons("↑↓"): ReplaceIcons("↑/↓"), ReplaceIcons("←→"): ReplaceIcons("←/→"),
 }
 
 // isHintKey reports whether a hint's first word names a key rather than

@@ -77,7 +77,7 @@ func NewToolSelector(
 			},
 			noun:        "tools",
 			placeholder: "Type to filter tools...",
-			hints:       []string{"↑/↓ navigate", "Enter toggle", "←/→/Tab switch level", "Esc close"},
+			hints:       []string{widgets.ReplaceIcons("↑/↓ navigate"), "Enter toggle", widgets.ReplaceIcons("←/→/Tab switch level"), "Esc close"},
 			// Every tool is manageable at both levels, so no tab filters it out.
 			matchesTab: func(toolItem, int) bool { return true },
 			searchKeys: func(t toolItem) []string { return []string{t.Name, t.Description} },
@@ -204,10 +204,10 @@ func (s *ToolSelector) renderItemList(sb *strings.Builder, panel widgets.Panel) 
 		var statusStyle lipgloss.Style
 		held := s.held[t.Name]
 		if s.effectiveDisabled(scope, t.Name) && held == "" {
-			statusIcon = "○"
+			statusIcon = widgets.ReplaceIcons("○")
 			statusStyle = widgets.SelectorStatusNone()
 		} else {
-			statusIcon = "●"
+			statusIcon = widgets.ReplaceIcons("●")
 			statusStyle = widgets.SelectorStatusConnected()
 		}
 

@@ -52,6 +52,12 @@ type GitBarSavedMsg struct {
 	On bool
 }
 
+// NerdFontSavedMsg is emitted after persisting the Nerd Font icon choice so
+// the app can switch glyph rendering and confirm.
+type NerdFontSavedMsg struct {
+	On bool
+}
+
 // ThinkingDisplaySavedMsg is emitted after the appearance panel persists the
 // reasoning-display choice so the app can update its live render flag, refresh
 // its settings handle, and show a confirmation. The value is already written to
@@ -78,6 +84,7 @@ const (
 	kindTheme appearanceKind = iota
 	kindContextBar
 	kindGitBar
+	kindNerdFont
 	kindThinkingDisplay
 	kindBashPreview
 	kindAgentPreview
@@ -108,6 +115,7 @@ func appearanceOptions() []appearanceOption {
 		{section: "COLOR THEME", kind: kindTheme, label: "Auto", desc: "Match terminal appearance automatically", theme: "auto"},
 		{section: "STATUS BAR", kind: kindContextBar, label: "Context usage", desc: "Visual context meter"},
 		{section: "STATUS BAR", kind: kindGitBar, label: "Git information", desc: "Branch, repository and changes"},
+		{section: "ICONS", kind: kindNerdFont, label: "Nerd Font", desc: "Patched-font icons; needs a Nerd Font terminal font"},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Full", desc: "Draw the reasoning as it streams", thinkingDisplay: setting.ThinkingDisplayFull},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Collapsed", desc: "One line, \"Thought for 3.2s\" — no reasoning body", thinkingDisplay: setting.ThinkingDisplayCollapsed},
 		{section: "THINKING", kind: kindThinkingDisplay, label: "Hidden", desc: "Draw nothing at all, not even \"Thought for 3.2s\"", thinkingDisplay: setting.ThinkingDisplayHidden},
@@ -128,6 +136,7 @@ type appearancePanel struct {
 	themeBaseline        string
 	barBaseline          bool
 	gitBarBaseline       bool
+	nerdFontBaseline     bool
 	thinkingBaseline     string
 	bashPreviewBaseline  int
 	agentPreviewBaseline int
@@ -148,6 +157,7 @@ func (p *appearancePanel) Enter() {
 	p.themeBaseline = "auto"
 	p.barBaseline = false
 	p.gitBarBaseline = false
+	p.nerdFontBaseline = false
 	p.thinkingBaseline = setting.DefaultThinkingDisplay
 	p.bashPreviewBaseline = setting.DefaultBashPreviewLines
 	p.agentPreviewBaseline = setting.DefaultAgentPreviewLines
@@ -158,6 +168,7 @@ func (p *appearancePanel) Enter() {
 			}
 			p.barBaseline = data.ShowContextBar()
 			p.gitBarBaseline = data.ShowGitBar()
+			p.nerdFontBaseline = data.NerdFontEnabled()
 			p.thinkingBaseline = data.ThinkingDisplayMode()
 			p.bashPreviewBaseline = data.BashPreviewLineCount()
 			p.agentPreviewBaseline = data.AgentPreviewLineCount()
@@ -191,7 +202,7 @@ func (p *appearancePanel) HandleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "left", "h", "right", "l":
 		more := msg.String() == "right" || msg.String() == "l"
 		switch opt := &p.options[p.cursor]; {
-		case isAppearanceBar(*opt):
+		case isAppearanceToggle(*opt):
 			opt.barOn = more
 		case opt.kind == kindAgentPreview && more:
 			opt.previewLines = min(opt.previewLines+1, setting.MaxAgentPreviewLines)
@@ -244,6 +255,13 @@ func (p *appearancePanel) apply(opt appearanceOption) (tea.Cmd, bool) {
 		}
 		p.gitBarBaseline = opt.barOn
 		return func() tea.Msg { return GitBarSavedMsg{On: opt.barOn} }, true
+	case kindNerdFont:
+		if err := setting.SaveNerdFont(opt.barOn); err != nil {
+			p.saveErr = err
+			return nil, false
+		}
+		p.nerdFontBaseline = opt.barOn
+		return func() tea.Msg { return NerdFontSavedMsg{On: opt.barOn} }, true
 	case kindThinkingDisplay:
 		if err := setting.SaveThinkingDisplay(opt.thinkingDisplay); err != nil {
 			p.saveErr = err
@@ -270,7 +288,7 @@ func (p *appearancePanel) apply(opt appearanceOption) (tea.Cmd, bool) {
 }
 
 func (p *appearancePanel) HintLine() string {
-	if isAppearanceBar(p.options[p.cursor]) {
+	if isAppearanceToggle(p.options[p.cursor]) {
 		return keycap("↑↓") + " move  " + keycap("←→") + " off/on  " + keycap("enter") + " apply"
 	}
 	if p.options[p.cursor].kind == kindBashPreview || p.options[p.cursor].kind == kindAgentPreview {
@@ -323,6 +341,8 @@ func (p *appearancePanel) isCurrent(opt appearanceOption) bool {
 		return opt.barOn == p.barBaseline
 	case kindGitBar:
 		return opt.barOn == p.gitBarBaseline
+	case kindNerdFont:
+		return opt.barOn == p.nerdFontBaseline
 	case kindThinkingDisplay:
 		return opt.thinkingDisplay == p.thinkingBaseline
 	case kindBashPreview:

@@ -20,11 +20,11 @@ type QueuePreviewItem struct {
 
 const (
 	maxVisibleQueueItems = 5
-	queueIdleHint        = "↑ edit"
 	queueEditingHint     = "enter done · ctrl+c delete"
 )
 
 var (
+	queueIdleHint    = widgets.ReplaceIcons("↑ edit")
 	queuePromptStyle = lipgloss.NewStyle().
 				Foreground(widgets.CurrentTheme.TextDim).
 				Bold(true)
@@ -90,7 +90,7 @@ func RenderQueuePreviewLimit(items []QueuePreviewItem, selectedIdx, width, limit
 		}
 
 		// Reserve the terminal's last column. Hints yield before message text.
-		maxContentWidth := max(0, width-1-lipgloss.Width(gutter)-lipgloss.Width(InputPrompt))
+		maxContentWidth := max(0, width-1-lipgloss.Width(gutter)-lipgloss.Width(InputPrompt()))
 		if item.HasImages {
 			maxContentWidth = max(0, maxContentWidth-lipgloss.Width("[Image] "))
 		}
@@ -108,7 +108,7 @@ func RenderQueuePreviewLimit(items []QueuePreviewItem, selectedIdx, width, limit
 			content = PendingImageStyle.Render("[Image] ") + content
 		}
 
-		line := gutter + queuePromptStyle.Render(InputPrompt) + content
+		line := gutter + queuePromptStyle.Render(InputPrompt()) + content
 		if i == hintIdx {
 			if pad := width - lipgloss.Width(line) - lipgloss.Width(hint) - 1; pad >= 2 {
 				line += strings.Repeat(" ", pad) + queueHintStyle.Render(hint)

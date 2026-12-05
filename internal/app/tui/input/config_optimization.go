@@ -21,6 +21,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -203,7 +204,7 @@ func (p *optimizationPanel) Render(width, _ int) string {
 	b.WriteString("\n")
 	if p.err != nil {
 		b.WriteString("\n")
-		b.WriteString(appearanceErrorStyle.Render("⚠ " + p.err.Error()))
+		b.WriteString(appearanceErrorStyle.Render(widgets.ReplaceIcons("⚠ ") + p.err.Error()))
 		b.WriteString("\n")
 	}
 	return b.String()

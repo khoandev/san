@@ -83,8 +83,8 @@ func RenderTrackerList(params TrackerListParams) (rows, composerHistory string) 
 	mutedStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Muted)
 	header := headerStyle.Render("Tasks")
 	groupIndent := ""
-	if lipgloss.Width("≣ Tasks") <= width {
-		header = mutedStyle.Render("≣") + " " + header
+	if lipgloss.Width(widgets.ReplaceIcons("≣ Tasks")) <= width {
+		header = mutedStyle.Render(widgets.ReplaceIcons("≣")) + " " + header
 		groupIndent = "  " // Group labels use the same text column as task rows.
 	}
 	visible, hidden := visibleTrackerItems(items)
@@ -335,28 +335,28 @@ func renderItem(t *todo.Item, phase itemPhase, width, idWidth int, blockers func
 
 	switch phase {
 	case itemApproval:
-		return renderItemLine(tint(mutedStyle).Render("○")+gutter, tint(lipgloss.NewStyle()).Render(activeText(t)), mutedStyle.Render(" · Awaiting approval"), width)
+		return renderItemLine(tint(mutedStyle).Render(widgets.ReplaceIcons("○"))+gutter, tint(lipgloss.NewStyle()).Render(activeText(t)), mutedStyle.Render(" · Awaiting approval"), width)
 	case itemAborted:
 		abortedStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Error)
 		if detail := todo.BackgroundStatusDetail(t); detail == "stopped" || detail == "killed" || detail == todo.StatusDetailInterrupted {
 			abortedStyle = mutedStyle
 		}
 		detail := mutedStyle.Render(" [" + todo.BackgroundStatusDetail(t) + "]")
-		return row(abortedStyle.Render("●"), subject, detail)
+		return row(abortedStyle.Render(widgets.ReplaceIcons("●")), subject, detail)
 
 	case itemFinished:
 		detail := ""
 		if todo.BackgroundTaskID(t) != "" {
 			detail = mutedStyle.Render(" [completed]")
 		}
-		return row(tint(trackerCompletedStyle).Render("●"), tint(lipgloss.NewStyle()).Render(subject), detail)
+		return row(tint(trackerCompletedStyle).Render(widgets.ReplaceIcons("●")), tint(lipgloss.NewStyle()).Render(subject), detail)
 
 	case itemStalled:
 		// Nothing is executing this item, so draw it at rest. Reaching here
 		// means the status outlived its executor within a live session — the
 		// model marked an item in_progress and moved on without closing it.
 		// Animating would claim work that isn't happening.
-		return row(mutedStyle.Render("○"), activeText(t), mutedStyle.Render(" [stalled]"))
+		return row(mutedStyle.Render(widgets.ReplaceIcons("○")), activeText(t), mutedStyle.Render(" [stalled]"))
 
 	case itemRunning:
 		// Breathe on the shared frame tick (a true ~360ms clock; see FrameClock)
@@ -385,10 +385,10 @@ func renderItem(t *todo.Item, phase itemPhase, width, idWidth int, blockers func
 					blockerRefs[i] = "#" + b
 				}
 				blockedStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Error)
-				detail = blockedStyle.Render(" ← " + strings.Join(blockerRefs, ", "))
+				detail = blockedStyle.Render(widgets.ReplaceIcons(" ← ") + strings.Join(blockerRefs, ", "))
 			}
 		}
-		return row(tint(trackerPendingStyle).Render("○"), tint(lipgloss.NewStyle()).Render(subject), detail)
+		return row(tint(trackerPendingStyle).Render(widgets.ReplaceIcons("○")), tint(lipgloss.NewStyle()).Render(subject), detail)
 	}
 }
 

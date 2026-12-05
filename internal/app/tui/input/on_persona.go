@@ -218,7 +218,7 @@ func (s *PersonaSelector) Render() string {
 		warn := lipgloss.NewStyle().Foreground(widgets.AdaptiveColor{Dark: "#F87171", Light: "#DC2626"})
 		sb.WriteString(warn.Render("Delete persona '" + it.Name + "' from disk?  y = yes · any other key = no"))
 	} else {
-		sb.WriteString(widgets.HintLine("↑/↓ navigate · Enter switch · Ctrl+O open · Ctrl+D delete · Esc cancel"))
+		sb.WriteString(widgets.HintLine(widgets.ReplaceIcons("↑/↓ navigate · Enter switch · Ctrl+O open · Ctrl+D delete · Esc cancel")))
 	}
 
 	return panel.Wrap(sb.String())

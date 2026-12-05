@@ -14,13 +14,13 @@ import (
 func mcpStatusDisplay(status coremcp.ServerStatus) (icon, label string) {
 	switch status {
 	case coremcp.StatusConnected:
-		return "●", "connected"
+		return widgets.ReplaceIcons("●"), "connected"
 	case coremcp.StatusConnecting:
-		return "◌", "connecting"
+		return widgets.ReplaceIcons("◌"), "connecting"
 	case coremcp.StatusError:
-		return "✗", "error"
+		return widgets.ReplaceIcons("✗"), "error"
 	default:
-		return "○", "disconnected"
+		return widgets.ReplaceIcons("○"), "disconnected"
 	}
 }
 
@@ -132,7 +132,7 @@ func (s *MCPSelector) renderList() string {
 		}
 	}
 
-	s.renderErrorAndFooter(&sb, "↑↓ navigate · Enter details · ^N add · ^D remove · Esc close")
+	s.renderErrorAndFooter(&sb, widgets.ReplaceIcons("↑↓ navigate · Enter details · ^N add · ^D remove · Esc close"))
 	return s.renderBox(sb.String())
 }
 
@@ -214,7 +214,7 @@ func (s *MCPSelector) renderDetail() string {
 		sb.WriteString("\n")
 	}
 
-	s.renderErrorAndFooter(&sb, "↑↓ navigate · Enter execute · Esc back")
+	s.renderErrorAndFooter(&sb, widgets.ReplaceIcons("↑↓ navigate · Enter execute · Esc back"))
 	return s.renderBox(sb.String())
 }
 

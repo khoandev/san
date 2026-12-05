@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -92,7 +93,7 @@ func (p *generalPanel) Render(width, _ int) string {
 	b.WriteString("\n")
 	if p.saveErr != nil {
 		b.WriteString("\n")
-		b.WriteString(appearanceErrorStyle.Render("⚠ couldn't save: " + p.saveErr.Error()))
+		b.WriteString(appearanceErrorStyle.Render(widgets.ReplaceIcons("⚠ couldn't save: ") + p.saveErr.Error()))
 		b.WriteString("\n")
 	}
 	return b.String()

@@ -459,7 +459,7 @@ func TestPendingMessagesAboveTasks(t *testing.T) {
 			if cursor == nil || cursor.Position.Y >= len(lines) {
 				t.Fatalf("invalid composer cursor: %v", cursor)
 			}
-			wantInput := chat.InputPrompt + m.userInput.Textarea.Value()
+			wantInput := chat.InputPrompt() + m.userInput.Textarea.Value()
 			if got := strings.TrimRight(lines[cursor.Position.Y], " "); got != wantInput {
 				t.Fatalf("cursor row = %q, want composer %q", got, wantInput)
 			}

@@ -9,6 +9,7 @@ import (
 	"charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -80,13 +81,13 @@ func (p *autoMemoryPanel) HintLine() string {
 		if p.option != memoryEnabled {
 			action = "edit"
 		}
-		return keycap("↑↓") + "  " + keycap("enter") + " " + action + "  " + keycap("esc") + " back"
+		return keycap(widgets.ReplaceIcons("↑↓")) + "  " + keycap("enter") + " " + action + "  " + keycap("esc") + " back"
 	default:
 		action := "toggle"
 		if p.cursor == memoryRecall {
 			action = "cycle"
 		}
-		return keycap("↑↓") + "  " + keycap("enter") + " " + action + "  " + keycap("→") + " options"
+		return keycap(widgets.ReplaceIcons("↑↓")) + "  " + keycap("enter") + " " + action + "  " + keycap(widgets.ReplaceIcons("→")) + " options"
 	}
 }
 

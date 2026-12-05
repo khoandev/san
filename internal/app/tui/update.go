@@ -416,6 +416,17 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.conv.AddNotice("Git bar " + state)
 		}
 		return m, nil
+	case input.NerdFontSavedMsg:
+		widgets.SetNerdFont(msg.On)
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after Nerd Font save failed", zap.Error(err))
+		}
+		state := "off"
+		if msg.On {
+			state = "on"
+		}
+		m.conv.AddNotice("Nerd Font icons " + state)
+		return m, nil
 	case input.ThinkingDisplaySavedMsg:
 		// Update the live render flag so the tail and the scrollback flush
 		// reflect the choice immediately, then refresh the in-memory handle for

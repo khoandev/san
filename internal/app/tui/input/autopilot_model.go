@@ -163,7 +163,7 @@ func (p *AutopilotSelector) renderModel() string {
 	for i := start; i < end; i++ {
 		text := choices[i]
 		if text == current {
-			text += "  ✓"
+			text += widgets.ReplaceIcons("  ✓")
 		}
 		mark, label := "  ", apLabelStyle.Render(text)
 		if i == p.modelCursor {
@@ -205,17 +205,17 @@ func (p *AutopilotSelector) currentModelChoice() string {
 
 func (p *AutopilotSelector) modelHint() string {
 	if p.filtering() {
-		return widgets.HintLine(keycap("↑↓")+" navigate", "type to filter", keycap("enter")+" pick", keycap("esc")+" back")
+		return widgets.HintLine(keycap(widgets.ReplaceIcons("↑↓"))+" navigate", "type to filter", keycap("enter")+" pick", keycap("esc")+" back")
 	}
-	return widgets.HintLine(keycap("↑↓")+" navigate", keycap("enter")+" pick", keycap("esc")+" back")
+	return widgets.HintLine(keycap(widgets.ReplaceIcons("↑↓"))+" navigate", keycap("enter")+" pick", keycap("esc")+" back")
 }
 
 func (p *AutopilotSelector) modelCrumb() string {
 	switch {
 	case p.pickModel != "":
-		return "Model › " + p.pickModel + " › Thinking"
+		return widgets.ReplaceIcons("Model › ") + p.pickModel + widgets.ReplaceIcons(" › Thinking")
 	case p.pickVendor != "":
-		return "Model › " + p.pickVendor
+		return widgets.ReplaceIcons("Model › ") + p.pickVendor
 	default:
 		return "Model"
 	}

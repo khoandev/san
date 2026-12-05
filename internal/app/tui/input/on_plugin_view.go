@@ -148,11 +148,11 @@ func (s *PluginSelector) getItemCount() (int, int) {
 func (s *PluginSelector) getTabHint() string {
 	switch s.activeTab {
 	case pluginTabInstalled:
-		return "←/→ tabs · ↑/↓ navigate · space toggle · enter details · esc close"
+		return widgets.ReplaceIcons("←/→ tabs · ↑/↓ navigate · space toggle · enter details · esc close")
 	case pluginTabDiscover:
-		return "←/→ tabs · ↑/↓ navigate · enter details · esc close"
+		return widgets.ReplaceIcons("←/→ tabs · ↑/↓ navigate · enter details · esc close")
 	case pluginTabMarketplaces:
-		return "←/→ tabs · ↑/↓ navigate · u update · r remove · esc close"
+		return widgets.ReplaceIcons("←/→ tabs · ↑/↓ navigate · u update · r remove · esc close")
 	}
 	return ""
 }
@@ -183,7 +183,7 @@ func (s *PluginSelector) renderInstalledList(sb *strings.Builder) {
 	cw := s.contentWidth()
 
 	if s.scrollOffset > 0 {
-		sb.WriteString(dimStyle.PaddingLeft(2).Render("↑ more above"))
+		sb.WriteString(dimStyle.PaddingLeft(2).Render(widgets.ReplaceIcons("↑ more above")))
 		sb.WriteString("\n")
 	}
 
@@ -212,7 +212,7 @@ func (s *PluginSelector) renderInstalledList(sb *strings.Builder) {
 	}
 
 	if endIdx < len(s.filteredItems) {
-		sb.WriteString(dimStyle.PaddingLeft(2).Render("↓ more below"))
+		sb.WriteString(dimStyle.PaddingLeft(2).Render(widgets.ReplaceIcons("↓ more below")))
 		sb.WriteString("\n")
 	}
 }
@@ -239,7 +239,7 @@ func (s *PluginSelector) renderDiscoverList(sb *strings.Builder) {
 	endIdx := min(s.scrollOffset+maxItems, len(s.filteredItems))
 
 	if s.scrollOffset > 0 {
-		sb.WriteString(dimStyle.PaddingLeft(2).Render("↑ more above"))
+		sb.WriteString(dimStyle.PaddingLeft(2).Render(widgets.ReplaceIcons("↑ more above")))
 		sb.WriteString("\n")
 	}
 
@@ -250,10 +250,10 @@ func (s *PluginSelector) renderDiscoverList(sb *strings.Builder) {
 			continue
 		}
 
-		icon := "○"
+		icon := widgets.ReplaceIcons("○")
 		iconStyle := dimStyle
 		if p.Installed {
-			icon = "●"
+			icon = widgets.ReplaceIcons("●")
 			iconStyle = widgets.SelectorStatusConnected()
 		}
 
@@ -277,7 +277,7 @@ func (s *PluginSelector) renderDiscoverList(sb *strings.Builder) {
 
 	remaining := len(s.filteredItems) - endIdx
 	if remaining > 0 {
-		sb.WriteString(dimStyle.PaddingLeft(2).Render(fmt.Sprintf("↓ %d more below", remaining)))
+		sb.WriteString(dimStyle.PaddingLeft(2).Render(fmt.Sprintf(widgets.ReplaceIcons("↓ %d more below"), remaining)))
 		sb.WriteString("\n")
 	}
 }
@@ -313,10 +313,10 @@ func (s *PluginSelector) renderMarketplacesList(sb *strings.Builder) {
 		displayIdx := i + 1
 		official := ""
 		if m.IsOfficial {
-			official = " ★"
+			official = widgets.ReplaceIcons(" ★")
 		}
 
-		line := fmt.Sprintf("%s %s%s", widgets.SelectorStatusConnected().Render("●"), m.ID, dimStyle.Render(official))
+		line := fmt.Sprintf("%s %s%s", widgets.SelectorStatusConnected().Render(widgets.ReplaceIcons("●")), m.ID, dimStyle.Render(official))
 		sb.WriteString(widgets.RenderSelectableRow(line, displayIdx == s.selectedIdx))
 		sb.WriteString("\n")
 
@@ -407,7 +407,7 @@ func (s *PluginSelector) renderInstalledDetail() string {
 	sb.WriteString("\n")
 	sb.WriteString(s.sepLine())
 	sb.WriteString("\n")
-	s.renderFooter(&sb, "↑/↓ scroll/actions · enter select · esc back")
+	s.renderFooter(&sb, widgets.ReplaceIcons("↑/↓ scroll/actions · enter select · esc back"))
 
 	return s.panel().Wrap(sb.String())
 }
@@ -450,7 +450,7 @@ func (s *PluginSelector) renderDiscoverDetail() string {
 		sb.WriteString("\n\n")
 	}
 
-	sb.WriteString("  " + warnStyle.Render("⚠ Make sure you trust a plugin before installing"))
+	sb.WriteString("  " + warnStyle.Render(widgets.ReplaceIcons("⚠ Make sure you trust a plugin before installing")))
 	sb.WriteString("\n")
 
 	s.renderActions(&sb)
@@ -458,7 +458,7 @@ func (s *PluginSelector) renderDiscoverDetail() string {
 	sb.WriteString("\n")
 	sb.WriteString(s.sepLine())
 	sb.WriteString("\n")
-	s.renderFooter(&sb, "↑/↓ scroll/actions · enter select · esc back")
+	s.renderFooter(&sb, widgets.ReplaceIcons("↑/↓ scroll/actions · enter select · esc back"))
 
 	return s.panel().Wrap(sb.String())
 }
@@ -496,7 +496,7 @@ func (s *PluginSelector) renderMarketplaceDetail() string {
 		sb.WriteString("\n")
 		for _, p := range s.registry.List() {
 			if idx := strings.Index(p.Source, "@"); idx != -1 && p.Source[idx+1:] == m.ID {
-				sb.WriteString("    " + widgets.SelectorStatusConnected().Render("●") + " " + p.Name())
+				sb.WriteString("    " + widgets.SelectorStatusConnected().Render(widgets.ReplaceIcons("●")) + " " + p.Name())
 				sb.WriteString("\n")
 			}
 		}
@@ -507,7 +507,7 @@ func (s *PluginSelector) renderMarketplaceDetail() string {
 	sb.WriteString("\n")
 	sb.WriteString(s.sepLine())
 	sb.WriteString("\n")
-	s.renderFooter(&sb, "↑/↓ scroll/actions · enter select · esc back")
+	s.renderFooter(&sb, widgets.ReplaceIcons("↑/↓ scroll/actions · enter select · esc back"))
 
 	return s.panel().Wrap(sb.String())
 }
@@ -606,17 +606,17 @@ func (s *PluginSelector) renderBrowsePlugins() string {
 		endIdx := min(s.scrollOffset+visible, len(s.browsePlugins))
 
 		if s.scrollOffset > 0 {
-			sb.WriteString(dimStyle.PaddingLeft(2).Render("↑ more above"))
+			sb.WriteString(dimStyle.PaddingLeft(2).Render(widgets.ReplaceIcons("↑ more above")))
 			sb.WriteString("\n")
 		}
 
 		for i := s.scrollOffset; i < endIdx; i++ {
 			p := s.browsePlugins[i]
 
-			icon := "○"
+			icon := widgets.ReplaceIcons("○")
 			iconStyle := dimStyle
 			if p.Installed {
-				icon = "●"
+				icon = widgets.ReplaceIcons("●")
 				iconStyle = widgets.SelectorStatusConnected()
 			}
 
@@ -632,7 +632,7 @@ func (s *PluginSelector) renderBrowsePlugins() string {
 		}
 
 		if endIdx < len(s.browsePlugins) {
-			sb.WriteString(dimStyle.PaddingLeft(2).Render("↓ more below"))
+			sb.WriteString(dimStyle.PaddingLeft(2).Render(widgets.ReplaceIcons("↓ more below")))
 			sb.WriteString("\n")
 		}
 	}
@@ -640,7 +640,7 @@ func (s *PluginSelector) renderBrowsePlugins() string {
 	sb.WriteString("\n")
 	sb.WriteString(s.sepLine())
 	sb.WriteString("\n")
-	s.renderFooter(&sb, "↑/↓ navigate · enter details · esc back")
+	s.renderFooter(&sb, widgets.ReplaceIcons("↑/↓ navigate · enter details · esc back"))
 
 	return s.panel().Wrap(sb.String())
 }
@@ -680,10 +680,10 @@ func (s *PluginSelector) inlineActionStatus() string {
 	case s.lastMessage == "":
 		return ""
 	case s.isError:
-		return widgets.SelectorStatusError().Render("   ⚠ " + s.lastMessage)
+		return widgets.SelectorStatusError().Render(widgets.ReplaceIcons("   ⚠ ") + s.lastMessage)
 	default:
 		return lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Success).
-			Render("   ✓ " + s.lastMessage)
+			Render(widgets.ReplaceIcons("   ✓ ") + s.lastMessage)
 	}
 }
 
@@ -700,10 +700,10 @@ func (s *PluginSelector) renderFooter(sb *strings.Builder, hint string) {
 			sb.WriteString("\n")
 		} else if s.lastMessage != "" {
 			if s.isError {
-				sb.WriteString(widgets.SelectorStatusError().Render("  ⚠ " + s.lastMessage))
+				sb.WriteString(widgets.SelectorStatusError().Render(widgets.ReplaceIcons("  ⚠ ") + s.lastMessage))
 			} else {
 				successStyle := lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Success)
-				sb.WriteString(successStyle.Render("  ✓ " + s.lastMessage))
+				sb.WriteString(successStyle.Render(widgets.ReplaceIcons("  ✓ ") + s.lastMessage))
 			}
 			sb.WriteString("\n")
 		}
@@ -750,9 +750,9 @@ func (s *PluginSelector) renderViewport(content string, scroll int) string {
 
 func pluginStatusIconAndStyle(enabled bool) (string, lipgloss.Style) {
 	if enabled {
-		return "●", widgets.SelectorStatusConnected()
+		return widgets.ReplaceIcons("●"), widgets.SelectorStatusConnected()
 	}
-	return "○", widgets.SelectorStatusNone()
+	return widgets.ReplaceIcons("○"), widgets.SelectorStatusNone()
 }
 
 func pluginBuildComponentList(p *pluginItem) []string {
@@ -762,11 +762,11 @@ func pluginBuildComponentList(p *pluginItem) []string {
 		count int
 	}
 	counts := []componentCount{
-		{"✦", "Skills", p.Skills},
-		{"⚑", "Agents", p.Agents},
-		{"⌘", "Commands", p.Commands},
-		{"↪", "Hooks", p.Hooks},
-		{"☉", "MCP Servers", p.MCP},
+		{widgets.ReplaceIcons("✦"), "Skills", p.Skills},
+		{widgets.ReplaceIcons("⚑"), "Agents", p.Agents},
+		{widgets.ReplaceIcons("⌘"), "Commands", p.Commands},
+		{widgets.ReplaceIcons("↪"), "Hooks", p.Hooks},
+		{widgets.ReplaceIcons("☉"), "MCP Servers", p.MCP},
 		{"⦾", "LSP Servers", p.LSP},
 	}
 

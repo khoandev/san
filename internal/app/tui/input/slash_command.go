@@ -362,7 +362,7 @@ var helpKeys = []command.Info{
 	{Name: "Esc", Description: "Interrupt the running turn"},
 	{Name: "Ctrl+O", Description: "Browse history; twice while streaming expands tool output"},
 	{Name: "Ctrl+E", Description: "Expand or collapse tool output"},
-	{Name: "↑/↓", Description: "Recall earlier prompts"},
+	{Name: widgets.ReplaceIcons("↑/↓"), Description: "Recall earlier prompts"},
 	{Name: "@", Description: "Attach a file"},
 	{Name: "Ctrl+V", Description: "Paste an image from the clipboard"},
 	{Name: "Ctrl+L", Description: "Clear the conversation"},

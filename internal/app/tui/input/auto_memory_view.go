@@ -115,9 +115,9 @@ func renderMemoryPanelRow(row memoryPanelRow, width int, selected, wide bool) st
 
 func memoryState(on bool) string {
 	if on {
-		return "● On"
+		return widgets.ReplaceIcons("● On")
 	}
-	return "○ Off"
+	return widgets.ReplaceIcons("○ Off")
 }
 
 func memoryPanelError(err error, width int) string {

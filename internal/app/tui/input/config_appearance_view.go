@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/genai-io/san/internal/app/tui/widgets"
 )
 
 // appearanceBody records positions while generating rows, so windowing does
@@ -54,7 +56,7 @@ func (p *appearancePanel) renderBody(width int) appearanceBody {
 			body.cursorRow = len(body.lines)
 		}
 		switch {
-		case isAppearanceBar(opt):
+		case isAppearanceToggle(opt):
 			body.lines = append(body.lines, renderBarToggle(opt, i == p.cursor, width))
 		case opt.kind == kindBashPreview || opt.kind == kindAgentPreview:
 			body.lines = append(body.lines, renderPreviewStepper(opt, i == p.cursor, width))
@@ -63,7 +65,7 @@ func (p *appearancePanel) renderBody(width int) appearanceBody {
 		}
 	}
 	if p.saveErr != nil {
-		body.errors = []string{"", appearanceErrorStyle.Render("⚠ couldn't save: " + p.saveErr.Error())}
+		body.errors = []string{"", appearanceErrorStyle.Render(widgets.ReplaceIcons("⚠ couldn't save: ") + p.saveErr.Error())}
 	}
 	return body
 }

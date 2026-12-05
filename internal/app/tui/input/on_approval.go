@@ -267,7 +267,7 @@ func (p *ApprovalModel) wrappedPreview(width int, compact bool) []string {
 	}
 	// Keep the compact header, but make the complete requester/title available
 	// in the scrollable region rather than losing safety-relevant identity.
-	if ansi.StringWidth("● "+p.getTitle()) > width {
+	if ansi.StringWidth(widgets.ReplaceIcons("● ")+p.getTitle()) > width {
 		preview = p.getTitle() + "\n" + preview
 	}
 	if context := p.contextLine(); compact && context != "" {
@@ -297,7 +297,7 @@ func (p *ApprovalModel) renderInline() string {
 	}
 	w := max(1, p.width)
 	compact, lines, budget := p.previewLayout()
-	out := []string{approvalTitleStyle().Render(widgets.TruncateText("● "+p.getTitle(), w))}
+	out := []string{approvalTitleStyle().Render(widgets.TruncateText(widgets.ReplaceIcons("● ")+p.getTitle(), w))}
 	if context := p.contextLine(); !compact && context != "" {
 		out = append(out, approvalHintStyle().Render(widgets.TruncateText(context, w)))
 	}
@@ -350,7 +350,7 @@ func (p *ApprovalModel) renderChoices(w int) []string {
 }
 
 func (p *ApprovalModel) renderApprovalHint(w int, scrollable bool) string {
-	hints := []string{"↑/↓ move · Enter select · y allow once · Esc deny", "Enter select · Esc deny", "Enter · Esc deny"}
+	hints := []string{widgets.ReplaceIcons("↑/↓ move · Enter select · y allow once · Esc deny"), "Enter select · Esc deny", "Enter · Esc deny"}
 	if p.pending != nil {
 		hints = []string{"c confirm · Esc cancel", "c confirm · Esc"}
 	}

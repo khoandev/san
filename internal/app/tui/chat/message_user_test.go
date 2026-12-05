@@ -17,13 +17,13 @@ func TestRenderUserMessageIndentsEveryLine(t *testing.T) {
 		images     []core.Attachment
 		gutter     int
 	}{
-		{"plain", "first\nsecond " + strings.Repeat("word ", 12), nil, lipgloss.Width(InputPrompt)},
-		{"attached image", "first\nsecond " + strings.Repeat("word ", 12), images, lipgloss.Width(InputPrompt + "[Image #1] ")},
-		{"inline image", "[Image #1] first\nsecond " + strings.Repeat("word ", 12), images, lipgloss.Width(InputPrompt)},
+		{"plain", "first\nsecond " + strings.Repeat("word ", 12), nil, lipgloss.Width(InputPrompt())},
+		{"attached image", "first\nsecond " + strings.Repeat("word ", 12), images, lipgloss.Width(InputPrompt() + "[Image #1] ")},
+		{"inline image", "[Image #1] first\nsecond " + strings.Repeat("word ", 12), images, lipgloss.Width(InputPrompt())},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			lines := strings.Split(strings.TrimRight(stripANSI(RenderUserMessage(tt.text, tt.text, tt.images, nil, 30)), "\n"), "\n")
-			if len(lines) < 4 || !strings.HasPrefix(lines[0], InputPrompt) || !strings.Contains(lines[1], "second") {
+			if len(lines) < 4 || !strings.HasPrefix(lines[0], InputPrompt()) || !strings.Contains(lines[1], "second") {
 				t.Fatalf("expected explicit newline and soft wrapping, got %q", lines)
 			}
 			for i, line := range lines {
@@ -39,7 +39,7 @@ func TestRenderUserMessageWrapsWordsAndKeepsIndentation(t *testing.T) {
 	const text = "First line: 中文 alignment wraps correctly.\n\tSecond line: explicit continuation."
 	for _, width := range []int{32, 40, 100} {
 		got := stripANSI(RenderUserMessage(text, text, nil, nil, width))
-		body := strings.TrimPrefix(got, InputPrompt)
+		body := strings.TrimPrefix(got, InputPrompt())
 		if strings.Join(strings.Fields(body), " ") != strings.Join(strings.Fields(text), " ") {
 			t.Fatalf("width %d split a word: %q", width, got)
 		}

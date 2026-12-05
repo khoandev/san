@@ -472,9 +472,9 @@ func (s *ProviderSelector) refreshAuthMethod(item providerAuthMethodItem, authId
 		result.Models = models
 		count := widgets.Plural(len(models), "model")
 		if err != nil {
-			result.Message = "⚠ " + count + " loaded with refresh warning"
+			result.Message = widgets.ReplaceIcons("⚠ ") + count + " loaded with refresh warning"
 		} else {
-			result.Message = "● " + count
+			result.Message = widgets.ReplaceIcons("● ") + count
 		}
 		return result
 	}

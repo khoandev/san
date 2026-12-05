@@ -233,9 +233,9 @@ func (v *TaskViewer) rebuild() {
 		addLine := func(line string) { addWrapped(ansi.Wrap(line, width, " ")) }
 		addItem := func(item TaskViewItem) {
 			v.rowOffsets[item.ID] = len(lines)
-			prefix := "  ● "
+			prefix := widgets.ReplaceIcons("  ● ")
 			if item.ID == v.selected {
-				prefix = "› ● "
+				prefix = widgets.ReplaceIcons("› ● ")
 			}
 			label := strings.TrimSpace(taskViewSubject(item) + " [" + taskViewStatus(item) + "]")
 			prefixWidth := ansi.StringWidth(prefix)
@@ -427,7 +427,7 @@ func (v *TaskViewer) HandleKeypress(key tea.KeyMsg) tea.Cmd {
 	return nil
 }
 func (v *TaskViewer) hint() string {
-	hint := "↑/↓ select · Enter details\ns stop · r approval · Esc close"
+	hint := widgets.ReplaceIcons("↑/↓ select · Enter details\ns stop · r approval · Esc close")
 	if _, history := v.groupedItems(); !v.detail {
 		if v.selected == "" {
 			hint = "Esc close"
@@ -435,11 +435,11 @@ func (v *TaskViewer) hint() string {
 				hint = "h history · " + hint
 			}
 		} else if len(history) > 0 {
-			hint = "↑/↓ select · Enter · h history\ns stop · r approval · Esc close"
+			hint = widgets.ReplaceIcons("↑/↓ select · Enter · h history\ns stop · r approval · Esc close")
 		}
 	}
 	if v.detail {
-		hint = "↑/↓ scroll · PgUp/PgDown\ns stop · r approval · Esc back"
+		hint = widgets.ReplaceIcons("↑/↓ scroll · PgUp/PgDown\ns stop · r approval · Esc back")
 	}
 	if item, ok := v.live(v.selected); ok && !item.Recorded && item.CanContinue && (item.Status == task.StatusFailed || item.Status == task.StatusCompleted) {
 		label := "c ask main to continue"
@@ -453,7 +453,7 @@ func (v *TaskViewer) hint() string {
 		hint = strings.ReplaceAll(hint, "r approval · ", "")
 	}
 	if v.confirm {
-		hint = "←/→ choose · Enter confirm\nEsc back"
+		hint = widgets.ReplaceIcons("←/→ choose · Enter confirm\nEsc back")
 	}
 	return ansi.Wrap(hint, max(1, v.width-1), " ")
 }

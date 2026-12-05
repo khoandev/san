@@ -110,7 +110,7 @@ func NewSkillSelector(reg *coreskill.Registry) SkillSelector {
 			},
 			noun:        "skills",
 			placeholder: "Type to filter skills...",
-			hints:       []string{"↑/↓ navigate", "Enter cycle state", "←/→/Tab switch tab", "Esc close"},
+			hints:       []string{widgets.ReplaceIcons("↑/↓ navigate"), "Enter cycle state", widgets.ReplaceIcons("←/→/Tab switch tab"), "Esc close"},
 			matchesTab:  skillMatchesTab,
 			searchKeys:  func(sk skillItem) []string { return []string{sk.FullName(), sk.Name, sk.Description} },
 			nav:         widgets.ListNav{MaxVisible: 10},
@@ -255,13 +255,13 @@ func (s *SkillSelector) renderItemList(sb *strings.Builder, panel widgets.Panel)
 		var statusStyle lipgloss.Style
 		switch sk.State {
 		case coreskill.StateActive:
-			statusIcon = "●"
+			statusIcon = widgets.ReplaceIcons("●")
 			statusStyle = widgets.SelectorStatusConnected()
 		case coreskill.StateEnable:
-			statusIcon = "◐"
+			statusIcon = widgets.ReplaceIcons("◐")
 			statusStyle = lipgloss.NewStyle().Foreground(widgets.CurrentTheme.Warning)
 		default:
-			statusIcon = "○"
+			statusIcon = widgets.ReplaceIcons("○")
 			statusStyle = widgets.SelectorStatusNone()
 		}
 

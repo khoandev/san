@@ -363,10 +363,10 @@ func (m *MemorySelector) Render() string {
 		}
 	}
 	if m.err != nil {
-		b.WriteString("\n" + memoryWarnStyle.Width(w).Render("⚠ "+m.err.Error()) + "\n")
+		b.WriteString("\n" + memoryWarnStyle.Width(w).Render(widgets.ReplaceIcons("⚠ ")+m.err.Error()) + "\n")
 	}
 
-	hint := widgets.HintLine(keycap("↑↓")+" navigate", keycap("enter")+" open", keycap("esc")+" close")
+	hint := widgets.HintLine(keycap(widgets.ReplaceIcons("↑↓"))+" navigate", keycap("enter")+" open", keycap("esc")+" close")
 	switch {
 	case m.editingDir:
 		hint = widgets.HintLine(keycap("enter")+" save", "empty for the default", keycap("esc")+" cancel")
@@ -376,7 +376,7 @@ func (m *MemorySelector) Render() string {
 			hint = widgets.HintLine(keycap("enter")+" open", keycap("d")+" change dir", keycap("t")+" on/off", keycap("esc")+" close")
 		}
 	}
-	header := apTitleGlyphStyle.Render("✦ ") + apTitleStyle.Render("Memory") + apDescStyle.Render("   what San remembers across sessions")
+	header := apTitleGlyphStyle.Render(widgets.ReplaceIcons("✦ ")) + apTitleStyle.Render("Memory") + apDescStyle.Render("   what San remembers across sessions")
 	return panelFrame(m.width, m.height, w, header, strings.TrimRight(b.String(), "\n"), hint)
 }
 
@@ -664,7 +664,7 @@ func (s *memoryListState) writeMemorySection(sb *strings.Builder, label string, 
 	rulesFiles := system.ListRulesFiles(rulesDir)
 
 	if len(mainFound) > 0 || len(rulesFiles) > 0 {
-		sb.WriteString(memoryFormatBoxLine(fmt.Sprintf(" ● %s", label)))
+		sb.WriteString(memoryFormatBoxLine(fmt.Sprintf(widgets.ReplaceIcons(" ● %s"), label)))
 		for _, mf := range mainFound {
 			s.writeMemoryFileLine(sb, mf, isProject)
 		}
@@ -672,7 +672,7 @@ func (s *memoryListState) writeMemorySection(sb *strings.Builder, label string, 
 			s.writeMemoryFileLine(sb, rf, isProject)
 		}
 	} else {
-		sb.WriteString(memoryFormatBoxLine(fmt.Sprintf(" ○ %s (not found)", label)))
+		sb.WriteString(memoryFormatBoxLine(fmt.Sprintf(widgets.ReplaceIcons(" ○ %s (not found)"), label)))
 		sb.WriteString(memoryFormatBoxLine(fmt.Sprintf("   Create: %s", createHint)))
 	}
 	sb.WriteString(memoryFormatBoxLine(""))
@@ -680,10 +680,10 @@ func (s *memoryListState) writeMemorySection(sb *strings.Builder, label string, 
 
 func (s *memoryListState) writeMemoryLocalSection(sb *strings.Builder, localPath string) {
 	if _, err := os.Stat(localPath); err == nil {
-		sb.WriteString(memoryFormatBoxLine(" ● Local (git-ignored)"))
+		sb.WriteString(memoryFormatBoxLine(widgets.ReplaceIcons(" ● Local (git-ignored)")))
 		s.writeMemoryFileLine(sb, localPath, true)
 	} else {
-		sb.WriteString(memoryFormatBoxLine(" ○ Local (not found)"))
+		sb.WriteString(memoryFormatBoxLine(widgets.ReplaceIcons(" ○ Local (not found)")))
 		sb.WriteString(memoryFormatBoxLine("   Create: /init local"))
 	}
 	sb.WriteString(memoryFormatBoxLine(""))
@@ -702,9 +702,9 @@ func (s *memoryListState) writeMemoryFileLine(sb *strings.Builder, path string, 
 
 // writeAutoMemorySection lists the store, keeping the end of its directory in view.
 func writeAutoMemorySection(sb *strings.Builder, cwd string, on bool) {
-	glyph := "○"
+	glyph := widgets.ReplaceIcons("○")
 	if on {
-		glyph = "●"
+		glyph = widgets.ReplaceIcons("●")
 	}
 	sb.WriteString(memoryFormatBoxLine(" " + glyph + " Auto memory (" + onOff(on) + ", " + autoMemorySource(cwd) + ")"))
 	item := autoMemoryItem(cwd)

@@ -141,7 +141,7 @@ func (e agentEnvelope) renderWithIdentity(p RenderContext) string {
 		if subject == "" {
 			subject = e.text()
 		}
-		return renderAgentMessageLine("●", "From", e.from, subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors) + "\n"
+		return renderAgentMessageLine(widgets.ReplaceIcons("●"), "From", e.from, subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors) + "\n"
 	}
 	if e.kind == envelopeTask && e.attributed {
 		identity, found := p.AgentIdentities[e.taskID]
@@ -162,7 +162,7 @@ func (e agentEnvelope) renderWithIdentity(p RenderContext) string {
 func (e agentEnvelope) render(width int, colors map[string]int) string {
 	if e.kind == envelopeGroup {
 		if from, subject, note := e.groupMessageHeading(); from != "" {
-			return renderMemberLine("●", "From", from, subject, width, colors, note) + "\n"
+			return renderMemberLine(widgets.ReplaceIcons("●"), "From", from, subject, width, colors, note) + "\n"
 		}
 	}
 	if e.kind == envelopeTask && e.attributed {
@@ -192,9 +192,9 @@ func (e agentEnvelope) renderFlowNotice(p RenderContext) string {
 	}
 	outcome := statusStyle.Render(status)
 	// Reserve the outcome before optional title and elapsed detail.
-	if width < ansi.StringWidth("● Flow · ")+ansi.StringWidth(outcome) {
-		if ansi.StringWidth("● ")+ansi.StringWidth(outcome) <= width {
-			outcome = body.Render("● ") + outcome
+	if width < ansi.StringWidth(widgets.ReplaceIcons("● Flow · "))+ansi.StringWidth(outcome) {
+		if ansi.StringWidth(widgets.ReplaceIcons("● "))+ansi.StringWidth(outcome) <= width {
+			outcome = body.Render(widgets.ReplaceIcons("● ")) + outcome
 		}
 		return ansi.Truncate(outcome, width, "…") + "\n" + e.renderFlowResult(p)
 	}
@@ -203,7 +203,7 @@ func (e agentEnvelope) renderFlowNotice(p RenderContext) string {
 		elapsed = muted.Render(" · " + (time.Duration(max(int64(0), milliseconds)) * time.Millisecond).Truncate(time.Second).String())
 	}
 	detail := body.Render(" · ") + outcome
-	baseWidth := ansi.StringWidth("● Flow")
+	baseWidth := ansi.StringWidth(widgets.ReplaceIcons("● Flow"))
 	// Reserve genuine diagnostics before optional title and elapsed detail.
 	diagnostic := ""
 	if reason, ok := strings.CutPrefix(strings.TrimSpace(e.text()), "Error: "); ok && e.status != "completed" && e.status != "running" {
@@ -219,7 +219,7 @@ func (e agentEnvelope) renderFlowNotice(p RenderContext) string {
 	}
 	detail += elapsed + diagnostic
 	title := strings.Join(strings.Fields(envelopeAttr(e.tag, "agent-name")), " ")
-	label := body.Render("● ") + widgets.FlowLabel(title)
+	label := body.Render(widgets.ReplaceIcons("● ")) + widgets.FlowLabel(title)
 	label = ansi.Truncate(label, width-ansi.StringWidth(detail), "…")
 	return label + detail + "\n" + e.renderFlowResult(p)
 }

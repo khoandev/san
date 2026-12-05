@@ -25,7 +25,7 @@ func (m *model) autoMemoryStore() system.MemoryStore {
 func memoryLine(entries []chat.MemoryEntry, width int) string {
 	var verbs []string
 	items := map[string][]string{}
-	icon := widgets.MemoryMark
+	icon := widgets.MemoryMark()
 	for _, e := range entries {
 		if e.Verb == "used" || e.Verb == "recalled" {
 			continue

@@ -44,7 +44,7 @@ func newMissionDialog() missionDialog {
 	ta := newChromelessTextarea()
 	ta.Placeholder = "Describe the mission: what should the copilot get done this session?"
 	sp := spinner.New()
-	sp.Spinner = spinner.Spinner{Frames: []string{"●"}, FPS: widgets.LiveDotFPS}
+	sp.Spinner = spinner.Spinner{Frames: []string{widgets.ReplaceIcons("●")}, FPS: widgets.LiveDotFPS}
 	return missionDialog{input: ta, spinner: sp}
 }
 

@@ -1,6 +1,9 @@
 package input
 
-import "github.com/genai-io/san/internal/setting"
+import (
+	"github.com/genai-io/san/internal/app/tui/widgets"
+	"github.com/genai-io/san/internal/setting"
+)
 
 type ReflectionSources struct {
 	// Workspace supplies the current directory and settings after workspace reloads.
@@ -9,7 +12,7 @@ type ReflectionSources struct {
 }
 
 func NewReflectionSelector(sources ReflectionSources) PanelPopup {
-	return newPanelPopup("✦", "Reflection", "memory, skills & recap",
+	return newPanelPopup(widgets.ReplaceIcons("✦"), "Reflection", "memory, skills & recap",
 		&autoMemoryPanel{workspace: sources.Workspace},
 		newAutoSkillPanel(sources.Workspace, sources.Learned),
 		&recapPanel{workspace: sources.Workspace},
