@@ -134,7 +134,7 @@ func TestShellSchemaSentToProviders(t *testing.T) {
 					"foreground by default", "independent next step", "verify readiness",
 					"San exits, not on session changes", "even code 0",
 					"other shell state does not", "Read/Edit/Write", "steps", "later arrays",
-					"prefer five or more commands",
+					"two or more commands", `{"steps":`,
 				} {
 					if !strings.Contains(schema.Description, hint) {
 						t.Errorf("shell guidance lost %q", hint)
