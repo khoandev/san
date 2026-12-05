@@ -88,6 +88,15 @@ func (s *Settings) MacroCommands() bool {
 	return s.data == nil || s.data.MacroCommands == nil || *s.data.MacroCommands
 }
 
+// ContextPruning reports whether old duplicate and failed tool traffic may be
+// trimmed from requests. Opt-out: on unless the user sets "contextPruning":
+// false.
+func (s *Settings) ContextPruning() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data == nil || s.data.ContextPruning == nil || *s.data.ContextPruning
+}
+
 // AutoMemory reports whether agent-written memory is on. Opt-out: on unless
 // "autoMemory": false is set. SAN_DISABLE_AUTO_MEMORY=1 turns it off.
 func (s *Settings) AutoMemory() bool {

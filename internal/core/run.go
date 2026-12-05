@@ -470,6 +470,12 @@ func (a *agent) preInfer(_ context.Context, inf *sdkagent.Inference) error {
 	if inference.AdaptMessages != nil {
 		inf.Messages = inference.AdaptMessages(inf.Messages)
 	}
+	// Prune before request-only context is appended: the native conversation
+	// carries stable turn boundaries and call IDs, while recall inserts are
+	// fresh for this request and must never be trimmed.
+	if inference.PruneMessages != nil {
+		inf.Messages = inference.PruneMessages(inf.Messages)
+	}
 	client, err := inference.ResolveClient(inf.Messages)
 	if err != nil {
 		return fmt.Errorf("reaching the model: %w", err)

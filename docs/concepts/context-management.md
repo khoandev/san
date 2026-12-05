@@ -10,6 +10,35 @@ San keeps the start of each request unchanged when it can, so the provider can r
 
 [Asides](aside.md#context-and-caching) follow these rules whether they reuse the main conversation's prefix or build their own request.
 
+## Pruning without breaking the cache
+
+[`contextprune`](../packages/contextprune.md) trims the request, never the
+history. It removes a duplicate read-only tool output when a later call returns
+the same answer, and replaces the arguments of an old failed call with a short
+marker while keeping the error text. The latest duplicate always survives.
+
+Pruning is deliberately conservative because a changed message invalidates the
+provider's cached prefix from that point forward:
+
+- It runs only at a user-turn boundary, or once mid-turn when the prompt is
+  close to the budget, and no more often than the cooldown.
+- It requires the prompt to be at least half the budget and the removed tokens
+  to be at least half of the tokens after the first changed message. A small
+  saving early in a long prompt is rejected: the cache rewrite would cost more
+  than the tokens saved.
+- The current turn and the newest turns are protected, as are edits, writes,
+  delegated results, skills, tasks, and todos.
+- Decisions stick to call IDs, so a placeholder does not alternate between
+  requests.
+
+[RTK](../guides/configuration.md#rtk) already compresses shell output, Sloppy
+Edit avoids retrying a bad edit payload, and
+[Macro Commands](../guides/configuration.md#macrocommands) reduce the number of
+shell round trips. Pruning only deduplicates shell calls
+that the same read-only classifier would let run without approval, and a macro
+qualifies only when every step is read-only. Failed Sloppy Edit payloads are
+the main target of error purging.
+
 ## Request layout
 
 | Request field | What goes in it |
@@ -44,7 +73,8 @@ The full transcript stays intact. Resume loads only the active messages, adds an
 |---|---|
 | `internal/core/system` and `internal/core/run.go` | Assemble and refresh the system prompt. |
 | Hosts and [`reminder.Queue`](../packages/reminder.md) | Hosts register sources; the queue prepares reminder updates for input. |
-| `internal/core/compact.go` and `internal/runtime/compaction.go` | Trigger compaction and restore context. |
+| `internal/core/compact.go`, `internal/runtime/compaction.go` | Trigger compaction and restore context. |
+| `internal/runtime/contextprune` | Trim request-only duplicate output and old failed arguments under a cache-cost gate. |
 | `internal/session` | Record requests and reconstruct active messages. |
 
-Use the [Inspector](../guides/inspector.md) to check that no-op reloads preserve the prefix, published changes reach the next request, and compact or resume doesn't duplicate unchanged reminders.
+Use the [Inspector](../guides/inspector.md) to check that no-op reloads preserve the prefix, published changes reach the next request, and compact or resume doesn't duplicate unchanged reminders. `contextPruning` is opt-out; turn it off when a stable prefix matters more than the tokens it removes.

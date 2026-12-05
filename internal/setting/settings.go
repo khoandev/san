@@ -116,6 +116,10 @@ type Data struct {
 	// dependency steps. Opt-out: on unless set false. Read via
 	// Settings.MacroCommands().
 	MacroCommands *bool `json:"macroCommands,omitempty"`
+	// ContextPruning trims request-only copies of duplicate and failed tool
+	// traffic before inference. Opt-out: on unless set false. Read via
+	// Settings.ContextPruning().
+	ContextPruning *bool `json:"contextPruning,omitempty"`
 	// ThinkingDisplay selects how the model's reasoning is drawn: "full",
 	// "collapsed", or "hidden" (see the ThinkingDisplay* constants). Empty or
 	// unrecognized resolves to DefaultThinkingDisplay. Read via
@@ -861,6 +865,7 @@ func (s *Data) Clone() *Data {
 	dst.GitBar = clonePtr(s.GitBar)
 	dst.RTK = clonePtr(s.RTK)
 	dst.MacroCommands = clonePtr(s.MacroCommands)
+	dst.ContextPruning = clonePtr(s.ContextPruning)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
 	empty := NewData() // the maps are never nil on a clone

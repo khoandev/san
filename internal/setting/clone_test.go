@@ -39,6 +39,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		GitBar:                  &yes,
 		RTK:                     &yes,
 		MacroCommands:           &no,
+		ContextPruning:          &yes,
 		ThinkingDisplay:         ThinkingDisplayCollapsed,
 		BashPreviewLines:        &three,
 		AgentPreviewLines:       &three,

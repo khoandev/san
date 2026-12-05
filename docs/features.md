@@ -23,6 +23,10 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `User files + project files + local overrides -> bounded reminders`
 
+- [Context pruning](concepts/context-management.md#pruning-without-breaking-the-cache) — Removes duplicate tool output and old failed arguments from the request, not the transcript. It runs near the context limit and checks the saving against the cached prefix it invalidates.
+
+  `Duplicate reads + old errors -> cache-aware request trim`
+
 - [Auto Skill](packages/auto-skill.md) — Turns a reusable workflow into an agent-owned skill. When a skill action is allowed, a `ReviewSkill` request on a completed turn can start a separate review. It cannot edit user-authored skills.
 
   `Completed turn + ReviewSkill -> Aside review -> validated skill change`

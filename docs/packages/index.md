@@ -20,6 +20,7 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [mcp](mcp.md) | External tool servers |
 | [plugin](plugin.md) | Extension installation and loading |
 | [reminder](reminder.md) | Context reminders |
+| [contextprune](contextprune.md) | Request-only duplicate and error pruning |
 | [search](search.md) | Web search backends |
 | [reflect/skill](auto-skill.md) | Auto Skill review and validated changes |
 | [session](session.md) | Session persistence, resume, and fork |
