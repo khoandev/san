@@ -77,6 +77,9 @@ type Data struct {
 	// nil/absent means on. Read via Settings.AutoMemory();
 	// SAN_DISABLE_AUTO_MEMORY overrides it.
 	AutoMemory *bool `json:"autoMemory,omitempty"`
+	// AutoLearn lets Auto Skill save one durable lesson from a completed
+	// review. Opt-out: nil/absent means on. Read via Settings.AutoLearn().
+	AutoLearn *bool `json:"autoLearn,omitempty"`
 	// AutoMemoryDirectory overrides the repository's memory location only in the
 	// main checkout's untracked settings.local.json. Other files round-trip it
 	// but do not control storage (see MemoryStoreFor).
@@ -888,6 +891,7 @@ func (s *Data) Clone() *Data {
 	dst.AllowBypass = clonePtr(s.AllowBypass)
 	dst.AutoUpdate = clonePtr(s.AutoUpdate)
 	dst.AutoMemory = clonePtr(s.AutoMemory)
+	dst.AutoLearn = clonePtr(s.AutoLearn)
 	dst.MemoryUpdate = clonePtr(s.MemoryUpdate)
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.GitBar = clonePtr(s.GitBar)

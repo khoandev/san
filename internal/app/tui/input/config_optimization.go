@@ -42,12 +42,18 @@ type ContextPruningSavedMsg struct {
 	On bool
 }
 
+// AutoLearnSavedMsg is emitted after the lesson-capture switch is persisted.
+type AutoLearnSavedMsg struct {
+	On bool
+}
+
 type optimizationKind int
 
 const (
 	optimizationRTK optimizationKind = iota
 	optimizationMacro
 	optimizationContextPruning
+	optimizationAutoLearn
 )
 
 // optimizationOption is one boolean preference row. on is the working preview;
@@ -68,6 +74,7 @@ func optimizationOptions() []optimizationOption {
 		{section: "TOKEN", label: "RTK", kind: optimizationRTK, desc: "Compress supported shell output through rtk"},
 		{section: "TOKEN", label: "Macro", kind: optimizationMacro, desc: "Batch known shell commands in one call"},
 		{section: "TOKEN", label: "Context", kind: optimizationContextPruning, desc: "Drop duplicate and failed tool output near the context limit"},
+		{section: "LEARNING", label: "Auto Learn", kind: optimizationAutoLearn, desc: "Save one durable lesson from each Auto Skill review"},
 	}
 }
 
@@ -97,6 +104,8 @@ func (p *optimizationPanel) Enter() {
 			p.options[i].saved = p.settings == nil || p.settings.MacroCommands()
 		case optimizationContextPruning:
 			p.options[i].saved = p.settings == nil || p.settings.ContextPruning()
+		case optimizationAutoLearn:
+			p.options[i].saved = p.settings == nil || p.settings.AutoLearn()
 		}
 	}
 	p.resetPreviews()
@@ -169,6 +178,13 @@ func (p *optimizationPanel) apply(opt optimizationOption) (tea.Cmd, bool) {
 		}
 		p.options[p.cursor].saved = opt.on
 		return func() tea.Msg { return ContextPruningSavedMsg{On: opt.on} }, true
+	case optimizationAutoLearn:
+		if err := setting.SaveAutoLearn(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return AutoLearnSavedMsg{On: opt.on} }, true
 	}
 	return nil, false
 }
@@ -198,6 +214,8 @@ func (p *optimizationPanel) Render(width, _ int) string {
 		b.WriteString(appearanceDescStyle.Render("Batching applies to the next shell call. Model restart updates the tool schema."))
 	case optimizationContextPruning:
 		b.WriteString(appearanceDescStyle.Render("Runs only near the context limit and spaces passes, so cached input is rarely rewritten."))
+	case optimizationAutoLearn:
+		b.WriteString(appearanceDescStyle.Render("Lessons go to project memory during an Auto Skill review; skill changes still apply when off."))
 	default:
 		b.WriteString(appearanceDescStyle.Render("RTK (Rust Token Killer) must be on PATH. Applies to the next shell command."))
 	}

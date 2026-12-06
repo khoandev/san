@@ -150,11 +150,14 @@ func TestOptimizationPanelOffPersistsFalse(t *testing.T) {
 func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
 	p := newOptimizationPanel(nil)
 	p.Enter()
-	if len(p.options) != 3 || p.options[1].label != "Macro" || !p.options[1].on {
+	if len(p.options) != 4 || p.options[1].label != "Macro" || !p.options[1].on {
 		t.Fatalf("macro row = %+v, want a second row defaulting on", p.options)
 	}
 	if p.options[2].label != "Context" || !p.options[2].on {
 		t.Fatalf("context row = %+v, want a third row defaulting on", p.options[2])
+	}
+	if p.options[3].label != "Auto Learn" || !p.options[3].on {
+		t.Fatalf("lesson row = %+v, want a fourth row defaulting on", p.options[3])
 	}
 	if p.cursor != 0 || p.Dirty() {
 		t.Fatal("panel should open on RTK with no pending change")
@@ -199,6 +202,42 @@ func TestOptimizationPanelMacroOffPersistsFalse(t *testing.T) {
 	}
 	if data.Macro == nil || *data.Macro {
 		t.Fatalf("persisted macroCommands = %v, want explicit false", data.Macro)
+	}
+}
+
+// Turning lesson capture off writes an explicit false and emits its message.
+func TestOptimizationPanelAutoLearnOffPersistsFalse(t *testing.T) {
+	home := tempHome(t)
+
+	p := newOptimizationPanel(nil)
+	p.Enter()
+	for range 3 {
+		p.HandleKey(tea.KeyPressMsg{Code: tea.KeyDown})
+	}
+	if p.options[p.cursor].label != "Auto Learn" || !p.options[p.cursor].on || p.Dirty() {
+		t.Fatalf("auto learn should open clean and on: %+v", p.options[p.cursor])
+	}
+	p.HandleKey(tea.KeyPressMsg{Code: tea.KeyLeft}) // preview Off
+	cmd, done := p.HandleKey(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if !done || p.err != nil {
+		t.Fatalf("save failed: done=%v err=%v", done, p.err)
+	}
+	if msg, ok := cmd().(AutoLearnSavedMsg); !ok || msg.On {
+		t.Fatalf("got %#v, want AutoLearnSavedMsg{On:false}", cmd())
+	}
+
+	raw, err := os.ReadFile(filepath.Join(home, ".config", "san", "settings.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var data struct {
+		AutoLearn *bool `json:"autoLearn"`
+	}
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data.AutoLearn == nil || *data.AutoLearn {
+		t.Fatalf("persisted autoLearn = %v, want explicit false", data.AutoLearn)
 	}
 }
 

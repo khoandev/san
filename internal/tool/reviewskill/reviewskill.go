@@ -19,6 +19,7 @@ type Capabilities struct {
 	CreateSkills bool // the review may create new skills
 	UpdateSkills bool // the review may refine existing skills
 	DeleteSkills bool // the review may retire existing skills
+	Lessons      bool // the review may save a durable lesson
 }
 
 // Active reports whether any review capability is enabled.
@@ -38,12 +39,19 @@ func Schema(caps Capabilities) core.ToolSchema {
 	if caps.UpdateSkills || caps.DeleteSkills {
 		reasons = append(reasons, "- an existing skill you used this turn proved wrong, incomplete, or no longer useful")
 	}
+	if caps.Lessons {
+		reasons = append(reasons, "- a durable lesson about what failed or worked, and why, even when no skill should change")
+	}
 
+	review := "The background reviewer decides whether to change any skills; this tool does not edit them."
+	if caps.Lessons {
+		review = "The background reviewer decides whether to change any skills or capture a lesson; this tool does not edit them. " +
+			"A durable lesson about what failed or worked, and why, is worth a call even when no skill should change."
+	}
 	desc := description + "\n\n" +
 		"Call this near the end of the turn, only if you found something worth acting on for future sessions:\n" +
 		strings.Join(reasons, "\n") + "\n\n" +
-		"The background reviewer decides whether to change any skills or capture a lesson; this tool does not edit them. " +
-		"A durable lesson about what failed or worked, and why, is worth a call even when no skill should change. " +
+		review + " " +
 		"Auto Skill review does not restrict user-requested skill authoring. Facts about the user or project belong in memory, not skills. " +
 		"Do not call for routine work, one-off task state, transient errors, or environment-specific noise. Most turns do not need a review."
 
@@ -76,6 +84,7 @@ func (t *ReviewSkillTool) Schema() core.ToolSchema {
 		CreateSkills: true,
 		UpdateSkills: true,
 		DeleteSkills: true,
+		Lessons:      true,
 	})
 }
 

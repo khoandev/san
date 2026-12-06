@@ -116,6 +116,14 @@ func (s *Settings) AutoMemory() bool {
 	return s.data == nil || s.data.AutoMemory == nil || *s.data.AutoMemory
 }
 
+// AutoLearn reports whether Auto Skill may save one durable lesson from a
+// completed review. Opt-out: on unless "autoLearn": false is set.
+func (s *Settings) AutoLearn() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data == nil || s.data.AutoLearn == nil || *s.data.AutoLearn
+}
+
 // AutoMemoryDisabledByEnv reports whether SAN_DISABLE_AUTO_MEMORY forces auto
 // memory off.
 func AutoMemoryDisabledByEnv() bool {
