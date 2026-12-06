@@ -895,31 +895,11 @@ func UnrecoverableReason(toolName string, args map[string]any) string {
 	return ""
 }
 
-// unixShellCommandArg extracts the command of a Bash or Fish call, the two
-// tools the Bash-based command analysis speaks for.
-func unixShellCommandArg(toolName string, args map[string]any) (string, bool) {
-	if !isUnixShellTool(toolName) {
-		return "", false
-	}
-	cmd, ok := args["command"].(string)
-	return cmd, ok
-}
-
 // isUnixShellTool reports whether name is a shell tool whose command the
 // Bash-based analysis can inspect: Bash (also zsh) or Fish. PowerShell has its
 // own parser.
 func isUnixShellTool(name string) bool {
 	return name == "Bash" || name == "Fish"
-}
-
-// shellCommandArg extracts the command of a call to the shell tool named
-// shell (Bash, Fish or PowerShell).
-func shellCommandArg(shell, toolName string, args map[string]any) (string, bool) {
-	if toolName != shell {
-		return "", false
-	}
-	cmd, ok := args["command"].(string)
-	return cmd, ok
 }
 
 // MatchRule checks if a rule matches a pattern.

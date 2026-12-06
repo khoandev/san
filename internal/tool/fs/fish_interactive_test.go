@@ -22,12 +22,12 @@ func fishCommand(t *testing.T, script string) *exec.Cmd {
 // must reach the read builtin.
 func TestFishAnswersInteractivePrompt(t *testing.T) {
 	for _, tc := range []struct {
-		name     string
-		command  string
-		respond  fakeResponder
-		want     string
-		answers  int
-		secrets  int
+		name    string
+		command string
+		respond fakeResponder
+		want    string
+		answers int
+		secrets int
 	}{
 		{
 			name:    "ordinary",
