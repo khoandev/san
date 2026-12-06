@@ -52,6 +52,17 @@ Update runs in the background and does not edit project instruction files or fee
 
 San validates the batch before writing, then commits in steps rather than as one transaction. It rechecks the index and uncommitted note evidence before each step to catch stale proposals, but these are best-effort checks, not a lock against external writers. Earlier commits survive a later failure. If a new note was saved but indexing failed, San leaves the note intact; if an edit or removal fails after changing the index, San tries to restore the index without overwriting an intervening change. An `(update incomplete)` notice reports what was saved or what could not be restored. Check the live files and repair `MEMORY.md` as needed before retrying. Forget does not erase old replies or Inspector records. Recall itself never writes.
 
+Every note write, index edit, and Auto Skill lesson redacts credential-shaped text before it reaches disk. The guard is deliberate: memory is replayed into later prompts, so an accidentally captured token would otherwise reach every provider on every later turn.
+
+## Lessons from Auto Skill
+
+When [Auto Skill](../packages/auto-skill.md) reviews a completed turn, it may include one durable lesson with its skill decision. San writes lessons to `learned.md` in the same project memory directory, with `type: feedback` frontmatter and an ordinary `MEMORY.md` entry. Recall, lookups, and forget treat it like any other note.
+
+- Lessons are newest-first, deduplicated by normalized text, and capped at 100 bullets of at most 1,000 bytes each. Oldest bullets drop first when the note reaches its size limit.
+- A lesson is one line about what failed or worked and why it should guide later work. Control characters, angle brackets, backticks, and repeated tildes are removed so the bullet cannot break the reminder block that carries it.
+- The write happens only during an Auto Skill review, so it costs no additional model call. It does not change the active session's request prefix; later recall supplies the note when relevant.
+- `learned.md` is not reserved: Update may refine or forget it like another note, which is how stale lessons leave the store.
+
 ## Example Aside requests
 
 These SDK-level examples are based on isolated project runs and use the current message layout. Paths are shortened. Inspector shows the actual requests, including full tool schemas.

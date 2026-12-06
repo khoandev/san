@@ -27,9 +27,9 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `Duplicate reads + old errors -> cache-aware request trim`
 
-- [Auto Skill](packages/auto-skill.md) — Turns a reusable workflow into an agent-owned skill. When a skill action is allowed, a `ReviewSkill` request on a completed turn can start a separate review. It cannot edit user-authored skills.
+- [Auto Skill](packages/auto-skill.md) — Turns a reusable workflow into an agent-owned skill and captures one durable lesson in project memory. When a skill action is allowed, a `ReviewSkill` request on a completed turn can start a separate review. It cannot edit user-authored skills, and generated changes are redacted for credentials.
 
-  `Completed turn + ReviewSkill -> Aside review -> validated skill change`
+  `Completed turn + ReviewSkill -> Aside review -> validated skill and lesson`
 
 ## Agent and session collaboration
 
