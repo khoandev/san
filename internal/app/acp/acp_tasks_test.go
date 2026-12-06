@@ -89,7 +89,7 @@ func TestACPBackgroundDenied(t *testing.T) {
 	for _, choice := range []string{"reject_once", "unoffered"} {
 		t.Run(choice, func(t *testing.T) {
 			shell := shellTool(t)
-			f := newACPFixture(t, aitest.New(aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("denied")), func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
+			f := newACPFixture(t, aitest.New(aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60; mkdir out","execution_mode":"background_service"}`}), aitest.Says("denied")), func(context.Context, protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
 				return acpChoice(choice), nil
 			})
 			id := f.session(t, t.TempDir())
@@ -160,7 +160,7 @@ func TestACPBackgroundCancelAndDisconnect(t *testing.T) {
 			var approvals, stops atomic.Int32
 			shell := shellTool(t)
 			driver := aitest.New(
-				aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60","execution_mode":"background_service"}`}), aitest.Says("launched"),
+				aitest.Asks(ai.ToolCall{ID: "launch", Name: shell.Kind.ToolName(), Input: `{"command":"sleep 60; mkdir out","execution_mode":"background_service"}`}), aitest.Says("launched"),
 				func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 					return aitest.Asks(ai.ToolCall{ID: "stop", Name: "TaskStop", Input: fmt.Sprintf(`{"task_id":%q}`, id)})(ctx, req)
 				}, aitest.Says("stopped"),

@@ -80,7 +80,7 @@ func TestBackgroundAgentShowsDeniedToolBeforeNextInferenceEnds(t *testing.T) {
 		}
 	}
 	driver := aitest.New(aitest.Asks(ai.ToolCall{
-		ID: "denied-read", Name: shell.Kind.ToolName(), Input: `{"command":"python3 read.py"}`,
+		ID: "denied-read", Name: shell.Kind.ToolName(), Input: `{"command":"mkdir out"}`,
 	}), blocked)
 	executor := newIntegrationExecutor(t, driverProvider{&testutil.FakeProvider{}, driver}, t.TempDir(), "fake-model", nil)
 	worker, err := executor.RunBackground(tool.AgentExecRequest{Mode: "explore", Description: "Review source", Prompt: "Read the source"})

@@ -73,6 +73,9 @@ func TestEditDenyUsesPayloadTarget(t *testing.T) {
 	}
 }
 
+// The classifier is oh-my-pi's: a command is read-only unless it matches a
+// destructive pattern. Everything else runs without a prompt, including code
+// runners and redirections written in a form the patterns do not name.
 func TestIsReadOnlyBashCommand(t *testing.T) {
 	readOnly := []string{
 		"rg -n pattern ./src",
@@ -89,9 +92,34 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		"git log --oneline -20",
 		"git diff --stat && git status",
 		"git show --stat HEAD",
+		"git ls-files",
 		"which rg",
-		"rg foo 2>/dev/null",
 		"stat -f%z go.sum",
+		"echo hi",
+		"sha256sum go.sum",
+		"base64 -d secrets.b64",
+		// Fail-open: nothing names these as destructive, so they are reads.
+		"mytool --help",
+		"npm ls",
+		"npm --version",
+		"node --version",
+		"python3 -V",
+		"python -c 'print(1)'",
+		"gofmt -w x.go",
+		"sed -i s/a/b/ file.go",
+		"make",
+		"go build ./...",
+		"cargo build",
+		"npm run build",
+		"docker ps",
+		"gh pr list",
+		"xargs ls",
+		"awk 'BEGIN{system(\"id\")}'",
+		"echo $HOME",
+		"echo \"${PATH}\"",
+		"eval ls",
+		"cat `which rg`",
+		"rg $(cat cmds.txt)",
 	}
 	for _, cmd := range readOnly {
 		if !IsReadOnlyBashCommand(cmd) {
@@ -100,37 +128,62 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 	}
 
 	notReadOnly := []string{
-		"",
 		"rm -rf /tmp/x",
-		"go build ./...",
+		"rmdir x",
+		"mv a b",
+		"cp a b",
+		"mkdir out",
+		"touch f",
+		"chmod 777 f",
+		"chown user f",
+		"chgrp group f",
+		"ln -s a b",
+		"tee out.txt",
+		"truncate -s 0 f",
+		"dd if=/dev/zero of=/dev/sda",
+		"shred f",
+		// Any ">" that is not "<>" or ">>", so /dev/null is not exempt.
+		"ls > files.txt",
+		"cat foo 2>errors.log",
+		"echo hi >> log",
+		"echo hi 2>&1",
 		"npm install",
-		"echo hi",
-		"sed -i s/a/b/ file.go",
+		"npm ci",
+		"yarn add left-pad",
+		"pnpm install",
+		"pip install x",
+		"apt-get install x",
+		"brew install x",
+		"git add .",
 		"git commit -m msg",
 		"git push origin main",
-		"git diff --output=/tmp/diff.txt",
-		"git diff --output /tmp/diff.txt",
-		"git show --output=/tmp/show.txt HEAD",
-		"git log --output=/tmp/log.txt",
-		"git diff --ext-diff",
-		"git diff --textconv",
-		"ls > files.txt",                     // output redirection
-		"cat foo 2>errors.log",               // stderr to a real file
-		"rg $(cat cmds.txt)",                 // command substitution
-		"cat `which rg`",                     // backtick substitution
-		"diff <(sort a) <(sort b)",           // process substitution
-		"find . -name '*.tmp' -delete",       // find write flag
-		"find . -exec rm {} \\;",             // find exec flag
-		"fd -x rm",                           // fd exec flag
-		"rg --pre ./script foo",              // rg preprocessor executes
-		"tree -o out.txt",                    // tree write flag
-		"GIT_EXTERNAL_DIFF=evil git diff",    // env assignment redirects binary
-		"PAGER=evil git log",                 // env assignment redirects binary
-		"export FOO=bar",                     // declaration builtin
-		"eval ls",                            // dangerous builtin
-		"xargs rm < list.txt",                // executes arbitrary command
-		"rg foo && rm -rf /tmp/x",            // mutating tail in chain
-		"timeout 10 sh -c 'rm -rf /tmp/dir'", // wrapper hides shell
+		"git pull",
+		"git merge main",
+		"git rebase main",
+		"git reset --hard",
+		"git checkout -b feat",
+		"git branch -d old",
+		"git branch -D old",
+		"git stash",
+		"git cherry-pick HEAD~1",
+		"git revert HEAD",
+		"git tag v1",
+		"git init",
+		"git clone url",
+		"sudo ls",
+		"su -",
+		"kill 1",
+		"pkill rg",
+		"killall node",
+		"reboot",
+		"shutdown now",
+		"systemctl restart nginx",
+		"service nginx start",
+		"vim x",
+		"nano x",
+		"emacs x",
+		"code .",
+		"subl x",
 	}
 	for _, cmd := range notReadOnly {
 		if IsReadOnlyBashCommand(cmd) {

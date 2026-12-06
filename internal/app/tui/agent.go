@@ -573,6 +573,11 @@ func (m *model) wireReminderProviders() {
 		return m.env.CachedProjectInstructions
 	})
 	m.features.Reminder.Register(reminder.ProviderGroup, group.Roster)
+	// Plan state rides reminders rather than the system prompt: entering or
+	// leaving plan mode then costs no prompt-prefix rebuild, and the approved
+	// plan returns after compaction drops the message that carried it.
+	m.features.Reminder.Register(reminder.ProviderPlanMode, m.planModeReminder)
+	m.features.Reminder.Register(reminder.ProviderPlan, m.planReminder)
 }
 
 const agentStopTimeout = 2 * time.Second
@@ -597,6 +602,9 @@ func (m *model) StopAgentRuntime() error {
 // ResetAgentRuntime stops the agent and clears its conversation and UI state.
 func (m *model) ResetAgentRuntime() error {
 	m.continueReady = false
+	m.setPlan(session.PlanState{})
+	m.planReturnMode = setting.ModeNormal
+	m.planNudged = false
 	m.cancelMemoryInput()
 	m.cancelAutopilot()
 	if err := m.cancelManualCompaction(); err != nil {

@@ -10,6 +10,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/runtime"
+	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
 )
 
@@ -154,6 +155,12 @@ func (m *model) showActiveUserPrompt() tea.Cmd {
 		m.resizeApprovalPanel()
 	case req.Question != nil:
 		m.conv.Modal.Question.ShowFrom(req.Question.Request, m.env.Width, req.Source.Label())
+		if req.Question.Request.Kind == tool.QuestionKindPlan {
+			// A plan belongs in the scrollback: it is longer than a prompt and
+			// the user reads it while deciding. Only the human approves a plan.
+			m.showPlanRequest(req.Question.Request)
+			return nil
+		}
 		// Worker questions require the human; the parent's copilot cannot grant
 		// or invent answers in a different worker's policy scope.
 		if req.Source.AgentID == "" {

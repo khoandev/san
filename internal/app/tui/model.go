@@ -186,6 +186,18 @@ type model struct {
 	// Rebuild captured dependencies at the next turn.
 	agentReloadPending bool
 
+	// plan is the plan under review or approved for this session. It outlives
+	// compaction because it is re-emitted as a reminder. A pointer keeps model
+	// copies (render views) cheap and lock-free, like the atomics above.
+	plan *atomic.Pointer[session.PlanState]
+	// planReturnMode is the mode plan mode returns to when it ends.
+	planReturnMode setting.OperationMode
+	// planToolUsedThisTurn records an AskUserQuestion or SubmitPlan call, so a
+	// plan-mode turn that used one is left alone at turn end.
+	planToolUsedThisTurn bool
+	// planNudged bounds planNudgeCmd to one corrective turn per stretch.
+	planNudged bool
+
 	// turnOpenedBy is the message that started the running turn; messages
 	// that enter mid-turn belong to it.
 	turnOpenedBy string

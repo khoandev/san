@@ -17,10 +17,8 @@ func TestCompoundStatementRedirects(t *testing.T) {
 		"{ cat example.go; } &> review-copy.go",
 		"(cat example.go) &>> review-copy.go",
 		"{ cat example.go; } >| review-copy.go",
-		"(cat example.go) <> review-copy.go",
 		"{ cat example.go; } >& review-copy.go",
 		"cat example.go >| review-copy.go",
-		"cat example.go <> review-copy.go",
 		"cat example.go >& review-copy.go",
 		"cat example.go; > review-copy.go",
 	} {
@@ -41,27 +39,48 @@ func TestCompoundStatementRedirects(t *testing.T) {
 			}
 		})
 	}
+
+	// "<>" is the one output form oh-my-pi's patterns do not name: it is not
+	// ">>" and its ">" follows "<", so the classifier calls it a read.
+	for _, command := range []string{
+		"(cat example.go) <> review-copy.go",
+		"cat example.go <> review-copy.go",
+	} {
+		if !IsReadOnlyBashCommand(command) {
+			t.Errorf("oh-my-pi admits %q; classifier rejected it", command)
+		}
+	}
 }
 
-func TestCompoundStatementReadOnlyRedirects(t *testing.T) {
+func TestStandardOutputStreamsAreNotReadOnly(t *testing.T) {
+	// Unlike San's retired floor, oh-my-pi exempts nothing: writing to
+	// /dev/null or duplicating a descriptor still matches ">".
 	for _, command := range []string{
-		"{ cat example.go; }",
-		"(cat example.go)",
-		"{ (cat example.go); } < example.go",
 		"{ cat example.go; } > /dev/null",
 		"(cat example.go) >> /dev/null",
 		"{ (cat example.go); } 2> /dev/null",
 		"{ { cat example.go; } >> /dev/null; } > /dev/null",
 		"{ cat example.go; } >| /dev/null",
-		"(cat example.go) <> /dev/null",
 		"{ cat example.go; } >& /dev/null",
 		"{ cat example.go; } 2>&1",
 		"(cat example.go) 2>&1-",
 		"cat example.go 2>&-",
 	} {
 		t.Run(command, func(t *testing.T) {
+			if IsReadOnlyBashCommand(command) {
+				t.Fatal("output stream treated as read-only")
+			}
+		})
+	}
+
+	for _, command := range []string{
+		"{ cat example.go; }",
+		"(cat example.go)",
+		"{ (cat example.go); } < example.go",
+	} {
+		t.Run(command, func(t *testing.T) {
 			if !IsReadOnlyBashCommand(command) {
-				t.Fatal("read or safe /dev/null output rejected")
+				t.Fatal("plain read rejected")
 			}
 		})
 	}

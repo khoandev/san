@@ -448,20 +448,32 @@ var dangerousBuiltins = map[string]bool{
 }
 
 var readOnlyGitSubcommands = map[string]bool{
-	"blame":      true,
-	"cat-file":   true,
-	"describe":   true,
-	"diff":       true,
-	"grep":       true,
-	"log":        true,
-	"ls-files":   true,
-	"ls-tree":    true,
-	"merge-base": true,
-	"rev-parse":  true,
-	"shortlog":   true,
-	"show":       true,
-	"show-ref":   true,
-	"status":     true,
+	"blame":         true,
+	"cat-file":      true,
+	"check-attr":    true,
+	"check-ignore":  true,
+	"count-objects": true,
+	"describe":      true,
+	"diff":          true,
+	"diff-files":    true,
+	"diff-index":    true,
+	"diff-tree":     true,
+	"for-each-ref":  true,
+	"grep":          true,
+	"log":           true,
+	"ls-files":      true,
+	"ls-remote":     true,
+	"ls-tree":       true,
+	"merge-base":    true,
+	"name-rev":      true,
+	"rev-list":      true,
+	"rev-parse":     true,
+	"shortlog":      true,
+	"show":          true,
+	"show-ref":      true,
+	"status":        true,
+	"var":           true,
+	"whatchanged":   true,
 }
 
 // checkASTSecurity performs security checks on the parsed AST.
@@ -556,9 +568,31 @@ func isReadOnlyGitCommand(cmd parsedCommand) bool {
 		return isReadOnlyGitBranch(rest)
 	case "remote":
 		return isReadOnlyGitRemote(rest)
+	case "worktree":
+		return len(rest) > 0 && rest[0] == "list"
+	case "submodule":
+		return len(rest) > 0 && (rest[0] == "status" || rest[0] == "summary")
+	case "stash":
+		return len(rest) == 0 || rest[0] == "list" || rest[0] == "show"
+	case "notes":
+		return len(rest) == 0 || rest[0] == "list" || rest[0] == "show"
+	case "config":
+		return isReadOnlyGitConfig(rest)
 	default:
 		return false
 	}
+}
+
+// isReadOnlyGitConfig accepts only the query forms; every other form can write
+// a key, and some keys run commands.
+func isReadOnlyGitConfig(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	if args[0] == "-l" || args[0] == "--list" {
+		return true
+	}
+	return strings.HasPrefix(args[0], "--get")
 }
 
 func isReadOnlyGitSymbolicRef(args []string) bool {
@@ -583,7 +617,14 @@ func isReadOnlyGitSymbolicRef(args []string) bool {
 func hasUnsafeReadOnlyGitFlag(args []string) bool {
 	for _, arg := range args {
 		switch {
-		case arg == "--output", strings.HasPrefix(arg, "--output="), arg == "--ext-diff", arg == "--textconv":
+		case arg == "--output", strings.HasPrefix(arg, "--output="), arg == "--ext-diff", arg == "--textconv",
+			// A pager, exec path, or upload/receive pack names a program git runs.
+			arg == "--pager", strings.HasPrefix(arg, "--pager="),
+			arg == "--exec-path", strings.HasPrefix(arg, "--exec-path="),
+			arg == "--upload-pack", strings.HasPrefix(arg, "--upload-pack="),
+			arg == "--receive-pack", strings.HasPrefix(arg, "--receive-pack="),
+			arg == "--exec", strings.HasPrefix(arg, "--exec="),
+			arg == "--open-files-in-pager", strings.HasPrefix(arg, "--open-files-in-pager="):
 			return true
 		}
 	}

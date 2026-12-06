@@ -110,6 +110,15 @@ type AutopilotProgress struct {
 	CompletedTurns int    `json:"completed_turns"`
 	Status         string `json:"status"`
 }
+
+// PlanState is the plan the user is reviewing or has approved. It is session
+// state, not history: compaction drops the message that carried the plan, and
+// the reminder re-emits this copy.
+type PlanState struct {
+	Title    string `json:"title,omitempty"`
+	Body     string `json:"body"`
+	Approved bool   `json:"approved,omitempty"`
+}
 type GroupHint struct {
 	GroupID  string `json:"group_id"`
 	MemberID string `json:"member_id"`
@@ -124,7 +133,8 @@ type EventState struct {
 	ExecutionCWD      *string            `json:"execution_cwd,omitempty"`
 	GroupHint         *GroupHint         `json:"group_hint,omitempty"`
 	// UserTurns counts submitted user messages that reached a normal turn end.
-	UserTurns *int `json:"user_turns,omitempty"`
+	UserTurns *int       `json:"user_turns,omitempty"`
+	Plan      *PlanState `json:"plan,omitempty"`
 }
 type StatePatch struct {
 	Title             PatchField[string]            `json:"title,omitzero"`
@@ -133,6 +143,7 @@ type StatePatch struct {
 	ExecutionCWD      PatchField[string]            `json:"execution_cwd,omitzero"`
 	GroupHint         PatchField[GroupHint]         `json:"group_hint,omitzero"`
 	UserTurns         PatchField[int]               `json:"user_turns,omitzero"`
+	Plan              PatchField[PlanState]         `json:"plan,omitzero"`
 }
 
 // ParentLink says which session, and optionally which tool call, started this one.

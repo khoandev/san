@@ -18,9 +18,19 @@ type Question struct {
 	MultiSelect bool             `json:"multiSelect"`
 }
 
+// Question kinds. An empty kind is a plain question; a host that does not
+// recognize one still shows the questions and ignores Detail.
+const (
+	// QuestionKindPlan marks a plan-review prompt. Detail carries the plan
+	// markdown for the host to render, and the response decides approval.
+	QuestionKindPlan = "plan"
+)
+
 // QuestionRequest is sent to the TUI to display questions.
 type QuestionRequest struct {
 	ID        string
+	Kind      string
+	Detail    string // host-only body for Kind, never rendered inside the prompt
 	Questions []Question
 }
 

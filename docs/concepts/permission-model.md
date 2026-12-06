@@ -29,12 +29,17 @@ For the Claude-Code-compatible rule syntax see
 | `ModeAutoPilot` | `autopilot` | Edits auto-allow; other gated calls go to the judge unless policy requires a human. |
 | `ModeBypassPermissions` | `YOLO` | Allow everything except deny rules and the circuit breaker. |
 | `ModeDontAsk` | `don't ask` | Coerce `ask` → `deny`; never prompt. |
-| `ModeReadOnly` | `read-only` | Safe tools only; everything else denied. |
+| `ModeReadOnly` | `read-only` | Read-only tools and shell commands that match no oh-my-pi destructive pattern (fail-open); write tools denied. |
 
-The first four make up the user-facing cycle: `cycleModes` steps through
-normal / accept-edits / autopilot, and `cycleModesWithBypass` adds YOLO
-mode. `ModeDontAsk` and `ModeReadOnly` are entered programmatically
-(headless runs, the subagent explore mode), not by cycling.
+The cycle steps through normal / accept-edits / autopilot / read-only, and
+`cycleModesWithBypass` adds YOLO mode last. `ModeDontAsk` is entered
+programmatically (headless runs), not by cycling.
+
+Plan mode is not an operation mode. `/plan` (or `--plan`) switches the session
+to `ModeReadOnly`; a TUI-level plan store, reminder, and `SubmitPlan` tool wrap
+it. Approval returns to the mode the user planned from, and the approved plan
+is re-emitted as a reminder — so it survives compaction and resume without
+rebuilding the system prompt.
 
 The TUI starts in the last-used mode if one was saved, otherwise in
 `permissions.defaultMode` if set, otherwise in YOLO. To start in normal mode,
@@ -98,29 +103,33 @@ that expands at run time (`$VAR`, `$(...)`, `<(...)`, `$((...))`) matches no
 narrow allow rule. Deny rules and the safety checks match by basename and look
 inside substitutions, so neither form slips past them.
 
-Provably read-only shell invocations short-circuit to allow at the
-mode-default step (`setting.IsReadOnlyShellCommand`): every command in the
-chain must be on the read-only list (`rg`, `grep`, `find`, `ls`, read-only
-`git`, …), named without a path, with no output redirection, substitution, or
-env-var prefix. Fish qualifies only for the plain subset it shares with Bash.
+Shell invocations that match no destructive pattern short-circuit to allow at
+the mode-default step (`setting.IsReadOnlyShellCommand`). The classifier is
+oh-my-pi's `isSafeCommand`, ported verbatim from
+`examples/extensions/plan-mode.ts`: a command is read-only unless one of its
+`DESTRUCTIVE_PATTERNS` matches. The list names filesystem writers (`rm`,
+`rmdir`, `mv`, `cp`, `mkdir`, `touch`, `chmod`, `chown`, `chgrp`, `ln`, `tee`,
+`truncate`, `dd`, `shred`), output redirection (`>` unless it is `<>`, and
+`>>`), package mutations, the destructive git verbs, privilege and process
+control, service managers, and editors. It is fail-open, so a command the list
+does not name — a compiler, a build tool, an interpreter, an infrastructure
+CLI, an env-prefixed command — is treated as a read and runs unprompted, in
+every mode. Fish qualifies only for the plain subset it shares with Bash.
 This replaces the retired Grep/Glob tools — search runs through the shell tool
 without approval prompts, in every mode including explore. Deny/ask rules
-and the safety checks still run first and override it. The safety checks
+and the safety checks still run first and override it, and they are what catches
+what the fail-open classifier lets through. The safety checks
 are layered: the circuit breaker (a recursive removal of the filesystem
 root or the home directory, including literal directory changes followed by
 recursive removal of its contents in the same shell scope) holds in every mode,
 bypass included. Confirmation tiers are skipped by `bypassPermissions` mode.
 
-Git global path options (`-C`, `--git-dir`, `--work-tree`) are parsed with their
-operands before classifying the subcommand. Unknown options, configuration and
-executable overrides, unsafe output/helper flags, and `git grep -O`
-(`--open-files-in-pager`, which runs its value) do not qualify as reads.
-`symbolic-ref` is read-only only for a one-ref query with known query flags;
-two-ref writes and deletion are rejected. `reflog` permits the no-argument query
-and explicit `show`, `exists`, or `list` modes, not metadata mutations such as
-`expire`, `delete`, `drop`, or `write`. Use `reflog show` for queries with options.
-These checks live in `bash_ast.go`; `bash_git_options_test.go` and
-`bash_git_mutation_test.go` cover path options and metadata query/write forms.
+The git subcommand table in `bash_ast.go` no longer classifies reads. It backs
+one safety check — a literal `cd` followed by a mutating `git` in the same
+scope, the bare-repository RCE vector — where git global path options (`-C`,
+`--git-dir`, `--work-tree`), unknown options, configuration and executable
+overrides, and `git grep -O` all disqualify a command from the exceptions.
+`bash_git_options_test.go` and `bash_git_mutation_test.go` cover that table.
 
 ## Subagent Permission Resolution
 

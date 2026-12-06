@@ -33,8 +33,8 @@ func TestInteractionPromptDoesNotOverrideHardRejects(t *testing.T) {
 		input       map[string]any
 	}{
 		{name: "deny", mode: PermissionDefault, deny: ToolList{{Name: "Bash"}}, tool: tool.ToolBash, input: map[string]any{"command": "make"}},
-		{name: "constraint", mode: PermissionDefault, allow: ToolList{{Name: "Bash", Pattern: "git diff*"}}, tool: tool.ToolBash, input: map[string]any{"command": "make"}},
-		{name: "read only", mode: PermissionExplore, tool: tool.ToolBash, input: map[string]any{"command": "make"}},
+		{name: "constraint", mode: PermissionDefault, allow: ToolList{{Name: "Bash", Pattern: "git diff*"}}, tool: tool.ToolBash, input: map[string]any{"command": "mkdir out"}},
+		{name: "read only", mode: PermissionExplore, tool: tool.ToolBash, input: map[string]any{"command": "mkdir out"}},
 		{name: "breaker", mode: PermissionBypass, tool: tool.ToolBash, input: map[string]any{"command": "rm -rf /"}},
 		{name: "parent only", mode: PermissionBypass, tool: tool.ToolAgent},
 	} {
@@ -56,11 +56,11 @@ func TestInteractionPromptDecisionAndBypass(t *testing.T) {
 	for _, approved := range []bool{false, true} {
 		calls := 0
 		prompt := func(context.Context, string, map[string]any) (bool, string) { calls++; return approved, "decision" }
-		allowed, reason := subagentPermissionFuncWithPrompt(PermissionDefault, nil, nil, prompt)(context.Background(), tool.ToolBash, map[string]any{"command": "make"})
+		allowed, reason := subagentPermissionFuncWithPrompt(PermissionDefault, nil, nil, prompt)(context.Background(), tool.ToolBash, map[string]any{"command": "mkdir out"})
 		if allowed != approved || reason != "decision" || calls != 1 {
 			t.Fatalf("decision not preserved: %v %q %d", allowed, reason, calls)
 		}
-		allowed, _ = subagentPermissionFuncWithPrompt(PermissionBypass, nil, nil, prompt)(context.Background(), tool.ToolBash, map[string]any{"command": "make"})
+		allowed, _ = subagentPermissionFuncWithPrompt(PermissionBypass, nil, nil, prompt)(context.Background(), tool.ToolBash, map[string]any{"command": "mkdir out"})
 		if !allowed || calls != 1 {
 			t.Fatal("bypass prompted")
 		}

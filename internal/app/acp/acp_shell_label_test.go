@@ -16,7 +16,7 @@ func TestACPShellPermissionTitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	driver := aitest.New(aitest.Asks(ai.ToolCall{ID: "shell", Name: shell.Kind.ToolName(), Input: `{"command":"exit 0"}`}), aitest.Says("done"))
+	driver := aitest.New(aitest.Asks(ai.ToolCall{ID: "shell", Name: shell.Kind.ToolName(), Input: `{"command":"mkdir out"}`}), aitest.Says("done"))
 	requests := 0
 	f := newACPFixture(t, driver, func(_ context.Context, req protocol.RequestPermissionRequest) (protocol.RequestPermissionResponse, error) {
 		requests++

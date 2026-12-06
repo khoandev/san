@@ -414,12 +414,10 @@ func idempotent(name, input string) bool {
 	return true
 }
 
-// readOnlyForPrune classifies a command for pruning, not for approval. The
-// approval classifier sends anything with quoting or operators to review,
-// which under fish would rule out almost every real discovery command. Pruning
-// replays nothing, so quoting and pipes stay acceptable as long as the bash
-// parse still finds only read-only programs and no write redirection; fish
-// chaining words and the operators fish spells differently stay rejected.
+// readOnlyForPrune classifies a command for pruning, not for approval. Pruning
+// replays nothing, so a command only has to match the fail-open read-only
+// classifier; fish chaining words and the operators fish spells differently stay
+// rejected, because the Bash pattern list does not read fish syntax.
 func readOnlyForPrune(name, command string) bool {
 	if name != "Fish" {
 		return setting.IsReadOnlyShellCommand(name, command)

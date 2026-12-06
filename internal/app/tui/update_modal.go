@@ -17,7 +17,11 @@ import (
 
 func (m *model) cycleOperationMode() tea.Cmd {
 	allowBypass := m.features.Setting.AllowBypass()
+	previous := m.env.OperationMode
 	m.env.OperationMode = m.env.OperationMode.NextWithBypass(allowBypass)
+	if m.env.OperationMode == setting.ModeReadOnly {
+		m.planReturnMode = previous
+	}
 	m.modeHintUntil = time.Now().Add(modeHintFor)
 	m.applyOperationMode()
 	m.persistOperationMode()
@@ -36,6 +40,10 @@ func (m *model) cycleOperationMode() tea.Cmd {
 func (m *model) applyOperationMode() {
 	m.env.ApplyModePermissions(m.env.CWD)
 	m.features.Hook.SetPermissionMode(m.env.OperationModeName())
+	// The plan-mode contract is a reminder, so it must be re-rendered here.
+	if m.features.Reminder != nil {
+		m.features.Reminder.RequeueSystemReminders()
+	}
 }
 
 func (m *model) persistOperationMode() {
@@ -96,6 +104,7 @@ func (m *model) handleQuestionResponse(msg chat.QuestionResponseMsg) tea.Cmd {
 	if response == nil || response.RequestID != msg.Request.ID {
 		return nil
 	}
+	m.handlePlanResponse(msg.Request, response)
 	select {
 	case req.Question.Reply <- response:
 	default:

@@ -146,6 +146,11 @@ func (m *model) applyRunOptions(opts setting.RunOptions) error {
 		}
 	}
 
+	// Last, so a resumed session's recorded mode does not overwrite the flag.
+	if opts.Plan {
+		m.enterPlanMode()
+	}
+
 	return nil
 }
 

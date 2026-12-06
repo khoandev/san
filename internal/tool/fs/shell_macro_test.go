@@ -86,12 +86,12 @@ func TestMacroGroupKeepsMutationExclusiveAndReadsTogether(t *testing.T) {
 		t.Fatalf("read-only group = %+v, want one parallel batch", batches)
 	}
 
-	batches = planMacroGroup(tool.ToolBash, []string{"cat a", "go test ./...", "ls", "pwd", "go build ./..."})
+	batches = planMacroGroup(tool.ToolBash, []string{"cat a", "mkdir out", "ls", "pwd", "git commit -m x"})
 	want := []macroBatch{
 		{commands: []string{"cat a"}, parallel: false},
-		{commands: []string{"go test ./..."}},
+		{commands: []string{"mkdir out"}},
 		{commands: []string{"ls", "pwd"}, parallel: true},
-		{commands: []string{"go build ./..."}},
+		{commands: []string{"git commit -m x"}},
 	}
 	if !reflect.DeepEqual(batches, want) {
 		t.Fatalf("batches = %+v, want %+v", batches, want)

@@ -347,6 +347,9 @@ func renderMessageBody(p RenderContext, idx int, isStreaming bool) string {
 		} else if rest, ok := strings.CutPrefix(msg.Content, sideNoticePrefix); ok {
 			question, answer, _ := strings.Cut(rest, "\n\n")
 			sb.WriteString(RenderSideAnswer(question, answer, p.Width, p.MDRenderer))
+		} else if rest, ok := strings.CutPrefix(msg.Content, planNoticePrefix); ok {
+			title, body, _ := strings.Cut(rest, "\n\n")
+			sb.WriteString(RenderPlanNotice(title, body, p.Width, p.MDRenderer))
 		} else {
 			sb.WriteString(RenderSystemMessage(msg.Content))
 		}

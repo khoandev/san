@@ -170,7 +170,10 @@ and TaskOutput/TaskStop, subject to disabled tools and native permission rules.
 - **Input** (`acp_input.go`): clients advertising
   `initialize.clientCapabilities.elicitation.form` get AskUserQuestion choices
   with optional Other text, plus ordinary line-input replies for foreground Unix
-  Bash (including foreground workers), through `elicitation/create`. Background
+  Bash (including foreground workers), through `elicitation/create`. The plan body
+  of a `SubmitPlan` review is prepended to the form prompt, and approving it does
+  not change the session mode: ACP offers only normal and auto-accept, so the
+  read-only plan posture stays on until the client changes mode. Background
   work remains noninteractive. Declined, cancelled or malformed replies supply no
   answer; cancellation and disconnect unblock pending input. This is not a terminal
   UI. Secret prompts decline without a form: masked input and out-of-band credential

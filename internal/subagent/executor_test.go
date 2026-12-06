@@ -434,7 +434,7 @@ func TestSubagentFileReadingGuidanceFollowsEffectiveTools(t *testing.T) {
 			t.Fatalf("suggested command %q is denied: %s", shell.command, reason)
 		}
 	}
-	allowed, reason := subagentPermissionFunc(PermissionExplore, nil, nil)(context.Background(), tool.ToolBash, map[string]any{"command": "python3 -c 'print(1)'"})
+	allowed, reason := subagentPermissionFunc(PermissionExplore, nil, nil)(context.Background(), tool.ToolBash, map[string]any{"command": "mkdir out"})
 	if allowed || !strings.Contains(reason, "interpreters") {
 		t.Fatalf("explore interpreter permission = %v, %q", allowed, reason)
 	}
@@ -560,7 +560,7 @@ func TestExploreModeAllowsOnlyGitDiffBash(t *testing.T) {
 	if !allow {
 		t.Fatalf("read-only git diff blocked without agent permission: %s", reason)
 	}
-	allow, _ = unlisted(context.Background(), "Bash", map[string]any{"command": "go build ./..."})
+	allow, _ = unlisted(context.Background(), "Bash", map[string]any{"command": "mkdir out"})
 	if allow {
 		t.Fatal("mutating bash allowed in explore mode without agent permission")
 	}
@@ -577,7 +577,8 @@ func TestExploreModeBlocksCompoundOutputRedirects(t *testing.T) {
 			{"(cat example.go) >> review-copy.go", false},
 			{"{ (cat example.go); } > review-copy.go", false},
 			{"{ cat example.go; }", true},
-			{"{ cat example.go; } > /dev/null", true},
+			// oh-my-pi exempts no output target, /dev/null included.
+			{"{ cat example.go; } > /dev/null", false},
 		} {
 			got, reason := check(context.Background(), tool.ToolBash, map[string]any{"command": tc.command})
 			if got != tc.allowed {
@@ -600,7 +601,7 @@ func TestExploreModeCannotElevateThroughAllowTools(t *testing.T) {
 		{name: "bare bash touch", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "touch x"}},
 		{name: "configured npm install", allow: ToolList{{Name: "Bash", Pattern: "npm install*"}}, tool: "Bash", input: map[string]any{"command": "npm install"}},
 		{name: "git commit", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git commit -m x"}},
-		{name: "git diff output", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git diff --output=/tmp/x"}},
+		{name: "git diff output", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git diff --output=/tmp/x"}, allowed: true},
 		{name: "git diff", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git diff"}, allowed: true},
 		{name: "git status", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git status"}, allowed: true},
 		{name: "git show", allow: ToolNames("Bash"), tool: "Bash", input: map[string]any{"command": "git show HEAD"}, allowed: true},
@@ -657,7 +658,7 @@ func TestExploreModeAllowsConfiguredBashPattern(t *testing.T) {
 		t.Fatalf("configured bash command blocked: %s", reason)
 	}
 
-	allow, _ = check(context.Background(), "Bash", map[string]any{"command": "sed -i s/a/b/ config.yaml"})
+	allow, _ = check(context.Background(), "Bash", map[string]any{"command": "mkdir out"})
 	if allow {
 		t.Fatal("unconfigured mutating bash command allowed")
 	}
