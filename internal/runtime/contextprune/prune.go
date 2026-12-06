@@ -29,7 +29,7 @@ const (
 	DefaultProtectTurns    = 4
 	DefaultPurgeErrorTurns = 4
 	DefaultMinPromptRatio  = 0.35
-	DefaultHighWaterRatio  = 0.9
+	DefaultHighWaterRatio  = 0.75
 	DefaultMinSavingRatio  = 0.5
 	DefaultCooldownTurns   = 3
 	minSavedTokens         = 200
@@ -92,6 +92,7 @@ type Options struct {
 	MinPromptRatio float64
 	// HighWaterRatio allows one maintenance pass mid-turn when the prompt is
 	// this close to the budget. The turn boundary normally opens the window.
+	// It sits below 1 so a pass can run before compaction claims the history.
 	HighWaterRatio float64
 	// MinSavingRatio is the saving required against the tokens after the first
 	// changed message: the prefix a provider must cache again.
@@ -186,7 +187,10 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message {
 	if !window || float64(prompt) < p.opts.MinPromptRatio*float64(budget) {
 		return out
 	}
-	if p.ran && currentTurn-p.lastRunTurn < p.opts.CooldownTurns {
+	// A high-water pass ignores the cooldown: the prompt is close to compaction,
+	// which costs the whole history, so waiting for the next user turn would
+	// lose more than the cache rewrite.
+	if p.ran && !urgent && currentTurn-p.lastRunTurn < p.opts.CooldownTurns {
 		return out
 	}
 
@@ -281,9 +285,11 @@ func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTu
 	}
 
 	// At high water, dropping an old large result the model can replay buys
-	// room that compaction would otherwise take. The window stays tight: only
-	// replayable tools, only results older than the protected turns, and only
-	// outputs big enough for the marker to pay for itself.
+	// room that compaction would otherwise take. Only replayable tools and
+	// outputs big enough for the marker to pay for itself qualify; of the
+	// protected turns, only the current one stays off limits, because a long
+	// single-task session may keep all of its work inside one user turn.
+	urgentProtectTurns := min(p.opts.ProtectTurns, 1)
 	if urgent {
 		for _, out := range outputs {
 			if out.callID == "" || out.isError || !out.prunable || out.chars < minStaleOutputChars {
@@ -299,7 +305,7 @@ func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTu
 			if !ok || protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) {
 				continue
 			}
-			if protectedAge(currentTurn, out.turn, p.opts.ProtectTurns) {
+			if protectedAge(currentTurn, out.turn, urgentProtectTurns) {
 				continue
 			}
 			pl.outputs[out.callID] = fmt.Sprintf(staleOutput, meta.call.Name)

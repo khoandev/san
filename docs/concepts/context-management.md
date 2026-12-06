@@ -22,15 +22,18 @@ replay it. The latest duplicate always survives.
 Pruning is deliberately conservative because a changed message invalidates the
 provider's cached prefix from that point forward:
 
-- It runs only at a user-turn boundary, or once mid-turn when the prompt is
-  close to the budget, and no more often than the cooldown.
+- It runs only at a user-turn boundary, or mid-turn when the prompt crosses
+  75% of the budget, and no more often than the cooldown. A high-water pass
+  ignores the cooldown so it can still run before compaction.
 - It requires the prompt to be at least 35% of the budget and the removed
   tokens to be at least half of the tokens after the first changed message. A
   small saving early in a long prompt is rejected: the cache rewrite would cost
-  more than the tokens saved. At 90% the ratio check is skipped, because
+  more than the tokens saved. At 75% the ratio check is skipped, because
   compaction there rewrites the whole history and loses more.
 - The current turn and the newest turns are protected, as are edits, writes,
-  delegated results, skills, tasks, and todos.
+  delegated results, skills, tasks, and todos. A high-water pass protects only
+  the current turn: a long single-task session may keep all of its work inside
+  one user turn.
 - Decisions stick to call IDs, so a placeholder does not alternate between
   requests.
 

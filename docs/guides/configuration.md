@@ -235,9 +235,10 @@ Stored history and the transcript are untouched.
 Automatic passes are gated to avoid a cache rewrite that costs more than it
 saves. A pass needs the prompt at or above 35% of the context budget and a
 saving of at least half the tokens after the first changed message, with a
-cooldown of three turns. At 90% of the budget the saving-ratio check is skipped
-and the pass also drops old large outputs, because the alternative there is
-compaction. The current turn and the newest three turns are protected, along
+cooldown of three turns. At 75% of the budget the saving-ratio check and the
+cooldown are skipped, and the pass also drops old large outputs, because the
+alternative there is compaction. A high-water pass protects only the current
+turn; lower passes protect the current turn and the newest three turns, along
 with `Edit`, `Write`, `Agent`, `Skill`, task, todo, and plan results. Shell
 calls are deduplicated and trimmed only when the command is read-only; a
 [macro command](#macrocommands) qualifies only when every step is read-only.

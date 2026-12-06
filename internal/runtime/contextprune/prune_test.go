@@ -348,3 +348,40 @@ func TestDisabledRestoresFullContent(t *testing.T) {
 		t.Fatal("turning pruning off must send the full content again")
 	}
 }
+
+func TestHighWaterTrimsStaleOutputInsideProtectedTurns(t *testing.T) {
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"big.go"}`}),
+		resultMsg("r1", "c1", "Read", bigText(100), false),
+		userMsg("u2", "two"),
+		userMsg("u3", "three"), // current turn; c1 sits two turns back and is protected
+	}
+	opts := DefaultOptions()
+	opts.MinPromptRatio = 0
+	opts.MinSavingRatio = 1 // proves the urgent pass skips the cache ratio
+	out := New(opts).Apply(msgs, 1)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "old Read result") {
+		t.Fatalf("high water kept a stale output inside the protected turns: %q", got)
+	}
+}
+
+func TestHighWaterIgnoresCooldown(t *testing.T) {
+	opts := DefaultOptions()
+	opts.MinPromptRatio = 0
+	pruner := New(opts)
+	// A pass already ran this turn; a normal pass would wait for the cooldown.
+	pruner.ran = true
+	pruner.lastRunTurn = 2
+	msgs := []core.Message{
+		userMsg("u1", "one"),
+		assistantMsg("a1", ai.ToolCall{ID: "c1", Name: "Read", Input: `{"filePath":"big.go"}`}),
+		resultMsg("r1", "c1", "Read", bigText(100), false),
+		userMsg("u2", "two"),
+		userMsg("u3", "three"),
+	}
+	out := pruner.Apply(msgs, 1)
+	if got := out[2].ToolResults()[0].Text(); !strings.Contains(got, "old Read result") {
+		t.Fatalf("cooldown blocked a high-water pass: %q", got)
+	}
+}
