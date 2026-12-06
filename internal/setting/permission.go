@@ -357,7 +357,10 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 		d.Judgeable = true
 		return d
 	case ModeReadOnly:
-		return decide(perm.Reject, "mode", "mode: read-only")
+		// Shell commands that match no destructive pattern already passed in
+		// ModeDefaultForCall; everything else is denied. This is also the
+		// plan-mode gate, so the reason names the way forward.
+		return decide(perm.Reject, "mode", "mode: read-only; no writes (plan mode ends with SubmitPlan)")
 	case ModeDontAsk:
 		return decide(perm.Reject, "mode", "mode: don't ask (auto-deny)")
 	default: // ModeNormal
@@ -365,12 +368,13 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 	}
 }
 
-// ModeDefaultForCall is ModeDefault with the parsed tool input available:
-// a provably read-only Bash invocation (search, listing, git inspection) is
-// treated like a safe tool, so it runs without prompting and stays usable in
-// read-only (explore) mode. Deny/ask rules and confirmation checks run
-// earlier in the pipeline and still override this, except that Bypass
-// Permissions deliberately skips confirmation checks after honoring deny rules.
+// ModeDefaultForCall is ModeDefault with the parsed tool input available: a
+// shell invocation that matches no destructive pattern is treated like a safe
+// tool, so it runs without prompting and stays usable in read-only (explore)
+// mode. The classifier is fail-open (see IsReadOnlyBashCommand). Deny/ask rules
+// and confirmation checks run earlier in the pipeline and still override this,
+// except that Bypass Permissions deliberately skips confirmation checks after
+// honoring deny rules.
 func ModeDefaultForCall(toolName string, args map[string]any, mode OperationMode) PermissionDecision {
 	if commands := ShellCommands(toolName, args); len(commands) > 0 {
 		readOnly := true

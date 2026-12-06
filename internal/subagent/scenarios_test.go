@@ -40,7 +40,7 @@ func TestPermissionScenarios(t *testing.T) {
 		{
 			name: "explore + allow git diff* — compound with mutating tail remains blocked",
 			mode: PermissionExplore, allow: allowGitDiff,
-			tool: "Bash", input: map[string]any{"command": "git diff && npm run build"},
+			tool: "Bash", input: map[string]any{"command": "git diff && git commit -m msg"},
 			want: false, wantMatch: "denied in Explore",
 		},
 		{
@@ -100,7 +100,7 @@ func TestPermissionScenarios(t *testing.T) {
 		{
 			name: "default mode — Bash with no allow_tools collapses Ask → Deny in subagent",
 			mode: PermissionDefault,
-			tool: "Bash", input: map[string]any{"command": "echo hi"},
+			tool: "Bash", input: map[string]any{"command": "npm install"},
 			want: false, wantMatch: "would require approval",
 		},
 		{
@@ -124,7 +124,7 @@ func TestPermissionScenarios(t *testing.T) {
 		{
 			name: "acceptEdits mode — Bash without allow_tools still denied",
 			mode: PermissionAcceptEdits,
-			tool: "Bash", input: map[string]any{"command": "echo hi"},
+			tool: "Bash", input: map[string]any{"command": "npm install"},
 			want: false, wantMatch: "would require approval",
 		},
 		{

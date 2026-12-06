@@ -77,6 +77,9 @@ type SlashCommandEnv struct {
 	// GetGoal reads the autopilot mission the session is currently driving
 	// toward, so bare /goal can report it. Empty when no goal is set.
 	GetGoal func() string
+	// PlanCommand runs /plan: enter plan mode, optionally with the task to
+	// plan, or leave it with /plan off.
+	PlanCommand func(args string) (string, tea.Cmd)
 	// ContextUsage measures what currently occupies the model's context
 	// window. It lives on the model because it reads the live agent session.
 	ContextUsage      func() chat.ContextUsage
@@ -165,6 +168,7 @@ func builtinCommandHandlers() map[string]slashCommandHandler {
 		"config":         (*SlashCommandController).handleConfigCommand, // deprecated; kept out of the catalog
 		"autopilot":      (*SlashCommandController).handleAutopilotCommand,
 		"goal":           (*SlashCommandController).handleGoalCommand,
+		"plan":           (*SlashCommandController).handlePlanCommand,
 		"name":           (*SlashCommandController).handleNameCommand,
 		"group":          (*SlashCommandController).handleGroupCommand,
 		"trust":          (*SlashCommandController).handleTrustCommand,
@@ -581,6 +585,16 @@ func (c *SlashCommandController) handleGoalCommand(_ context.Context, args strin
 	}
 	c.env.Conversation.SetLastAutopilotNote(note)
 	return "", func() tea.Msg { return GoalSetMsg{Goal: goal} }, nil
+}
+
+// handlePlanCommand enters plan mode, optionally starting to plan the given
+// task, and leaves it with "off".
+func (c *SlashCommandController) handlePlanCommand(_ context.Context, args string) (string, tea.Cmd, error) {
+	if c.env.PlanCommand == nil {
+		return "Plan mode is not available in this session.", nil, nil
+	}
+	notice, cmd := c.env.PlanCommand(args)
+	return notice, cmd, nil
 }
 
 // handleNameCommand sets or changes the name of the current conversation

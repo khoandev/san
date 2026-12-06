@@ -523,6 +523,9 @@ func validateEventState(s EventState) error {
 		s.UserTurns != nil && *s.UserTurns < 0 {
 		return invalidEvent("negative completed turns")
 	}
+	if s.Plan != nil && s.Plan.Body == "" {
+		return invalidEvent("empty plan body")
+	}
 	if s.Todos != nil {
 		seen := map[string]bool{}
 		for _, todo := range *s.Todos {

@@ -100,8 +100,14 @@ func (i *acpInput) ask(ctx context.Context, req *tool.QuestionRequest) (*tool.Qu
 		props[key+"_text"] = map[string]any{"type": "string", "title": q.Question + " — Other", "description": "Use only with Other. Do not enter passwords or secrets."}
 		required = append(required, key)
 	}
+	// A plan-review prompt carries the plan in Detail; show it here because ACP
+	// has no scrollback notice to render it above the form.
+	prompt := "Answer the questions. Do not enter passwords or secrets."
+	if req.Kind == tool.QuestionKindPlan && strings.TrimSpace(req.Detail) != "" {
+		prompt = "Review the plan:\n\n" + strings.TrimSpace(req.Detail) + "\n\n" + prompt
+	}
 	fenceCancellation := i.cancellationFence()
-	content, cancelled, err := acpForm(ctx, i.current(), "Answer the questions. Do not enter passwords or secrets.", props, required)
+	content, cancelled, err := acpForm(ctx, i.current(), prompt, props, required)
 	fenceCancellation()
 	if err != nil {
 		return nil, err

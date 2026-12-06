@@ -21,6 +21,10 @@ const (
 	ProviderMemoryRecall = "memory-recall"
 	// ProviderGroup is the roster of the group this session joined.
 	ProviderGroup = "group"
+	// ProviderPlanMode carries the plan-mode working rules while planning.
+	ProviderPlanMode = "plan-mode"
+	// ProviderPlan carries the plan the user approved.
+	ProviderPlan = "plan"
 
 	SourceSessionStart     = "hook-session-start"
 	SourceUserPromptSubmit = "hook-user-prompt-submit"

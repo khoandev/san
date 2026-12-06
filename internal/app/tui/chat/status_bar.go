@@ -421,6 +421,10 @@ func modeIndicator(mode setting.OperationMode, judgeApprovals, judgeEscalations 
 		icon = widgets.ReplaceIcons("⏵⏵")
 		label = " YOLO"
 		clr = widgets.CurrentTheme.Yolo
+	case setting.ModeReadOnly:
+		icon = widgets.ReplaceIcons("▤")
+		label = " read-only"
+		clr = widgets.CurrentTheme.Primary
 	default:
 		return "", ""
 	}

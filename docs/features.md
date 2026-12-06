@@ -124,6 +124,8 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
                            +-- ask   --> approval, or deny if unavailable
   ```
 
+- [Plan mode](operations/cli-startup.md) — Plans before building. `san --plan`, `/plan <task>`, or Shift+Tab enters a mode whose gate rejects every writing tool; the model researches with read tools, asks the user to settle open choices, and submits the finished plan through `SubmitPlan`. The user approves, rejects, or types what to change; approval returns to the previous mode and the approved plan rides a reminder, so compaction and resume keep it without a prompt rebuild.
+
 ## Interaction and inspection
 
 - [Aside](concepts/aside.md) — A focused model call outside the main conversation. See when Auto Memory, Auto Skill, By the Way, AutoPilot, Recap, Suggestion, and Flow Draft run and what they return.

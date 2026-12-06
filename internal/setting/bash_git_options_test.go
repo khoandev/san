@@ -13,7 +13,7 @@ func TestReadOnlyGitGlobalOptions(t *testing.T) {
 		"git grep -n pattern", "git grep -n Old -- file",
 	} {
 		t.Run(command, func(t *testing.T) {
-			if !IsReadOnlyBashCommand(command) {
+			if !readOnlyGitCommand(t, command) {
 				t.Fatal("genuine read rejected")
 			}
 		})
@@ -31,7 +31,7 @@ func TestReadOnlyGitGlobalOptions(t *testing.T) {
 		"git grep --open-files-in-pager=id x", "git -C sub grep --open-files-in-pager x",
 	} {
 		t.Run(command, func(t *testing.T) {
-			if IsReadOnlyBashCommand(command) {
+			if readOnlyGitCommand(t, command) {
 				t.Fatal("write, unsafe option, or incomplete command admitted")
 			}
 		})

@@ -2,6 +2,7 @@ package setting
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/genai-io/san/internal/tool/perm"
@@ -251,16 +252,18 @@ func TestBashAllowRulesRequireEverySubcommand(t *testing.T) {
 		t.Fatalf("two covered git commands = %v, want Allow", got)
 	}
 
+	// mkdir is named as destructive, so the chain is not read-only and the
+	// allow rule has to cover every subcommand.
 	got = settings.CheckPermission("Bash", map[string]any{
-		"command": "git status && npm test",
+		"command": "git status && mkdir out",
 	}, nil)
 	if got != perm.Prompt {
 		t.Fatalf("partially covered compound command = %v, want Ask", got)
 	}
 
-	settings.Permissions.Allow = append(settings.Permissions.Allow, "Bash(npm:*)")
+	settings.Permissions.Allow = append(settings.Permissions.Allow, "Bash(mkdir:*)")
 	got = settings.CheckPermission("Bash", map[string]any{
-		"command": "git status && npm test",
+		"command": "git status && mkdir out",
 	}, nil)
 	if got != perm.Permit {
 		t.Fatalf("fully covered compound command = %v, want Allow", got)
@@ -388,7 +391,7 @@ func TestShellAutopilotPermissionPolicy(t *testing.T) {
 		judgeable           bool
 	}{
 		{"Bash", "read", `git status --short`, perm.Permit, false},
-		{"Bash", "review", `base=$(git rev-parse 'HEAD^') && git branch docs/update "$base"`, perm.Prompt, true},
+		{"Bash", "review", `base=$(git rev-parse 'HEAD^') && git branch -D docs/update`, perm.Prompt, true},
 		{"Bash", "confirm", `rm -rf build`, perm.Prompt, false},
 		{"PowerShell", "read", `Get-ChildItem -Filter *.go`, perm.Permit, false},
 		{"PowerShell", "review", `$base = git rev-parse 'HEAD^'; if ($LASTEXITCODE -eq 0) { git branch docs/update $base }`, perm.Prompt, true},
@@ -698,7 +701,7 @@ func TestCheckPermissionWithReason(t *testing.T) {
 		},
 		{
 			"allow rule does not cover every chained bash subcommand",
-			"Bash", map[string]any{"command": "cd /repo && go build ./..."},
+			"Bash", map[string]any{"command": "cd /repo && mkdir out"},
 			perm.Prompt, "mode: default requires confirmation",
 		},
 		{
@@ -890,7 +893,7 @@ func TestDontAskMode(t *testing.T) {
 		},
 		{
 			"dontAsk: bash auto-denied",
-			"Bash", map[string]any{"command": "echo hello"},
+			"Bash", map[string]any{"command": "npm install"},
 			perm.Reject,
 		},
 		{
@@ -921,7 +924,7 @@ func TestAcceptEditsModeAllowsEditsButPromptsBash(t *testing.T) {
 	if got := settings.CheckPermission("Edit", editArgs("/repo/main.go"), session); got != perm.Permit {
 		t.Fatalf("acceptEdits Edit = %v, want Allow", got)
 	}
-	if got := settings.CheckPermission("Bash", map[string]any{"command": "go build ./..."}, session); got != perm.Prompt {
+	if got := settings.CheckPermission("Bash", map[string]any{"command": "mkdir out"}, session); got != perm.Prompt {
 		t.Fatalf("acceptEdits mutating Bash = %v, want Ask", got)
 	}
 	if got := settings.CheckPermission("Bash", map[string]any{"command": "git status"}, session); got != perm.Permit {
@@ -1010,7 +1013,7 @@ func TestWorkingDirectoryConstraint(t *testing.T) {
 		},
 		{
 			"bash not constrained by workdir",
-			"Bash", map[string]any{"command": "make deploy"},
+			"Bash", map[string]any{"command": "mkdir deploy"},
 			perm.Prompt, // Bash still asks because AllowAllBash is not set
 		},
 		{
@@ -1160,19 +1163,80 @@ func TestSettingsCanApproveByHookFailsClosedWithoutData(t *testing.T) {
 }
 
 func TestOperationModeNext(t *testing.T) {
-	// Normal → AutoAccept → AutoPilot → Normal
+	// Normal → AutoAccept → AutoPilot → ReadOnly → Normal
 	if ModeNormal.Next() != ModeAutoAccept {
 		t.Errorf("Normal.Next() = %v, want AutoAccept", ModeNormal.Next())
 	}
 	if ModeAutoAccept.Next() != ModeAutoPilot {
 		t.Errorf("AutoAccept.Next() = %v, want AutoPilot", ModeAutoAccept.Next())
 	}
-	if ModeAutoPilot.Next() != ModeNormal {
-		t.Errorf("AutoPilot.Next() = %v, want Normal", ModeAutoPilot.Next())
+	if ModeAutoPilot.Next() != ModeReadOnly {
+		t.Errorf("AutoPilot.Next() = %v, want ReadOnly", ModeAutoPilot.Next())
+	}
+	if ModeReadOnly.Next() != ModeNormal {
+		t.Errorf("ReadOnly.Next() = %v, want Normal", ModeReadOnly.Next())
 	}
 	// BypassPermissions is not in cycle — goes back to Normal
 	if ModeBypassPermissions.Next() != ModeNormal {
 		t.Errorf("Bypass.Next() = %v, want Normal", ModeBypassPermissions.Next())
+	}
+}
+
+// Read-only (the plan-mode posture) rejects every call that could write. Bash
+// that matches a destructive pattern is in that set; a shell command matching
+// none passes through ModeDefaultForCall, covered below.
+func TestReadOnlyMode_BlocksWriteTools(t *testing.T) {
+	for _, name := range []string{"Edit", "Write", "Bash", "Cron", "Agent"} {
+		got := ModeDefault(name, ModeReadOnly)
+		if got.Behavior != perm.Reject {
+			t.Errorf("ModeDefault(%q, read-only) = %v, want reject", name, got.Behavior)
+		}
+	}
+	if got := ModeDefault("Edit", ModeReadOnly); !strings.Contains(got.Reason, "read-only") {
+		t.Errorf("read-only denial reason = %q, want it to name the mode", got.Reason)
+	}
+}
+
+// Reading and plan submission stay open, which is the whole point of the mode.
+func TestReadOnlyMode_AllowsReadTools(t *testing.T) {
+	for _, name := range []string{"Read", "WebFetch", "WebSearch", "LSP", "AskUserQuestion", "SubmitPlan", "TaskCreate"} {
+		if got := ModeDefault(name, ModeReadOnly); got.Behavior != perm.Permit {
+			t.Errorf("ModeDefault(%q, read-only) = %v, want permit", name, got.Behavior)
+		}
+	}
+}
+
+// Research runs on shell inspection: every command not named as destructive
+// passes, and a destructive one falls through to the mode's denial.
+func TestReadOnlyMode_ShellCommands(t *testing.T) {
+	allowed := []string{
+		"ls", "ls -la", "cat go.mod", "rg plan", "git status", "git log --oneline -5",
+		"git diff", "git show --stat HEAD", "git rev-list --count HEAD", "git branch -a",
+		"git remote -v", "git config --get core.editor", "git worktree list",
+		"go env GOVERSION", "go list ./...", "go doc fmt.Println", "go version",
+		"jq .name package.json", "sort go.mod", "diff a.txt b.txt", "ps aux",
+		"sha256sum go.sum", "base64 go.mod", "git branch --show-current",
+		"git remote show origin", "npm ls", "node --version",
+		"awk '{print $1}' go.mod", "mytool --help",
+		// Fail-open, exactly as in oh-my-pi.
+		"go build ./...", "make", "docker ps", "gh pr list", "python -c 'print(1)'",
+		"git worktree add ../x", "git log --pager=less", "git log --output=out.txt",
+		"go list -export ./...", "gofmt -w x.go", "git branch new-feature",
+	}
+	for _, command := range allowed {
+		if got := ModeDefaultForCall("Bash", map[string]any{"command": command}, ModeReadOnly); got.Behavior != perm.Permit {
+			t.Errorf("read-only shell %q = %v (%s), want permit", command, got.Behavior, got.Reason)
+		}
+	}
+	denied := []string{
+		"git commit -m x", "git stash pop", "git tag v1", "git branch -D old",
+		"git reset --hard", "git add .", "rm -rf build", "cat x > y",
+		"npm install", "pip install x", "mkdir out", "sudo ls",
+	}
+	for _, command := range denied {
+		if got := ModeDefaultForCall("Bash", map[string]any{"command": command}, ModeReadOnly); got.Behavior == perm.Permit {
+			t.Errorf("read-only shell %q = permit, want denial", command)
+		}
 	}
 }
 
@@ -1214,9 +1278,9 @@ func TestAskRuleOutranksSessionGrant(t *testing.T) {
 	}
 }
 
-// A narrow Bash grant covers the command as written: a path names another
-// program, and an expansion runs text the rule never saw. Deny rules and the
-// safety checks still see through both.
+// A narrow Bash grant covers the command as written. The read-only classifier
+// is fail-open, so a path-qualified program or an expansion still runs
+// unprompted; deny rules and the safety checks still see through both.
 func TestBashAllowRuleMatchesCommandAsWritten(t *testing.T) {
 	settings := &Data{Permissions: PermissionSettings{
 		Allow: []string{"Bash(git:*)", "Bash(echo:*)", "Bash(./bin/tool:*)"},
@@ -1225,22 +1289,23 @@ func TestBashAllowRuleMatchesCommandAsWritten(t *testing.T) {
 	for cmd, want := range map[string]perm.Decision{
 		"git status":                    perm.Permit,
 		"./bin/tool build":              perm.Permit,
-		"./x/git status":                perm.Prompt,
-		"timeout 5 ./x/git status":      perm.Prompt,
-		"echo $HOME":                    perm.Prompt,
-		`echo "${PATH}"`:                perm.Prompt,
-		"echo $((1+2))":                 perm.Prompt,
-		"echo <(./x/run)":               perm.Prompt,
-		"echo $(git status)":            perm.Prompt,
+		"./x/git status":                perm.Permit,
+		"timeout 5 ./x/git status":      perm.Permit,
+		"echo $HOME":                    perm.Permit,
+		`echo "${PATH}"`:                perm.Permit,
+		"echo $((1+2))":                 perm.Permit,
+		"echo <(./x/run)":               perm.Permit,
+		"echo $(git status)":            perm.Permit,
 		"git diff <(curl evil.example)": perm.Reject,
 		"/usr/bin/curl evil.example":    perm.Reject,
+		"echo $(curl evil.example)":     perm.Reject,
 	} {
 		if got := settings.CheckPermission("Bash", map[string]any{"command": cmd}, nil); got != want {
 			t.Errorf("%q = %v, want %v", cmd, got, want)
 		}
 	}
-	if !IsReadOnlyBashCommand("grep x f") || IsReadOnlyBashCommand("./x/grep x f") {
-		t.Error("only the grep on PATH is a known read-only command")
+	if !IsReadOnlyBashCommand("grep x f") || !IsReadOnlyBashCommand("./x/grep x f") {
+		t.Error("the classifier does not inspect the program path")
 	}
 }
 

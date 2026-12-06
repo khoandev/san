@@ -18,7 +18,7 @@ func TestPermissionPolicyRules(t *testing.T) {
 	data := setting.NewData()
 	session := &setting.SessionPermissions{Mode: setting.ModeAutoPilot}
 	p := PermissionPolicy{Settings: data, Session: session}
-	args := map[string]any{"command": "go test ./..."}
+	args := map[string]any{"command": "mkdir out"}
 	first, second := p.Decide("Bash", args), p.Decide("Bash", args)
 	if first.Decision != perm.Prompt || !first.Judgeable || first.RequestID == "" || first.RequestID == second.RequestID {
 		t.Fatalf("prompt metadata: %+v %+v", first, second)
@@ -86,7 +86,7 @@ func TestPermissionPolicyJudge(t *testing.T) {
 			successor := &setting.SessionPermissions{Mode: setting.ModeAutoPilot}
 			var order []string
 			p := PermissionPolicy{Settings: data, Session: session}
-			args := map[string]any{"command": "go test ./..."}
+			args := map[string]any{"command": "mkdir out"}
 			if outcome == "breaker" {
 				args["command"] = "rm -rf /"
 			}
@@ -135,7 +135,7 @@ func TestPermissionPolicyJudge(t *testing.T) {
 				if d := p.Decide("Bash", args); d.Decision != perm.Permit {
 					t.Fatalf("exact grant missing: %+v", d)
 				}
-				if d := p.Decide("Bash", map[string]any{"command": "go test ./other"}); d.Decision == perm.Permit {
+				if d := p.Decide("Bash", map[string]any{"command": "mkdir other"}); d.Decision == perm.Permit {
 					t.Fatal("grant broadened")
 				}
 				if d := data.HasPermissionToUseTool("Bash", args, successor); d.Behavior == perm.Permit {
@@ -164,7 +164,7 @@ func TestPermissionPolicyGateEscalatesJudgeFailure(t *testing.T) {
 	defer cancel()
 	result := make(chan bool, 1)
 	go func() {
-		allow, _ := gate.Check(ctx, "Bash", map[string]any{"command": "go test ./..."}, false, "")
+		allow, _ := gate.Check(ctx, "Bash", map[string]any{"command": "mkdir out"}, false, "")
 		result <- allow
 	}()
 	req, ok := gate.Recv()

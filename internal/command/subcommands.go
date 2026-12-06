@@ -72,6 +72,9 @@ var builtinSubcommands = map[string][]Info{
 		{Name: "init local", Description: "Create local instructions"},
 		{Name: "init rules", Description: "Create the rules directory"},
 	},
+	"plan": {
+		{Name: "plan off", Description: "Leave plan mode"},
+	},
 }
 
 // matchingSubcommands completes one path segment at a time. A trailing space

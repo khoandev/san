@@ -70,16 +70,22 @@ func TestBashDenyRuleSeesThroughWrappers(t *testing.T) {
 	}
 }
 
-// Unwrapping env must not turn its assignments into a silent read.
-func TestEnvAssignmentIsNotReadOnly(t *testing.T) {
-	for _, cmd := range []string{"env GIT_EXTERNAL_DIFF=evil git diff", "env PAGER=evil git log", "bash -c 'ls'"} {
-		if IsReadOnlyBashCommand(cmd) {
-			t.Errorf("%q classified read-only", cmd)
+// The read-only classifier is fail-open (oh-my-pi), so an env prefix or a shell
+// wrapper does not change its verdict. The safety tiers run before it and still
+// catch a destructive command inside the wrapper.
+func TestReadOnlyClassifierIsFailOpen(t *testing.T) {
+	for _, cmd := range []string{
+		"env GIT_EXTERNAL_DIFF=evil git diff",
+		"env PAGER=evil git log",
+		"bash -c 'ls'",
+		"env ls",
+		"nice ls",
+	} {
+		if !IsReadOnlyBashCommand(cmd) {
+			t.Errorf("%q classified as a write", cmd)
 		}
 	}
-	for _, cmd := range []string{"env ls", "nice ls"} {
-		if !IsReadOnlyBashCommand(cmd) {
-			t.Errorf("%q should stay read-only", cmd)
-		}
+	if UnrecoverableReason("Bash", map[string]any{"command": "env rm -rf /tmp/x"}) == "" {
+		t.Error("destructive command inside a wrapper escaped the safety tier")
 	}
 }

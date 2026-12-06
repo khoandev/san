@@ -955,6 +955,7 @@ func InheritedPermissionMode(mode setting.OperationMode) PermissionMode {
 	case setting.ModeDontAsk:
 		return PermissionDontAsk
 	case setting.ModeReadOnly:
+		// Read-only and plan mode have no write tools; a child must not gain them.
 		return PermissionExplore
 	default:
 		return PermissionDefault
@@ -1035,10 +1036,10 @@ func subagentPermissionFuncWithPrompt(mode PermissionMode, allowRules, denyRules
 		if allowRules.Allows(name, input) {
 			return true, ""
 		}
-		// A provably read-only Bash command (search, listing, git inspection)
-		// is as safe as the dedicated read-only tools, which also run without
-		// being listed in allow_tools. Checked after deny_tools so agents can
-		// still block Bash outright.
+		// A Bash command that matches no destructive pattern is as safe as the
+		// dedicated read-only tools, which also run without being listed in
+		// allow_tools. The classifier is fail-open. Checked after deny_tools so
+		// agents can still block Bash outright.
 		if tool.IsShellTool(name) {
 			if cmd, ok := input["command"].(string); ok && setting.IsReadOnlyShellCommand(name, cmd) {
 				return true, ""

@@ -14,7 +14,7 @@ import (
 )
 
 func TestDeniedToolActivityPutsReasonBeforeCommand(t *testing.T) {
-	command := "go test " + strings.Repeat("./long/package/path ", 10)
+	command := "mkdir " + strings.Repeat("./long/package/path ", 10)
 	gate := subagentPermissionFunc(PermissionAcceptEdits, nil, nil)
 	allowed, reason := gate(context.Background(), "Bash", map[string]any{"command": command})
 	if allowed || !strings.Contains(reason, "Bash permission denied") || !strings.Contains(reason, "Accept Edits") || !strings.Contains(reason, "allow_tools") {

@@ -75,6 +75,9 @@ var safeTools = func() map[string]bool {
 		"TaskGet":         true,
 		"TaskUpdate":      true,
 		"AskUserQuestion": true,
+		// SubmitPlan is the plan-mode exit: it writes nothing and only asks the
+		// user to approve the plan.
+		"SubmitPlan": true,
 		// ReviewSkill only requests an Auto Skill review; it does not edit skills.
 		"ReviewSkill": true,
 	}

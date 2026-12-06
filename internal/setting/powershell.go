@@ -37,8 +37,8 @@ var powerShellReadOnly = map[string]bool{
 	"get-psdrive": true, "gdr": true,
 }
 
-// powerShellReadOnlyNative are programs judged by the bash read-only
-// classifier, which knows their read-only subcommands and unsafe flags.
+// powerShellReadOnlyNative are programs handed to the Bash read-only
+// classifier, which judges them by its destructive-pattern list.
 var powerShellReadOnlyNative = map[string]bool{"git": true, "git.exe": true, "rg": true, "rg.exe": true}
 
 var (

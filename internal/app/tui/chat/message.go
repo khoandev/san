@@ -637,7 +637,7 @@ func RenderSideAnswer(question, answer string, width int, md *MDRenderer) string
 	if md != nil {
 		answer = renderMarkdownContent(md, answer)
 	}
-	return renderSideExchange(widgets.Icon("○"), question, answer, width)
+	return renderSideExchange(widgets.Icon("○"), "btw", question, answer, width)
 }
 
 // RenderSidePending animates the question marker without a separate status row.
@@ -646,11 +646,30 @@ func RenderSidePending(question string, frame, width int) string {
 	if frame%2 != 0 {
 		circle = widgets.Icon("●")
 	}
-	return renderSideExchange(circle, question, "", width)
+	return renderSideExchange(circle, "btw", question, "", width)
 }
 
-func renderSideExchange(circle, question, body string, width int) string {
-	mark := sideMarkStyle.Render(circle + " btw · ")
+// planNoticePrefix marks a notice holding a submitted plan,
+// "plan <title>\n\n<body>". The text is the whole record, so a resumed session
+// draws it the same way.
+const planNoticePrefix = "/plan "
+
+// PlanNotice is the notice text recording one plan submission.
+func PlanNotice(title, body string) string {
+	return planNoticePrefix + title + "\n\n" + body
+}
+
+// RenderPlanNotice keeps a submitted plan in the scrollback, where it stays
+// readable while the approval prompt sits below it.
+func RenderPlanNotice(title, body string, width int, md *MDRenderer) string {
+	if md != nil {
+		body = renderMarkdownContent(md, body)
+	}
+	return renderSideExchange(widgets.Icon("▤"), "plan", title, body, width)
+}
+
+func renderSideExchange(circle, label, question, body string, width int) string {
+	mark := sideMarkStyle.Render(circle + " " + label + " · ")
 	indent := strings.Repeat(" ", lipgloss.Width(mark))
 	var out strings.Builder
 	// Leave the last terminal column free for scrollback resizing.

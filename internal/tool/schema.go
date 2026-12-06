@@ -26,6 +26,7 @@ const (
 	ToolTaskUpdate      = "TaskUpdate"
 	ToolCron            = "Cron"
 	ToolAskUserQuestion = "AskUserQuestion"
+	ToolSubmitPlan      = "SubmitPlan"
 
 	ToolReviewSkill = core.ReviewSkillToolName
 )
@@ -70,6 +71,7 @@ type SchemaOptions struct {
 // Fish, and PowerShell share a slot; whichever the platform lacks is skipped.
 var builtinToolOrder = []string{
 	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolFish, ToolPowerShell, ToolAskUserQuestion,
+	ToolSubmitPlan,
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,
 	ToolTaskCreate, ToolTaskGet, ToolTaskUpdate,

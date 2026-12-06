@@ -95,8 +95,8 @@ func TestNativeZshPermissionPolicy(t *testing.T) {
 			if d.Behavior != perm.Prompt || !d.Judgeable {
 				t.Fatalf("expected Autopilot review, got %+v", d)
 			}
-			if IsReadOnlyBashCommand(command) || settings.CanApproveByHook("Bash", args, session) {
-				t.Fatal("read-only or hook grant bypassed review")
+			if settings.CanApproveByHook("Bash", args, session) {
+				t.Fatal("hook grant bypassed review")
 			}
 			if d := settings.HasPermissionToUseTool("Bash", args, &SessionPermissions{Mode: ModeNormal}); d.Behavior != perm.Prompt || d.Judgeable {
 				t.Fatalf("expected human review outside Autopilot, got %+v", d)

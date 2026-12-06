@@ -3,6 +3,7 @@ package setting
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -248,102 +249,59 @@ func matchesAnyPattern(normalized string, patterns []string) bool {
 	return false
 }
 
-// readOnlyBashCommands are commands that only inspect files or system state.
-// A Bash invocation passes IsReadOnlyBashCommand when every command in the
-// chain is on this list (or is a read-only git command), subject to the
-// structural guards below. Such invocations are treated like the dedicated
-// read-only tools: auto-permitted in every mode, including read-only/explore.
-var readOnlyBashCommands = map[string]bool{
-	"rg":       true,
-	"grep":     true,
-	"egrep":    true,
-	"fgrep":    true,
-	"find":     true,
-	"fd":       true,
-	"ls":       true,
-	"tree":     true,
-	"cat":      true,
-	"head":     true,
-	"tail":     true,
-	"wc":       true,
-	"stat":     true,
-	"file":     true,
-	"du":       true,
-	"which":    true,
-	"pwd":      true,
-	"cd":       true,
-	"basename": true,
-	"dirname":  true,
-	"realpath": true,
-	"readlink": true,
+// readOnlyDestructivePatterns is oh-my-pi's DESTRUCTIVE_PATTERNS, ported
+// verbatim from packages/coding-agent/examples/extensions/plan-mode.ts. A shell
+// command is read-only unless one of these patterns matches it: the classifier
+// is fail-open, exactly as in oh-my-pi, so a command nobody anticipated still
+// counts as a read. oh-my-pi's SAFE_COMMANDS list is not ported because it can
+// never change the verdict — a command on it passes only by not matching this
+// list.
+var readOnlyDestructivePatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\brm\b`),
+	regexp.MustCompile(`(?i)\brmdir\b`),
+	regexp.MustCompile(`(?i)\bmv\b`),
+	regexp.MustCompile(`(?i)\bcp\b`),
+	regexp.MustCompile(`(?i)\bmkdir\b`),
+	regexp.MustCompile(`(?i)\btouch\b`),
+	regexp.MustCompile(`(?i)\bchmod\b`),
+	regexp.MustCompile(`(?i)\bchown\b`),
+	regexp.MustCompile(`(?i)\bchgrp\b`),
+	regexp.MustCompile(`(?i)\bln\b`),
+	regexp.MustCompile(`(?i)\btee\b`),
+	regexp.MustCompile(`(?i)\btruncate\b`),
+	regexp.MustCompile(`(?i)\bdd\b`),
+	regexp.MustCompile(`(?i)\bshred\b`),
+	// ">" that is neither "<>" nor ">>". Go's regexp has no lookahead, so
+	// oh-my-pi's (?!>) becomes an explicit next-character check.
+	regexp.MustCompile(`[^<]>(?:[^>]|$)`),
+	regexp.MustCompile(`>>`),
+	regexp.MustCompile(`(?i)\bnpm\s+(install|uninstall|update|ci|link|publish)`),
+	regexp.MustCompile(`(?i)\byarn\s+(add|remove|install|publish)`),
+	regexp.MustCompile(`(?i)\bpnpm\s+(add|remove|install|publish)`),
+	regexp.MustCompile(`(?i)\bpip\s+(install|uninstall)`),
+	regexp.MustCompile(`(?i)\bapt(-get)?\s+(install|remove|purge|update|upgrade)`),
+	regexp.MustCompile(`(?i)\bbrew\s+(install|uninstall|upgrade)`),
+	regexp.MustCompile(`(?i)\bgit\s+(add|commit|push|pull|merge|rebase|reset|checkout\s+-b|branch\s+-[dD]|stash|cherry-pick|revert|tag|init|clone)`),
+	regexp.MustCompile(`(?i)\bsudo\b`),
+	regexp.MustCompile(`(?i)\bsu\b`),
+	regexp.MustCompile(`(?i)\bkill\b`),
+	regexp.MustCompile(`(?i)\bpkill\b`),
+	regexp.MustCompile(`(?i)\bkillall\b`),
+	regexp.MustCompile(`(?i)\breboot\b`),
+	regexp.MustCompile(`(?i)\bshutdown\b`),
+	regexp.MustCompile(`(?i)\bsystemctl\s+(start|stop|restart|enable|disable)`),
+	regexp.MustCompile(`(?i)\bservice\s+\S+\s+(start|stop|restart)`),
+	regexp.MustCompile(`(?i)\b(vim?|nano|emacs|code|subl)\b`),
 }
 
-// readOnlyBashUnsafeFlags marks flags that let an otherwise read-only command
-// execute subprocesses or write files. Matched by prefix on each argument.
-var readOnlyBashUnsafeFlags = map[string][]string{
-	"find": {"-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fprintf", "-fls"},
-	"fd":   {"-x", "--exec", "-X", "--exec-batch"},
-	"rg":   {"--pre", "--hostname-bin"},
-	"tree": {"-o"},
-}
-
-// IsReadOnlyBashCommand reports whether a bash invocation is provably
-// read-only: every command in the chain is on the read-only list (or is a
-// read-only git command), with no output redirection (except /dev/null) and
-// no command or process substitution. Conservative by design — a parse
-// failure or any unrecognized construct means false, never a guess.
+// IsReadOnlyBashCommand reports whether a shell invocation runs without asking:
+// it matches no readOnlyDestructivePatterns. The classifier is a prompt guard,
+// not a sandbox. oh-my-pi treats an unlisted command as a read, so any command
+// not named above runs unprompted, in every mode.
 func IsReadOnlyBashCommand(cmd string) bool {
-	// Substitution can hide arbitrary execution inside arguments, and the AST
-	// extraction does not descend into $(), backticks, <() or >().
-	if strings.Contains(cmd, "$(") || strings.Contains(cmd, "`") ||
-		strings.Contains(cmd, "<(") || strings.Contains(cmd, ">(") {
-		return false
-	}
-	if isDestructiveCommand(cmd) || nativeZshReviewReason(cmd) != "" || checkBashSecurity(cmd) != "" {
-		return false
-	}
-	file := parseBashAST(cmd)
-	if file == nil {
-		return false
-	}
-	commands := extractCommandsAST(file)
-	if len(commands) == 0 {
-		return false
-	}
-	for _, c := range commands {
-		if !isReadOnlyParsedCommand(c) {
+	for _, pattern := range readOnlyDestructivePatterns {
+		if pattern.MatchString(cmd) {
 			return false
-		}
-	}
-	return true
-}
-
-func isReadOnlyParsedCommand(c parsedCommand) bool {
-	// Env-var prefixes can redirect a binary's behavior to arbitrary code
-	// (GIT_EXTERNAL_DIFF=evil git diff), so any assignment disqualifies.
-	if c.HasAssign {
-		return false
-	}
-	for _, path := range c.RedirPaths {
-		if path != "/dev/null" {
-			return false
-		}
-	}
-	// A path names some other program than the one on the list.
-	if c.Argv0 != c.Name {
-		return false
-	}
-	if c.Name == "git" {
-		return isReadOnlyGitCommand(c)
-	}
-	if !readOnlyBashCommands[c.Name] {
-		return false
-	}
-	for _, flag := range readOnlyBashUnsafeFlags[c.Name] {
-		for _, arg := range c.Args {
-			if strings.HasPrefix(arg, flag) {
-				return false
-			}
 		}
 	}
 	return true

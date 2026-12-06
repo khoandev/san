@@ -8,7 +8,7 @@
 |------|----------|
 | `san` | Launch interactive TUI |
 | `san -p "prompt"` | Non-interactive: print response to stdout, no TUI |
-| `san --plan "task"` | Start in plan mode (read-only) |
+| `san --plan "task"` | Start in plan mode (read-only), planning the task |
 | `san -c` | Resume the most recent session |
 | `san -r` | Pick a session from a list |
 | `san -r <id>` | Resume a specific session directly |
@@ -22,7 +22,7 @@
 
 - **Interactive mode**: full TUI with input box, streaming output, and status bar.
 - **Print mode (`-p`)**: `san -p ""` reads a prompt from stdin. An empty or whitespace-only prompt exits with an error instead of opening the TUI.
-- **Plan mode**: status bar shows `[PLAN MODE]`; write tools are blocked.
+- **Plan mode**: the status bar shows `▤ read-only`; every writing tool is denied, so the model can only research. It ends by calling `SubmitPlan`, which draws the plan above an approval prompt: approve it to return to the previous mode and implement in the same conversation, or reject it with feedback and revise. Shift+Tab cycles normal → accept-edits → autopilot → plan (YOLO follows when enabled); the approved plan survives compaction and resume. In the TUI, `/plan` enters the mode, `/plan <task>` enters it and starts planning that task, and `/plan off` leaves it. Approval needs the TUI: a `-p` run has no review channel, so `SubmitPlan` reports the plan in its reply instead.
 - **Session resume (`-r`)**: a scrollable session picker is shown before the TUI starts.
 
 ## Automated Tests
@@ -39,9 +39,12 @@ TestHelpCommand                   — san help shows usage text
 TestNonInteractivePrintMode       — -p writes response to stdout, no TUI
 TestSessionFork_IsIndependent     — --fork creates independent session with ParentSessionID
 TestSession_ContinueRestoresMessages — -c restores all messages in correct order
-TestPlanMode_BlocksWriteTools     — --plan flag: write tools are blocked
-TestPlanMode_AllowsReadTools      — --plan flag: read tools work normally
 ```
+
+Plan mode's gate is the read-only gate, covered by `TestReadOnlyMode_BlocksWriteTools`,
+`TestReadOnlyMode_AllowsReadTools`, and `TestReadOnlyMode_ShellCommands` in
+`internal/setting/permission_test.go`. The submission flow is covered by
+`internal/tool/plan/submitplan_test.go`.
 
 ## Interactive Tests (tmux)
 

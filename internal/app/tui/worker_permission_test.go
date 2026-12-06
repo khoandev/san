@@ -54,7 +54,7 @@ func TestWorkerResolverPreservesModeSourceAndOnceOnlyApproval(t *testing.T) {
 	grants.SetMode(setting.ModeBypassPermissions)
 	ctx := core.WithToolCallID(t.Context(), "worker-call")
 	done := make(chan perm.Resolution, 1)
-	go func() { done <- resolver.Resolve(ctx, "Bash", map[string]any{"command": "go test ./..."}, false, "") }()
+	go func() { done <- resolver.Resolve(ctx, "Bash", map[string]any{"command": "mkdir out"}, false, "") }()
 	msg := bridge.Check()()
 	reqMsg, ok := msg.(chat.UserPromptRequestMsg)
 	if !ok {

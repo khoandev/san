@@ -12,13 +12,14 @@ import (
 
 func TestEndTurnOrdering(t *testing.T) {
 	for _, tc := range []struct {
-		name                      string
-		queued, autopilot, failed bool
-		want                      []string
+		name                                 string
+		queued, continued, autopilot, failed bool
+		want                                 []string
 	}{
-		{name: "idle", want: []string{"record", "queue", "autopilot", "idle"}},
-		{name: "queued", queued: true, autopilot: true, want: []string{"record", "queue"}},
-		{name: "autopilot", autopilot: true, want: []string{"record", "queue", "autopilot"}},
+		{name: "idle", want: []string{"record", "queue", "continue", "autopilot", "idle"}},
+		{name: "queued", queued: true, continued: true, autopilot: true, want: []string{"record", "queue"}},
+		{name: "continue", continued: true, autopilot: true, want: []string{"record", "queue", "continue"}},
+		{name: "autopilot", autopilot: true, want: []string{"record", "queue", "continue", "autopilot"}},
 		{name: "record-failed", failed: true, want: []string{"record"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -33,6 +34,7 @@ func TestEndTurnOrdering(t *testing.T) {
 					return nil
 				},
 				NextInput: func() bool { calls = append(calls, "queue"); return tc.queued },
+				Continue:  func() bool { calls = append(calls, "continue"); return tc.continued },
 				AutoPilot: func() bool { calls = append(calls, "autopilot"); return tc.autopilot },
 				Idle:      func() { calls = append(calls, "idle") },
 			})

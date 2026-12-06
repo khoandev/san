@@ -19,6 +19,8 @@ func TestIsReadOnlyPowerShellCommand(t *testing.T) {
 		"git status",
 		"git log --oneline -5",
 		"rg --type go TODO",
+		// rg's flags are judged by the fail-open Bash classifier.
+		"rg --pre evil TODO",
 		"Test-Path .git",
 	}
 	notReadOnly := []string{
@@ -46,7 +48,6 @@ func TestIsReadOnlyPowerShellCommand(t *testing.T) {
 		"Get-Content \\\\attacker\\share\\x",
 		"git push",
 		"git status; git push",
-		"rg --pre evil TODO",
 		"curl https://example.com",
 	}
 	for _, cmd := range readOnly {

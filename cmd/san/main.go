@@ -37,6 +37,7 @@ var cliOpts struct {
 
 	pluginDir string
 	persona   string // --persona: persona name to activate on startup
+	plan      bool   // --plan: start in plan mode
 }
 
 func init() {
@@ -50,6 +51,7 @@ func init() {
 	rootCmd.Flags().BoolVarP(&cliOpts.resume, "resume", "r", false, "Select and resume a previous session")
 	rootCmd.PersistentFlags().StringVar(&cliOpts.pluginDir, "plugin-dir", "", "Load plugins from a specific directory")
 	rootCmd.Flags().StringVar(&cliOpts.persona, "persona", "", "Activate a persona on startup")
+	rootCmd.Flags().BoolVar(&cliOpts.plan, "plan", false, "Start in plan mode: read-only research, then approve the plan")
 
 	// Register flags on version subcommand
 	versionCmd.Flags().Bool("json", false, "Output version information in JSON format")
@@ -109,6 +111,7 @@ Non-interactive mode:
 			Prompt:    prompt,
 			PluginDir: cliOpts.pluginDir,
 			Persona:   cliOpts.persona,
+			Plan:      cliOpts.plan,
 			Continue:  cliOpts.cont,
 			Resume:    cliOpts.resume,
 			ResumeID:  resumeID,

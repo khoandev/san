@@ -730,16 +730,20 @@ const (
 	ModeAutoAccept                      // auto-approve edits/writes
 	ModeBypassPermissions               // "YOLO mode": allow all except deny rules and the root/home-removal circuit breaker
 	ModeDontAsk                         // convert ask → deny (never prompt)
-	ModeReadOnly                        // safe tools only; everything else denied (subagent explore)
+	ModeReadOnly                        // safe tools and read-only shell commands only; also the plan-mode gate
 	ModeAutoPilot                       // auto-approve edits; delegate the rest to the judge
 )
 
-// allModes lists the modes that the user can cycle through with the mode toggle.
-// BypassPermissions is in the cycle unless `allowBypass: false` locks it out;
-// DontAsk and ReadOnly are entered programmatically (headless subagents), not
-// via cycling.
-var cycleModes = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot}
-var cycleModesWithBypass = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeBypassPermissions}
+// cycleModes lists the stops the mode toggle walks. BypassPermissions is in the
+// cycle unless `allowBypass: false` locks it out; DontAsk is entered
+// programmatically (headless subagents). Read-only is the planning stop: the
+// session can research with reads and read-only shell commands, nothing can
+// write, and the plan leaves through SubmitPlan.
+// It sits at the end of the cycle (before YOLO when enabled): Shift+Tab most
+// often loosens the posture mid-turn, so the read-only stop must not sit
+// between Normal and accept-edits.
+var cycleModes = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeReadOnly}
+var cycleModesWithBypass = []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeReadOnly, ModeBypassPermissions}
 
 func (m OperationMode) String() string {
 	switch m {
@@ -788,7 +792,9 @@ func OperationModeFromString(mode string) OperationMode {
 		return ModeBypassPermissions
 	case "dontAsk", "dont-ask":
 		return ModeDontAsk
-	case "readOnly", "read-only":
+	// "plan" is the historical name for the read-only planning posture; sessions
+	// saved under it restore as read-only.
+	case "readOnly", "read-only", "plan":
 		return ModeReadOnly
 	default:
 		return ModeNormal

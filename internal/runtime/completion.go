@@ -12,22 +12,30 @@ import (
 type TurnCallbacks struct {
 	RecordState func() error
 	NextInput   func() bool
-	AutoPilot   func() bool
-	Idle        func()
+	// Continue admits the host's own follow-up when no queued input is waiting:
+	// a mode that forbids the turn from going idle (plan mode). Optional.
+	Continue  func() bool
+	AutoPilot func() bool
+	Idle      func()
 }
 
 // EndTurn records state before admitting a successor. Cancellation and runtime
 // failure have separate cleanup paths and must not call EndTurn.
+//
+// Queued user input outranks the host's own continuation, which outranks the
+// copilot: a person who just typed has already chosen the next turn.
 func EndTurn(c TurnCallbacks) error {
 	if err := c.RecordState(); err != nil {
 		return err
 	}
-	if c.NextInput() || c.AutoPilot() {
+	if c.NextInput() || continueTurn(c.Continue) || c.AutoPilot() {
 		return nil
 	}
 	c.Idle()
 	return nil
 }
+
+func continueTurn(fn func() bool) bool { return fn != nil && fn() }
 
 // StopCheck snapshots the hook input on the event owner before asynchronous work.
 type StopCheck struct {

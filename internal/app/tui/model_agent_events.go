@@ -84,6 +84,12 @@ func (m *model) OnToolResult(tr core.ToolResult) *core.ToolResult {
 	if tr.ToolName == tool.ToolReviewSkill && !tr.IsError {
 		m.skillReviewRequested = true
 	}
+	// Plan mode ends a turn only after asking or submitting. Either call also
+	// re-arms the idle nudge for the next stretch.
+	if tr.ToolName == tool.ToolSubmitPlan || tr.ToolName == tool.ToolAskUserQuestion {
+		m.planToolUsedThisTurn = true
+		m.planNudged = false
+	}
 
 	sideEffect := tool.PopSideEffect(tr.ToolCallID)
 	agentruntime.PostTool(tr, sideEffect, m.features.Hook, agentruntime.WorkspaceCallbacks{
@@ -142,6 +148,10 @@ func (m *model) OnTurnEnd(result core.Result) tea.Cmd {
 	}
 	m.skillUsedThisTurn = false
 	m.skillReviewRequested = false
+	// Read the plan flag before clearing it: the continuation below needs to know
+	// whether this turn already asked or submitted.
+	planTurnUsedTool := m.planToolUsedThisTurn
+	m.planToolUsedThisTurn = false
 	// Reads and recalls are already shown at their tool steps. Only memory
 	// changes get a turn-end summary, and a read-only turn adds no empty notice.
 	entries := m.conv.TurnMemory(m.turnOpenedBy, nil)
@@ -195,6 +205,13 @@ func (m *model) OnTurnEnd(result core.Result) tea.Cmd {
 				commitCmds = append(commitCmds, cmd)
 			}
 			return found
+		},
+		Continue: func() bool {
+			if cmd := m.planNudgeCmd(planTurnUsedTool); cmd != nil {
+				commitCmds = append(commitCmds, cmd)
+				return true
+			}
+			return false
 		},
 		AutoPilot: func() bool {
 			if cmd := m.autopilotContinueCmd(result); cmd != nil {

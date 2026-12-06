@@ -209,6 +209,10 @@ func (m *model) restoreHistory(history session.Projection) error {
 		m.autopilotContinuations = state.AutopilotProgress.CompletedTurns
 		m.env.AutoPilot.MissionState = setting.MissionState(state.AutopilotProgress.Status)
 	}
+	m.setPlan(session.PlanState{})
+	if state.Plan != nil {
+		m.setPlan(*state.Plan)
+	}
 	if m.env.AutoPilot.MissionState == setting.MissionRunning {
 		m.env.AutoPilot.MissionState = setting.MissionPaused
 	}
@@ -229,6 +233,9 @@ func (m *model) restoreHistory(history session.Projection) error {
 		m.env.OperationMode = mode
 		m.applyOperationMode()
 	}
+	// The restored plan is a reminder: emit it unless the restored history still
+	// carries the approved copy.
+	m.features.Reminder.RequeueSystemReminders()
 	m.rejoinGroup(membershipJSON)
 	unfinished := history.Unfinished()
 	if len(unfinished.Inferences) > 0 {

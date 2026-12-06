@@ -301,7 +301,7 @@ func TestMainSessionCancelledJudgeCannotGrant(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	done := make(chan bool, 1)
-	args := map[string]any{"command": "go test ./..."}
+	args := map[string]any{"command": "mkdir out"}
 	go func() { allowed, _ := gate.Check(ctx, "Bash", args, false, ""); done <- allowed }()
 	select {
 	case <-entered:

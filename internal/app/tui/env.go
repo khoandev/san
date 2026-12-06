@@ -276,7 +276,7 @@ func resumeOperationMode(recorded string, startup setting.OperationMode) setting
 		return startup
 	}
 	switch mode := setting.OperationModeFromString(recorded); mode {
-	case setting.ModeAutoAccept, setting.ModeAutoPilot:
+	case setting.ModeAutoAccept, setting.ModeAutoPilot, setting.ModeReadOnly:
 		return mode
 	case setting.ModeBypassPermissions, setting.ModeDontAsk:
 		return startup
