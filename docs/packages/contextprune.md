@@ -55,12 +55,15 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message
   are never removed.
 - At the high-water mark the pass also replaces a text result larger than
   `minStaleOutputChars` with a replay marker, but only for a replayable call
-  outside the protected turns. The alternative at that point is compaction,
-  which rewrites the whole history.
+  outside the current turn. The alternative at that point is compaction, which
+  rewrites the whole history. A long single-task session can keep all of its
+  work inside one user turn, so protecting the usual `ProtectTurns` there would
+  disable the pass.
 - The current turn and the newest `ProtectTurns` turns are never pruned.
   `Edit`, `Write`, `Agent`, `Skill`, task, todo, and plan tools are protected.
-- A pass runs at a user-turn boundary, or once mid-turn when the prompt crosses
-  `HighWaterRatio`, and no more often than `CooldownTurns`.
+- A pass runs at a user-turn boundary, or mid-turn when the prompt crosses
+  `HighWaterRatio`, and no more often than `CooldownTurns`. A high-water pass
+  ignores the cooldown: waiting for the next user turn risks compaction first.
 - A candidate batch is applied only when the prompt is at least
   `MinPromptRatio` of the budget and the removed tokens are at least
   `MinSavingRatio` of the tokens after the first changed message. That second
