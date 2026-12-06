@@ -200,6 +200,84 @@ func TestSideReviewClosedOwnerDoesNotDispatch(t *testing.T) {
 	}
 }
 
+func TestSideReviewCapturesLessonWithoutSkillChange(t *testing.T) {
+	editor, _ := newTestEditorWithPerms(t, SkillPermissions{AllowCreate: true})
+	var captured string
+	r := SideReview{
+		Provider: reviewProvider{aitest.New(aitest.Says(`{"action":"none","lesson":"Run the failing package test alone before the full suite."}`))},
+		Model:    "test", Recording: reviewRecording(t), Skills: editor,
+		Lesson: func(_ context.Context, lesson string) (string, error) {
+			captured = lesson
+			return "Memory · saved learned.md", nil
+		},
+	}
+	notice, err := r.Run(t.Context(), []core.Message{core.UserMessage("Fix the failing test", nil)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if captured == "" || notice != "Memory · saved learned.md" {
+		t.Fatalf("lesson=%q notice=%q", captured, notice)
+	}
+}
+
+func TestSideReviewCapturesLessonWithoutUsedSkillOrCreate(t *testing.T) {
+	editor, _ := newTestEditorWithPerms(t, SkillPermissions{AllowUpdate: true})
+	var captured string
+	r := SideReview{
+		Provider: reviewProvider{aitest.New(aitest.Says(`{"action":"none","lesson":"Read the failing output before rerunning."}`))},
+		Model:    "test", Recording: reviewRecording(t), Skills: editor,
+		Lesson: func(_ context.Context, lesson string) (string, error) {
+			captured = lesson
+			return "", nil
+		},
+	}
+	if _, err := r.Run(t.Context(), []core.Message{core.UserMessage("Fix the flaky test", nil), core.AssistantMessage("Reran it.", "", nil)}); err != nil {
+		t.Fatal(err)
+	}
+	if captured == "" {
+		t.Fatal("lesson-only review did not run without a used skill")
+	}
+}
+
+func TestReviewEvidenceIncludesFailuresRedacted(t *testing.T) {
+	editor, _ := newTestEditorWithPerms(t, SkillPermissions{AllowCreate: true})
+	driver := aitest.New(aitest.Says(`{"action":"none"}`))
+	evidence := []core.Message{
+		core.UserMessage("Fix the failing command", nil),
+		core.AssistantMessage("", "", []core.ToolCall{{ID: "call-1", Name: "Shell", Input: `{"command":"make test"}`}}),
+		core.ToolResultMessage(core.ToolResult{
+			ToolCallID: "call-1", ToolName: "Shell", IsError: true,
+			Content: ai.TextContent("exit 1: API_KEY=abc123def456ghi789"),
+		}),
+		core.AssistantMessage("Cleared the cache and reran the suite.", "", nil),
+	}
+	if _, err := (SideReview{Provider: reviewProvider{driver}, Model: "test", Recording: reviewRecording(t), Skills: editor}).Run(t.Context(), evidence); err != nil {
+		t.Fatal(err)
+	}
+	text := driver.Last().Messages[0].Content.Text()
+	if !strings.Contains(text, "Tool sequence: Shell") || !strings.Contains(text, "Tool error (Shell): exit 1") {
+		t.Fatalf("failure evidence missing:\n%s", text)
+	}
+	if strings.Contains(text, "abc123def456ghi789") || !strings.Contains(text, core.RedactedSecret) {
+		t.Fatalf("secret reached the reviewer:\n%s", text)
+	}
+}
+
+func TestLessonOnlyProposalValidation(t *testing.T) {
+	perms := SkillPermissions{AllowCreate: true}
+	if _, err := parseSkillProposal(`{"action":"none","lesson":"A durable lesson."}`, perms, nil); err != nil {
+		t.Fatalf("lesson-only proposal rejected: %v", err)
+	}
+	for _, text := range []string{
+		`{"action":"none","name":"stray"}`,
+		`{"action":"none","lesson":"bad ` + "\x00" + ` lesson"}`,
+	} {
+		if _, err := parseSkillProposal(text, perms, nil); err == nil {
+			t.Errorf("accepted %s", text)
+		}
+	}
+}
+
 func TestRejectUnauthorizedSkillProposals(t *testing.T) {
 	perms := SkillPermissions{AllowCreate: true, AllowUpdate: true}
 	used := map[string]string{"used-skill": "old"}

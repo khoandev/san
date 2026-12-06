@@ -57,7 +57,7 @@ Agent, persistence, and orchestration:
 | `internal/group` | `feature` | Groups of sessions on one machine: member files, per-member inboxes, online status from pid and process start time. |
 | `internal/cron` | `feature` | Cron definitions, storage, service, loop. |
 | `internal/reflect/recap` | `feature` | Return recap instructions and model-response handling; the TUI owns timing and display. |
-| `internal/reflect/skill` | `feature` | Auto Skill review, proposal validation, and agent-owned skill changes. |
+| `internal/reflect/skill` | `feature` | Auto Skill review, proposal validation, agent-owned skill changes, and lesson capture. |
 
 Extension surfaces:
 

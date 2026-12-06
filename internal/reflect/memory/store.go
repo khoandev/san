@@ -17,6 +17,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
+	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/infra/atomicfile"
 	"github.com/genai-io/san/internal/setting"
@@ -384,6 +385,7 @@ func planChanges(root *os.Root, s storeSnapshot, proposals []proposal) ([]planne
 			return nil, errInvalidProposal
 		}
 		seen[key] = true
+		p.Text = core.RedactSecrets(p.Text)
 		if err := validateIndexEdit(index, p.Text); err != nil {
 			return nil, err
 		}
@@ -401,6 +403,9 @@ func planChanges(root *os.Root, s storeSnapshot, proposals []proposal) ([]planne
 			return nil, errInvalidProposal
 		}
 		seen[key] = true
+		p.Text = core.RedactSecrets(p.Text)
+		p.Name = core.RedactSecrets(p.Name)
+		p.Description = core.RedactSecrets(p.Description)
 		old := s.note(p.File)
 		if p.Action != actionForget && (len(p.Text) > maxNote || !utf8.ValidString(p.Text)) {
 			return nil, errors.New("not a bounded UTF-8 memory note")

@@ -42,7 +42,8 @@ func Schema(caps Capabilities) core.ToolSchema {
 	desc := description + "\n\n" +
 		"Call this near the end of the turn, only if you found something worth acting on for future sessions:\n" +
 		strings.Join(reasons, "\n") + "\n\n" +
-		"The background reviewer decides whether to change any skills; this tool does not edit them. " +
+		"The background reviewer decides whether to change any skills or capture a lesson; this tool does not edit them. " +
+		"A durable lesson about what failed or worked, and why, is worth a call even when no skill should change. " +
 		"Auto Skill review does not restrict user-requested skill authoring. Facts about the user or project belong in memory, not skills. " +
 		"Do not call for routine work, one-off task state, transient errors, or environment-specific noise. Most turns do not need a review."
 

@@ -20,7 +20,8 @@ const sideReviewPrompt = `You are the Auto Skill reviewer. Propose at most one d
 {"action":"create","name":"class-level-name","level":"user|project","description":"one line","body":"Markdown skill instructions","note":"short change summary"}
 {"action":"patch","name":"used-skill","old_text":"exact unique excerpt of the skill body","new_text":"replacement excerpt","note":"short change summary"}
 {"action":"delete","name":"used-skill","note":"short reason the skill is obsolete"}
-Patch or delete only an editable skill used in this turn and listed in editable_used_skills. Listed bodies may be clipped. Never duplicate an existing skill.`
+Patch or delete only an editable skill used in this turn and listed in editable_used_skills. Listed bodies may be clipped. Never duplicate an existing skill.
+Any reply may add "lesson": one durable lesson from this turn — what failed or worked and why it should guide later work. The lesson is independent of the action; omit it when nothing general is worth keeping. Never include secrets, credentials, user data, or task state.`
 
 // SideReview proposes one change without tools and applies it through Editor.
 // Recording belongs to the original conversation; the proposal is not conversation input.
@@ -30,7 +31,8 @@ type SideReview struct {
 	Recording      *session.Session
 	Skills         *Editor
 	Strategy       string
-	AuthorizeWrite func() bool // Recheck live authorization before writing.
+	Lesson         func(context.Context, string) (string, error) // Optional per-project lesson writer.
+	AuthorizeWrite func() bool                                   // Recheck live authorization before writing.
 }
 
 type skillProposal struct {
@@ -42,6 +44,7 @@ type skillProposal struct {
 	Old         string `json:"old_text"`
 	New         string `json:"new_text"`
 	Note        string `json:"note"`
+	Lesson      string `json:"lesson"`
 }
 
 func (r SideReview) Run(ctx context.Context, snapshot []core.Message) (string, error) {
@@ -72,7 +75,7 @@ func (r SideReview) Run(ctx context.Context, snapshot []core.Message) (string, e
 				revisions[name] = p
 			}
 		}
-		if len(used) == 0 {
+		if len(used) == 0 && r.Lesson == nil {
 			return "", nil
 		}
 	}
@@ -95,11 +98,28 @@ func (r SideReview) Run(ctx context.Context, snapshot []core.Message) (string, e
 		Messages: []core.Message{{Role: ai.RoleUser, Content: ai.TextContent(string(payload))}},
 	}, r.Recording.Completion(session.PurposeAutoSkill), func(_ context.Context, text string) (string, error) {
 		p, err := parseSkillProposal(text, perms, used)
-		if err != nil || p.Action == "none" {
+		if err != nil {
 			return "", err
+		}
+		if p.Lesson == "" && p.Action == "none" {
+			return "", nil
 		}
 		if r.AuthorizeWrite != nil && !r.AuthorizeWrite() {
 			return "", nil
+		}
+		notice := ""
+		if p.Lesson != "" {
+			if r.Lesson == nil {
+				return "", errors.New("Auto Skill lesson capture is unavailable")
+			}
+			lessonNotice, err := r.Lesson(ctx, p.Lesson)
+			if err != nil {
+				return "", err
+			}
+			notice = lessonNotice
+		}
+		if p.Action == "none" {
+			return notice, nil
 		}
 		switch p.Action {
 		case "create":
@@ -113,7 +133,11 @@ func (r SideReview) Run(ctx context.Context, snapshot []core.Message) (string, e
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("Auto Skill: %s %s — %s", p.Action, p.Name, p.Note), nil
+		change := fmt.Sprintf("Auto Skill: %s %s — %s", p.Action, p.Name, p.Note)
+		if notice == "" {
+			return change, nil
+		}
+		return notice + "; " + change, nil
 	})
 }
 
@@ -126,7 +150,13 @@ func parseSkillProposal(text string, perms SkillPermissions, used map[string]str
 	if core.DecodeStrictJSON(strings.NewReader(text), &p) != nil {
 		return p, invalid
 	}
-	if p == (skillProposal{Action: "none"}) {
+	if p.Lesson != "" && (len(p.Lesson) > 2000 || !core.ValidMultiline(p.Lesson, 2000)) {
+		return p, invalid
+	}
+	if p.Action == "none" {
+		if p.Name != "" || p.Description != "" || p.Body != "" || p.Level != "" || p.Old != "" || p.New != "" {
+			return p, invalid
+		}
 		return p, nil
 	}
 	if !skillNameRe.MatchString(p.Name) || !core.ValidLabel(p.Note, 80) {
@@ -185,9 +215,38 @@ func reviewEvidence(snapshot []core.Message) ([]reviewExcerpt, []string) {
 	var reason string
 	seen := make(map[string]bool)
 	succeeded := make(map[string]bool)
+	callNames := make(map[string]string)
+	var trace []string
+	for _, m := range turn[1:] {
+		if m.Role != ai.RoleAssistant {
+			continue
+		}
+		for _, call := range m.Content.ToolCalls() {
+			callNames[call.ID] = call.Name
+			if len(trace) < 12 {
+				trace = append(trace, call.Name)
+			}
+		}
+	}
+	if len(trace) > 0 {
+		out = append(out, reviewExcerpt{ai.RoleAssistant, "Tool sequence: " + strings.Join(trace, ", ")})
+	}
+	failures := 0
 	for _, m := range turn[1:] {
 		for _, result := range m.ToolResults() {
 			succeeded[result.ToolCallID] = !result.IsError
+			if !result.IsError || failures >= 4 {
+				continue
+			}
+			if text := strings.TrimSpace(result.Content.Text()); text != "" {
+				failures++
+				name := callNames[result.ToolCallID]
+				if name == "" {
+					name = result.ToolName
+				}
+				out = append(out, reviewExcerpt{ai.RoleAssistant,
+					"Tool error (" + name + "): " + core.RedactSecrets(core.UTF8Prefix(text, 512))})
+			}
 		}
 	}
 	for _, m := range turn[1:] {

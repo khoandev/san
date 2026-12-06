@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/confdir"
 	"github.com/genai-io/san/internal/infra/markdown"
 	"gopkg.in/yaml.v3"
@@ -234,14 +235,14 @@ func (m *Editor) Create(name, description, body, level string) (string, error) {
 	if !skillNameRe.MatchString(name) {
 		return "", fmt.Errorf("invalid skill name %q; use a class-level kebab-case name (e.g. go-table-tests)", name)
 	}
-	body = strings.TrimSpace(body)
+	body = strings.TrimSpace(core.RedactSecrets(body))
 	if body == "" {
 		return "", fmt.Errorf("skill content cannot be empty")
 	}
 	// Description is the line Inventory exposes to future reviewers for
 	// UPDATE/CREATE disambiguation (§5.1). An empty description silently
 	// degrades the "prefer update over create" policy to substring-on-name.
-	description = strings.TrimSpace(description)
+	description = strings.TrimSpace(core.RedactSecrets(description))
 	if description == "" {
 		return "", fmt.Errorf("skill description cannot be empty")
 	}
@@ -292,7 +293,7 @@ func (m *Editor) patch(name, oldText, newText string, expected parsed) (string, 
 	if p != expected {
 		return "", fmt.Errorf("skill %q changed during Auto Skill review", name)
 	}
-	patched, err := applyPatch(p.body, oldText, newText, false)
+	patched, err := applyPatch(p.body, oldText, core.RedactSecrets(newText), false)
 	if err != nil {
 		return "", err
 	}

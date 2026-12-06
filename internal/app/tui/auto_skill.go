@@ -10,6 +10,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/log"
+	"github.com/genai-io/san/internal/reflect/memory"
 	reflectskill "github.com/genai-io/san/internal/reflect/skill"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/session"
@@ -74,6 +75,12 @@ func (m *model) wireAutoSkill(params runtime.BuildParams) {
 		notice, err := (reflectskill.SideReview{
 			Provider: provider, Model: modelID, Effort: effort,
 			Recording: owner, Skills: reflectskill.NewEditor(cwd, permissions), Strategy: cfg.Strategy, AuthorizeWrite: authorizeWrite,
+			Lesson: func(ctx context.Context, lesson string) (string, error) {
+				if !settings.AutoMemory() {
+					return "", nil
+				}
+				return memory.RememberLesson(ctx, setting.MemoryStoreFor(cwd), lesson)
+			},
 		}).Run(reviewCtx, snapshot)
 		if reviewCtx.Err() != nil {
 			return
