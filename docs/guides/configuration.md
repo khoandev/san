@@ -245,6 +245,16 @@ Pipes and quoting do not disqualify a read-only fish command; expansions,
 redirections, and fish's chaining words do. Turn off pruning when you prefer a
 stable prefix over the tokens it removes.
 
+### `autoLearn`
+
+Durable lesson capture; defaults to `true`. Set it in `/settings` →
+Optimization → LEARNING → Auto Learn. When on, and [Auto
+Memory](../concepts/auto-memory.md) is also on, an [Auto
+Skill](../packages/auto-skill.md) review may save one lesson from the completed
+turn to the project's `learned.md` note. The lesson adds no model call and does
+not change the active request prefix. Turning it off skips lessons; skill
+create, update, and delete still follow their own permissions.
+
 ### `skillCommands`
 
 Show enabled skills as slash commands in the command menu and `/help`; defaults

@@ -554,6 +554,12 @@ func SaveContextPruning(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.ContextPruning = &on })
 }
 
+// SaveAutoLearn persists the lesson-capture switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SaveAutoLearn(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.AutoLearn = &on })
+}
+
 // SaveSkillCommands persists the skill-command visibility switch to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveSkillCommands(on bool) error {

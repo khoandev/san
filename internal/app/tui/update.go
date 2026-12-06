@@ -520,6 +520,16 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.conv.AddNotice("Context pruning " + state)
 		return m, nil
+	case input.AutoLearnSavedMsg:
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after auto-learn save failed", zap.Error(err))
+		}
+		state := "off"
+		if msg.On {
+			state = "on"
+		}
+		m.conv.AddNotice("Auto Learn lessons " + state)
+		return m, nil
 	case input.SkillCommandsSavedMsg:
 		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
 			log.Logger().Warn("reload settings after skill-command save failed", zap.Error(err))

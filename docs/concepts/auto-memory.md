@@ -60,7 +60,7 @@ When [Auto Skill](../packages/auto-skill.md) reviews a completed turn, it may in
 
 - Lessons are newest-first, deduplicated by normalized text, and capped at 100 bullets of at most 1,000 bytes each. Oldest bullets drop first when the note reaches its size limit.
 - A lesson is one line about what failed or worked and why it should guide later work. Control characters, angle brackets, backticks, and repeated tildes are removed so the bullet cannot break the reminder block that carries it.
-- The write happens only during an Auto Skill review, so it costs no additional model call. It does not change the active session's request prefix; later recall supplies the note when relevant.
+- The write happens only during an Auto Skill review and needs both Auto Memory and the Auto Learn switch (`/settings` → Optimization → LEARNING), so it costs no additional model call. It does not change the active session's request prefix; later recall supplies the note when relevant.
 - `learned.md` is not reserved: Update may refine or forget it like another note, which is how stale lessons leave the store.
 
 ## Example Aside requests

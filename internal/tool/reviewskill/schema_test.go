@@ -40,6 +40,15 @@ func TestSchemaDescriptionIsDynamic(t *testing.T) {
 		t.Fatalf("create-enabled description should mention capturing a new skill:\n%s", skillOnly)
 	}
 
+	lessons := Schema(Capabilities{CreateSkills: true, Lessons: true}).Description
+	if !strings.Contains(lessons, "capture a lesson") || !strings.Contains(lessons, "durable lesson") {
+		t.Fatalf("lesson-enabled description should invite a lesson:\n%s", lessons)
+	}
+	noLessons := Schema(Capabilities{CreateSkills: true}).Description
+	if strings.Contains(noLessons, "lesson") {
+		t.Fatalf("lesson-disabled description must not mention lessons:\n%s", noLessons)
+	}
+
 	// Delete-only (no create/update): no "new skill" invite, but the used-skill
 	// line is present so the model can flag a skill worth retiring.
 	delOnly := Schema(Capabilities{DeleteSkills: true}).Description

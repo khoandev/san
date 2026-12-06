@@ -76,7 +76,7 @@ func (m *model) wireAutoSkill(params runtime.BuildParams) {
 			Provider: provider, Model: modelID, Effort: effort,
 			Recording: owner, Skills: reflectskill.NewEditor(cwd, permissions), Strategy: cfg.Strategy, AuthorizeWrite: authorizeWrite,
 			Lesson: func(ctx context.Context, lesson string) (string, error) {
-				if !settings.AutoMemory() {
+				if !settings.AutoLearn() || !settings.AutoMemory() {
 					return "", nil
 				}
 				return memory.RememberLesson(ctx, setting.MemoryStoreFor(cwd), lesson)
@@ -177,11 +177,15 @@ func (m *model) autoSkillCapabilities() reviewskill.Capabilities {
 	if err != nil {
 		return reviewskill.Capabilities{}
 	}
-	return reviewskill.Capabilities{
+	caps := reviewskill.Capabilities{
 		CreateSkills: cfg.Skills.AllowCreate,
 		UpdateSkills: cfg.Skills.AllowUpdate,
 		DeleteSkills: cfg.Skills.AllowDelete,
 	}
+	if m.features.Setting != nil && m.features.Setting.AutoLearn() && m.features.Setting.AutoMemory() {
+		caps.Lessons = true
+	}
+	return caps
 }
 
 func (m *model) autoSkillExtraTools() []core.ToolSchema {

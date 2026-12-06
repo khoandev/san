@@ -26,6 +26,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		AllowBypass:             &yes,
 		AutoUpdate:              &no,
 		AutoMemory:              &no,
+		AutoLearn:               &yes,
 		AutoMemoryDirectory:     "~/notes",
 		MemoryRecallLookup:      MemoryRecallWait,
 		MemoryRecallTimeout:     "3s",
