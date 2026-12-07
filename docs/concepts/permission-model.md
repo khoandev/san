@@ -37,9 +37,12 @@ programmatically (headless runs), not by cycling.
 
 Plan mode is not an operation mode. `/plan` (or `--plan`) switches the session
 to `ModeReadOnly`; a TUI-level plan store, reminder, and `SubmitPlan` tool wrap
-it. Approval returns to the mode the user planned from, and the approved plan
+it. The review offers four answers: implement here, start a fresh session from
+the plan alone, compact the conversation then implement, or keep planning.
+Every approval returns to the mode the user planned from, and the approved plan
 is re-emitted as a reminder — so it survives compaction and resume without
-rebuilding the system prompt.
+rebuilding the system prompt. Plan mode is TUI-only: the ACP host does not offer
+`SubmitPlan`, so no approval reaches it.
 
 The TUI starts in the last-used mode if one was saved, otherwise in
 `permissions.defaultMode` if set, otherwise in YOLO. To start in normal mode,

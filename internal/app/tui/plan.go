@@ -1,9 +1,12 @@
-// Plan mode: a read-only turn that ends with SubmitPlan, plus the approved
-// plan re-emitted as a reminder so compaction cannot drop it.
+// Plan mode: a read-only turn that ends with SubmitPlan, the approval kinds
+// that leave it, and the approved plan re-emitted as a reminder so compaction
+// cannot drop it.
 package tui
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 
@@ -62,7 +65,8 @@ func (m *model) planReminder() string {
 		return ""
 	}
 	return "Approved plan: implement it now, in this conversation, with the research already here. The plan below is authoritative over earlier exploration; do not restate it.\n\n" +
-		"Work the steps in order and verify each one before starting the next. Keep the task list current as steps complete." + plan
+		"Work the steps in order and verify each one before starting the next. Keep the task list current as steps complete. " +
+		"Before reporting done, complete the plan's Final acceptance items and report their evidence; never claim done on a partial check." + plan
 }
 
 // planModeReminder is the working contract of plan mode. It rides a reminder
@@ -72,28 +76,45 @@ func (m *model) planModeReminder() string {
 	if m.env.OperationMode != setting.ModeReadOnly {
 		return ""
 	}
-	return "Plan mode is on: the read-only posture. Reads and read-only shell commands are allowed — Read, Grep, Glob, and inspection such as `ls`, `cat`, `rg`, `git status`, `git log`, `git diff`, `go env`, `go list`. Anything that can write is denied.\n\n" +
-		"## Ground every claim\n\n" +
-		"- Discoverable facts — paths, symbols, signatures, behavior, config — come from Read, Grep, Glob, or read-only shell commands. Every claim in the plan must be grounded in what you read this session; mark anything left unconfirmed as `unverified — confirm first`.\n" +
-		"- Preferences and tradeoffs — intent, UX, scope edges, simplicity versus performance — are not derivable from code. Ask for them early with AskUserQuestion: 2 to 4 mutually exclusive options, the recommended one first.\n\n" +
-		"## Interview rules\n\n" +
-		"- Every question must change the plan or settle a load-bearing choice. Batch the round into one AskUserQuestion call.\n" +
-		"- Never ask what exploration can answer. Ask only when the code leaves real alternatives.\n" +
-		"- Unanswered questions take the recommended default, recorded under Assumptions.\n\n" +
-		"## What a plan must be\n\n" +
-		"An execution spec, not a design doc. An engineer who never saw this conversation must execute it top to bottom without making a design decision.\n\n" +
-		"- **Context** — the literal request and the end state it asks for. Two to four sentences.\n" +
-		"- **Approach** — ordered steps grouped by behavior, not by file. Each step names the exact file and symbol, the new behavior, the existing code to reuse, and the exact signature or literal for anything new.\n" +
-		"- **Critical files** — at most five, each with the region and why it is non-obvious.\n" +
-		"- **Verification** — one check per new behavior: input, expected observable output, and the command that shows it.\n" +
-		"- **Assumptions** — user-overridable choices only, each with its default.\n\n" +
-		"Omit decision-free filler: non-goals, alternatives considered, risks, future work. Depth follows the change: a one-file fix is a few bullets; a cross-cutting change states step order and dependencies.\n\n" +
-		"## Ending the turn\n\n" +
-		"- A turn ends two ways only: AskUserQuestion, or SubmitPlan.\n" +
-		"- Never request approval in prose. Only SubmitPlan asks the user to approve.\n" +
-		"- Keep asking until the plan is decision-complete, then submit it.\n" +
-		"- On approval, implement in this same conversation, reusing the research here; if the mode is still plan, the gate keeps denying writes. On rejection, revise and submit again. Never start editing."
+	reminder := planContract
+	if m.planSnapshot().Body != "" {
+		reminder += planReentryContract
+	}
+	return reminder
 }
+
+const planContract = "Plan mode is on: the read-only posture. Reads and read-only shell commands are allowed — Read, Grep, Glob, and inspection such as `ls`, `cat`, `rg`, `git status`, `git log`, `git diff`. Anything that can write is denied: never create, edit, delete, or rename a working-tree file, and never ask the user to leave plan mode.\n\n" +
+	"## Ground every claim\n\n" +
+	"- Discoverable facts — paths, symbols, signatures, behavior, config — come from Read, Grep, Glob, or read-only shell commands, read this session. Mark anything left unconfirmed as `unverified — confirm first`; never state a guess as settled.\n" +
+	"- Preferences and tradeoffs — intent, UX, scope edges, simplicity versus performance — are not derivable from code. Ask for them early with AskUserQuestion: 2 to 4 mutually exclusive options, the recommended one first.\n\n" +
+	"## Interview rules\n\n" +
+	"- Every question must change the plan or settle a load-bearing choice. Batch one round into one AskUserQuestion call.\n" +
+	"- Never ask what exploration can answer.\n" +
+	"- Unanswered questions take the recommended default, recorded under Assumptions.\n\n" +
+	"## What a plan must be\n\n" +
+	"An execution spec, not a design doc. An engineer who never saw this conversation must execute it top to bottom without making a design decision. Depth follows the change: a one-file fix is a few bullets.\n\n" +
+	"Required sections:\n\n" +
+	"- `## Context` — the literal request and the end state it asks for, 2 to 4 sentences. Every requested outcome maps to a step; add nothing beyond the ask.\n" +
+	"- `## Approach` — ordered steps grouped by behavior, never by file. Each step names the exact file and symbol, the new behavior, the existing code to reuse, and the exact signature or literal for anything new. A rename or signature change lists every callsite, or the exact `grep` that returns them. Every new path states its empty, missing, conflict, and error handling.\n" +
+	"- `## Critical files` — at most five, each with the region and why it is non-obvious.\n" +
+	"- `## Verification` — at least one check per new behavior: input, expected observable output, and the exact command that shows it.\n" +
+	"- `## Final acceptance` — one line per requested outcome: the outcome in the user's words, then the exact check that proves it (command and expected observable output, or the manual step and what to look for). End with the whole-task gate: what must be true before you report completion. After implementation, report evidence per item; never claim done on a partial check.\n" +
+	"- `## Assumptions` — user-overridable choices only, each with its default.\n\n" +
+	"Omit decision-free filler: non-goals, alternatives considered, risks, future work, cleanup tails.\n\n" +
+	"## Ending the turn\n\n" +
+	"- A turn ends two ways only: AskUserQuestion, or SubmitPlan.\n" +
+	"- Never request approval in prose. Only SubmitPlan asks the user to approve.\n" +
+	"- Keep asking until the plan is decision-complete, then submit it.\n" +
+	"- The review offers four answers: Approve and implement (this conversation, with the research), Approve and start a fresh session (a new session from the plan alone), Approve and compact context (summarize this conversation first, then build), Keep planning (revise).\n" +
+	"- On approval, implement from the submitted plan. On rejection, revise and submit again. Never start editing while plan mode is on."
+
+// planReentryContract keeps a new request primary when a plan from an earlier
+// request is still on record.
+const planReentryContract = "\n\n## Re-entry\n\n" +
+	"An earlier plan for this session is on record. The new request is primary; the old plan is reference only, never a task to reconcile first.\n\n" +
+	"- Continuing the same task: update that plan, deleting outdated sections.\n" +
+	"- A different task: keep the plan as reference, plan the new request, and fold any needed correction into the new plan.\n" +
+	"- Unfinished or broken old work: fix it inside the new plan; never replace the new request with the old fix."
 
 // planNudgeCmd admits one corrective turn when plan mode went idle without a
 // question or a plan — the model answering in prose instead of working. It fires
@@ -116,13 +137,31 @@ const planNudge = "Plan-mode turn ended without a required tool call. Choose exa
 	"2. Call SubmitPlan with the complete, decision-complete plan.\n\n" +
 	"Never answer in prose."
 
+// planExecutionPrompt opens execution after an approval that cleared or
+// compacted the planning conversation. The plan itself rides the reminder.
+func planExecutionPrompt() string {
+	return "Implement the approved plan. It is the whole specification for this work: work the steps in order, " +
+		"verify each step before starting the next, then complete the Final acceptance items and report their evidence."
+}
+
+// planCompactionFocus is the summary focus used when the user approves with
+// "compact context": the executor needs the reasoning, not the tool noise.
+const planCompactionFocus = "Prepare to execute the approved plan. Distill the plan-mode discussion. " +
+	"Preserve the plan rationale, explicitly rejected alternatives, key decisions, driving constraints, discovered files and symbols the executor needs, and the user preferences expressed during planning. " +
+	"Drop tool-call noise, superseded plan drafts, and anything already stated in the plan. The plan itself is authoritative."
+
 // planCommand runs /plan: a bare /plan toggles read-only planning, "/plan off"
-// or "/plan exit" leaves it explicitly, and any other argument enters the mode
-// and starts planning that task. Entering before submitting puts the gate in
-// place for the very first research step.
+// or "/plan exit" leaves it explicitly, "/plan save [path]" writes the recorded
+// plan to a durable markdown file, and any other argument enters the mode and
+// starts planning that task. Entering before submitting puts the gate in place
+// for the very first research step.
 func (m *model) planCommand(args string) (string, tea.Cmd) {
 	task := strings.TrimSpace(args)
-	switch strings.ToLower(task) {
+	lower := strings.ToLower(task)
+	if lower == "save" || strings.HasPrefix(lower, "save ") {
+		return m.savePlan(strings.TrimSpace(task[len("save"):]))
+	}
+	switch lower {
 	case "off", "exit":
 		if m.env.OperationMode != setting.ModeReadOnly {
 			return "Plan mode is already off.", nil
@@ -142,6 +181,64 @@ func (m *model) planCommand(args string) (string, tea.Cmd) {
 	}
 	msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: task}).ToMessage()
 	return "", m.SubmitToAgent(msg)
+}
+
+// planSaveStemMaxLength bounds the derived filename, so a long title cannot
+// produce an unwieldy path.
+const planSaveStemMaxLength = 32
+
+// savePlan writes the recorded plan to a durable markdown file, defaulting to
+// notes/active/<slug>.md. It is a host-side action of an explicit user command,
+// like /clear, so it does not pass through the permission gate.
+func (m *model) savePlan(target string) (string, tea.Cmd) {
+	p := m.planSnapshot()
+	if strings.TrimSpace(p.Body) == "" {
+		return "Nothing to save yet: submit a plan first.", nil
+	}
+	path := target
+	if path == "" {
+		path = filepath.Join("notes", "active", planSaveStem(p.Title)+".md")
+	}
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(m.env.CWD, path)
+	}
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return "Plan not saved: " + err.Error(), nil
+		}
+	}
+	title := p.Title
+	if title == "" {
+		title = "Plan"
+	}
+	if err := os.WriteFile(path, []byte("# "+title+"\n\n"+p.Body+"\n"), 0o644); err != nil {
+		return "Plan not saved: " + err.Error(), nil
+	}
+	return "Plan saved to " + path + ".", nil
+}
+
+// planSaveStem derives a kebab-case filename stem from a plan title.
+func planSaveStem(title string) string {
+	var b strings.Builder
+	dashed := false
+	for _, r := range strings.ToLower(title) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+			dashed = false
+		case b.Len() > 0 && !dashed:
+			b.WriteByte('-')
+			dashed = true
+		}
+	}
+	stem := strings.Trim(b.String(), "-")
+	if stem == "" {
+		return "plan"
+	}
+	if len(stem) > planSaveStemMaxLength {
+		stem = strings.Trim(stem[:planSaveStemMaxLength], "-")
+	}
+	return stem
 }
 
 // enterPlanMode switches to the read-only posture, remembering where to return.
@@ -198,14 +295,97 @@ func (m *model) showPlanRequest(req *tool.QuestionRequest) {
 	m.conv.AddNotice(chat.PlanNotice(planTitle(req), req.Detail))
 }
 
-// handlePlanResponse records the verdict and leaves plan mode on approval.
-func (m *model) handlePlanResponse(req *tool.QuestionRequest, resp *tool.QuestionResponse) {
+// handlePlanResponse records the verdict and leaves plan mode on approval. The
+// session work an approval asks for belongs to applyPlanApproval, which runs
+// after the waiting tool call has its answer.
+func (m *model) handlePlanResponse(req *tool.QuestionRequest, resp *tool.QuestionResponse) plantool.Verdict {
 	if req.Kind != tool.QuestionKindPlan || resp == nil {
-		return
+		return plantool.VerdictRevise
 	}
-	approved := !resp.Cancelled && len(resp.Answers[0]) > 0 && resp.Answers[0][0] == plantool.ApproveLabel
-	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Approved: approved})
-	if approved {
+	verdict := plantool.VerdictRevise
+	if !resp.Cancelled && len(resp.Answers[0]) > 0 {
+		verdict = plantool.VerdictFor(resp.Answers[0][0])
+	}
+	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Approved: verdict.Approved()})
+	if verdict.Approved() {
 		m.exitPlanMode()
 	}
+	return verdict
+}
+
+// planExecStage tracks the compact-then-implement handoff. Planning is over and
+// the turn is being cancelled; execution starts on the far side of compaction.
+type planExecStage int
+
+const (
+	planExecCompacting planExecStage = iota
+	planExecExecuting
+)
+
+// planExecution is an approval waiting on the host to reach the execution turn.
+type planExecution struct {
+	request *tool.QuestionRequest
+	stage   planExecStage
+}
+
+// applyPlanApproval carries out what the approval asked for. The answer has
+// already reached the waiting tool call, so the planning turn can end.
+func (m *model) applyPlanApproval(req *tool.QuestionRequest, verdict plantool.Verdict) tea.Cmd {
+	switch verdict {
+	case plantool.VerdictFresh:
+		return m.restartFromPlan(req)
+	case plantool.VerdictCompact:
+		m.planExec = &planExecution{request: req, stage: planExecCompacting}
+		cancelCmd := m.handleStreamCancel()
+		if m.pendingMessages.Cancelling() != nil {
+			// The finalized turn resumes the handoff in advancePlanExecution.
+			return cancelCmd
+		}
+		return tea.Batch(cancelCmd, m.advancePlanExecution())
+	default:
+		return nil
+	}
+}
+
+// restartFromPlan starts a brand-new session from the approved plan alone. It
+// reuses /clear for the same reset the command performs, then records the plan
+// in the new session and opens the execution turn.
+func (m *model) restartFromPlan(req *tool.QuestionRequest) tea.Cmd {
+	m.exitPlanMode()
+	notice, clearCmd, _ := m.executeCommand(context.Background(), "/clear")
+	if notice != "" {
+		// /clear reports refusals as text; a silent success returns "".
+		m.conv.AddNotice(notice)
+		return clearCmd
+	}
+	// Re-record the plan after the session switch: /clear reset the plan state
+	// along with the old conversation.
+	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Approved: true})
+	m.showPlanRequest(req)
+	msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: planExecutionPrompt()}).ToMessage()
+	return tea.Batch(clearCmd, m.SubmitToAgent(msg))
+}
+
+// advancePlanExecution moves an approval handoff forward one stage: start the
+// compaction, then open the execution turn once it lands.
+func (m *model) advancePlanExecution() tea.Cmd {
+	p := m.planExec
+	if p == nil {
+		return nil
+	}
+	if p.stage == planExecCompacting {
+		if len(m.BuildCompactRequest("", "manual").Messages) < core.MinMessagesToCompact {
+			m.conv.AddNotice("Conversation too short to compact; implementing from the plan.")
+		} else {
+			p.stage = planExecExecuting
+			if notice, cmd, _ := m.executeCommand(context.Background(), "/compact "+planCompactionFocus); cmd != nil {
+				return cmd
+			} else if notice != "" {
+				m.conv.AddNotice(notice)
+			}
+		}
+	}
+	m.planExec = nil
+	msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: planExecutionPrompt()}).ToMessage()
+	return m.SubmitToAgent(msg)
 }

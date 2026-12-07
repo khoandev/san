@@ -602,6 +602,11 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 				cmds = append(cmds, m.CommitMessages()...)
 			}
 		}
+		// An approved plan waiting on compaction resumes here: the cancelled
+		// planning turn is closed, so the summary can run.
+		if m.planExec != nil && m.planExec.stage == planExecCompacting {
+			cmds = append(cmds, m.advancePlanExecution())
+		}
 		continuation := m.queueContinuation
 		m.queueContinuation = nil
 		if m.pendingMessages.Len() > 0 && m.pendingMessages.CanDeliver(false) {

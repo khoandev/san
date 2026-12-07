@@ -104,13 +104,13 @@ func (m *model) handleQuestionResponse(msg chat.QuestionResponseMsg) tea.Cmd {
 	if response == nil || response.RequestID != msg.Request.ID {
 		return nil
 	}
-	m.handlePlanResponse(msg.Request, response)
+	verdict := m.handlePlanResponse(msg.Request, response)
 	select {
 	case req.Question.Reply <- response:
 	default:
 	}
 	m.finishUserPrompt()
-	return m.advanceUserPrompts()
+	return tea.Batch(m.applyPlanApproval(msg.Request, verdict), m.advanceUserPrompts())
 }
 
 func (m *model) handleSecretPromptResponse(msg input.SecretPromptResponseMsg) tea.Cmd {

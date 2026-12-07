@@ -146,6 +146,18 @@ func (m *model) OnCompactEnd(sdkagent.CompactionEnd) tea.Cmd {
 	return nil
 }
 
+// finishPlanCompaction opens the execution turn when an approved plan was
+// waiting on a compaction that did not land. Empty notice means it landed.
+func (m *model) finishPlanCompaction(notice string) tea.Cmd {
+	if m.planExec == nil || m.planExec.stage != planExecExecuting {
+		return nil
+	}
+	if notice != "" {
+		m.conv.AddNotice(notice)
+	}
+	return m.advancePlanExecution()
+}
+
 func (m *model) OnCompactStart(count int) tea.Cmd {
 	m.conv.Stream.Stop()
 	m.conv.Compact.Active = true
@@ -200,7 +212,13 @@ func (m *model) OnCompacted(info core.Compacted) tea.Cmd {
 	}
 
 	scrollPart := tea.Sequence(append(scrollbackCmds, tea.ClearScreen)...)
-	return tea.Batch(scrollPart, m.ListenForAgentEvents(), widgets.StatusTimer(3*time.Second, token), m.sendNextQueuedInputIfIdle())
+	cmds := []tea.Cmd{scrollPart, m.ListenForAgentEvents(), widgets.StatusTimer(3*time.Second, token), m.sendNextQueuedInputIfIdle()}
+	// A plan approved with "compact context" opens its execution turn here: the
+	// summary is in, so the executor starts from it.
+	if cmd := m.finishPlanCompaction(""); cmd != nil {
+		cmds = append(cmds, cmd)
+	}
+	return tea.Batch(cmds...)
 }
 
 // HandleCompactResult applies a manual /compact result. It does not reset the UI
@@ -219,9 +237,16 @@ func (m *model) HandleCompactResult(msg chat.CompactResultMsg) tea.Cmd {
 	if p.completion != nil && !reflect.DeepEqual(p.messages, m.features.Agent.Messages()) {
 		if err := m.cancelManualCompaction(); err != nil {
 			m.conv.AddNotice("Compaction cleanup failed: " + err.Error())
-			return tea.Batch(m.CommitMessages()...)
+			cmds := m.CommitMessages()
+			if cmd := m.finishPlanCompaction("Compaction cleanup failed; implementing from the plan."); cmd != nil {
+				cmds = append(cmds, cmd)
+			}
+			return tea.Batch(cmds...)
 		}
 		m.conv.Compact.Complete("Compaction discarded because the conversation changed.", true)
+		if cmd := m.finishPlanCompaction("Compaction discarded because the conversation changed; implementing from the plan."); cmd != nil {
+			return cmd
+		}
 		return nil
 	}
 	// Release ownership before opening an inactive transcript (which replaces
@@ -234,12 +259,20 @@ func (m *model) HandleCompactResult(msg chat.CompactResultMsg) tea.Cmd {
 		// pressing /compact on a summary used to spend a model call to
 		// summarise it again, a little worse each time.
 		m.conv.Compact.Complete("Nothing to compact — the conversation is already this short.", false)
-		return tea.Batch(append(m.CommitMessages(), m.sendNextQueuedInputIfIdle())...)
+		cmds := append(m.CommitMessages(), m.sendNextQueuedInputIfIdle())
+		if cmd := m.finishPlanCompaction("Nothing to compact; implementing from the plan."); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+		return tea.Batch(cmds...)
 	}
 	if msg.Err != nil {
 		discardCompaction(msg.Completion)
 		m.conv.Compact.Complete(fmt.Sprintf("Compaction could not be completed: %v", msg.Err), true)
-		return tea.Batch(m.CommitMessages()...)
+		cmds := m.CommitMessages()
+		if cmd := m.finishPlanCompaction(fmt.Sprintf("Compaction failed: %v; implementing from the plan.", msg.Err)); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+		return tea.Batch(cmds...)
 	}
 
 	// Don't complete the SESSION SUMMARY box here: the count is finalized in
@@ -250,7 +283,11 @@ func (m *model) HandleCompactResult(msg chat.CompactResultMsg) tea.Cmd {
 	if err != nil {
 		discardCompaction(msg.Completion)
 		m.conv.Compact.Complete(fmt.Sprintf("Compaction could not be queued: %v", err), true)
-		return tea.Batch(m.CommitMessages()...)
+		cmds := m.CommitMessages()
+		if cmd := m.finishPlanCompaction(fmt.Sprintf("Compaction failed: %v; implementing from the plan.", err)); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+		return tea.Batch(cmds...)
 	}
 	if accepted {
 		return tea.Batch(m.CommitMessages()...)
@@ -258,7 +295,11 @@ func (m *model) HandleCompactResult(msg chat.CompactResultMsg) tea.Cmd {
 	summary, info, err := runtime.RecordManualCompaction(p.session, msg.CompactResult)
 	if err != nil {
 		m.conv.Compact.Complete(fmt.Sprintf("Compaction could not be saved: %v", err), true)
-		return tea.Batch(m.CommitMessages()...)
+		cmds := m.CommitMessages()
+		if cmd := m.finishPlanCompaction(fmt.Sprintf("Compaction could not be saved: %v; implementing from the plan.", err)); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
+		return tea.Batch(cmds...)
 	}
 	m.features.Agent.SetMessages([]core.Message{summary})
 	return m.OnCompacted(info)

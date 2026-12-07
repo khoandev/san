@@ -1,7 +1,7 @@
 // Package plan provides SubmitPlan, the tool that hands a finished plan to the
 // user for review. It edits nothing: the host renders the plan, the user
-// approves or asks for changes, and the response decides whether the turn
-// continues into implementation.
+// chooses how to proceed, and the response decides whether the turn continues
+// into implementation.
 package plan
 
 import (
@@ -18,13 +18,53 @@ import (
 const IconSubmitPlan = "📋"
 
 // Response labels the plan-review prompt offers. The host compares the answer
-// against ApproveLabel to decide whether plan mode ends.
+// against them with VerdictFor to decide what happens next.
 const (
-	ApproveLabel = "Approve and start building"
-	ReviseLabel  = "Keep planning"
+	ApproveLabel        = "Approve and implement"
+	ApproveFreshLabel   = "Approve and start a fresh session"
+	ApproveCompactLabel = "Approve and compact context"
+	ReviseLabel         = "Keep planning"
 )
 
+// Verdict is the user's decision at the plan review.
+type Verdict int
+
+const (
+	// VerdictRevise keeps plan mode on: the plan needs more work.
+	VerdictRevise Verdict = iota
+	// VerdictImplement approves and implements in this conversation.
+	VerdictImplement
+	// VerdictFresh approves and asks for a new session that starts from the
+	// plan alone.
+	VerdictFresh
+	// VerdictCompact approves and asks to summarize the planning conversation
+	// before implementing.
+	VerdictCompact
+)
+
+// Approved reports whether the verdict ends plan mode.
+func (v Verdict) Approved() bool { return v != VerdictRevise }
+
+// VerdictFor maps one answer label to its verdict. Anything else — free-text
+// feedback in particular — is a revision request.
+func VerdictFor(answer string) Verdict {
+	switch strings.TrimSpace(answer) {
+	case ApproveLabel:
+		return VerdictImplement
+	case ApproveFreshLabel:
+		return VerdictFresh
+	case ApproveCompactLabel:
+		return VerdictCompact
+	default:
+		return VerdictRevise
+	}
+}
+
 const description = "Submit a plan for user review before implementation."
+
+// Required sections. SubmitPlan rejects a plan that lacks the checks the
+// implementer needs to decide when the work is done.
+var requiredSections = []string{"verification", "final acceptance"}
 
 // SubmitPlanTool is the model-facing plan submission.
 type SubmitPlanTool struct{}
@@ -53,8 +93,13 @@ func (t *SubmitPlanTool) Schema() core.ToolSchema {
 				},
 				"plan": map[string]any{
 					"type": "string",
-					"description": "The complete plan in markdown, self-contained: Context, Approach (ordered steps naming exact files and symbols), " +
-						"Critical files, Verification (input, expected output, command), and Assumptions. " +
+					"description": "The complete plan in markdown. Required sections: " +
+						"`## Context` (the literal request and end state), " +
+						"`## Approach` (ordered behavior steps naming exact files and symbols, reused code, and exact signatures or literals), " +
+						"`## Critical files` (at most five, with the region and why it is non-obvious), " +
+						"`## Verification` (one check per new behavior: input, expected observable output, command), " +
+						"`## Final acceptance` (one line per requested outcome with the exact check that proves it, and the whole-task gate), and " +
+						"`## Assumptions` (user-overridable choices with their defaults). " +
 						"An engineer who never saw this conversation must execute it without making a design decision. " +
 						"Mark anything unconfirmed as `unverified — confirm first`.",
 				},
@@ -73,6 +118,9 @@ func (t *SubmitPlanTool) PrepareInteraction(ctx context.Context, params map[stri
 	if body == "" {
 		return nil, fmt.Errorf("plan must not be empty")
 	}
+	if missing := missingSections(body); len(missing) > 0 {
+		return nil, fmt.Errorf("plan is missing the required section(s) %s; add them and call SubmitPlan again", strings.Join(missing, " and "))
+	}
 	title := planTitle(params, body)
 	return &tool.QuestionRequest{
 		ID:     tool.GenerateRequestID(),
@@ -80,13 +128,39 @@ func (t *SubmitPlanTool) PrepareInteraction(ctx context.Context, params map[stri
 		Detail: body,
 		Questions: []tool.Question{{
 			Header:   title,
-			Question: "Approve this plan and start implementing?",
+			Question: "How should this plan proceed?",
 			Options: []tool.QuestionOption{
-				{Label: ApproveLabel, Description: "Carry out the plan"},
+				{Label: ApproveLabel, Description: "Carry out the plan here, reusing the research"},
+				{Label: ApproveFreshLabel, Description: "Clear this conversation into a new session and build from the plan alone"},
+				{Label: ApproveCompactLabel, Description: "Summarize this conversation first, then build"},
 				{Label: ReviseLabel, Description: "Stay in planning; type what should change"},
 			},
 		}},
 	}, nil
+}
+
+// missingSections returns the required section names the plan does not carry
+// as a level-2 or level-3 markdown heading.
+func missingSections(body string) []string {
+	have := map[string]bool{}
+	for line := range strings.SplitSeq(body, "\n") {
+		trimmed := strings.TrimSpace(line)
+		heading, ok := strings.CutPrefix(trimmed, "## ")
+		if !ok {
+			heading, ok = strings.CutPrefix(trimmed, "### ")
+		}
+		if !ok {
+			continue
+		}
+		have[strings.ToLower(strings.TrimSpace(heading))] = true
+	}
+	var missing []string
+	for _, name := range requiredSections {
+		if !have[name] {
+			missing = append(missing, "`## "+strings.ToUpper(name[:1])+name[1:]+"`")
+		}
+	}
+	return missing
 }
 
 // ExecuteWithResponse turns the user's verdict into the instruction the model
@@ -113,12 +187,18 @@ func (t *SubmitPlanTool) ExecuteWithResponse(ctx context.Context, params map[str
 	}
 
 	answer := strings.Join(resp.Answers[0], ", ")
-	if answer == ApproveLabel {
+	switch VerdictFor(answer) {
+	case VerdictImplement:
 		// Say what the user decided, not what the host did with the mode: the
 		// host owns that, and a non-TUI host may keep plan mode on.
 		return result("The user approved the plan. Implement it now, reusing the research already in this conversation. "+
-			"Do not restate the plan. If a write tool is still denied, the session is still in plan mode: report that instead of retrying.\n\n"+
+			"Do not restate the plan. Work the steps in order, verify each step before starting the next, then complete the Final acceptance items and report their evidence. "+
+			"If a write tool is still denied, the session is still in plan mode: report that instead of retrying.\n\n"+
 			"# "+title+"\n\n"+body,
+			"Approved")
+	case VerdictFresh, VerdictCompact:
+		return result(fmt.Sprintf("The user approved the plan with %q. The host clears or compacts this conversation and opens execution from the plan. "+
+			"Do not start implementing in this turn.\n\n# %s\n\n%s", answer, title, body),
 			"Approved")
 	}
 

@@ -193,6 +193,9 @@ type model struct {
 	planToolUsedThisTurn bool
 	// planNudged bounds planNudgeCmd to one corrective turn per stretch.
 	planNudged bool
+	// planExec is an approval whose execution turn has not opened yet — the
+	// fresh-session and compact-then-implement handoffs.
+	planExec *planExecution
 
 	// turnOpenedBy is the message that started the running turn; messages
 	// that enter mid-turn belong to it.

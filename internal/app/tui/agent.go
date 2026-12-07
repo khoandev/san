@@ -585,6 +585,7 @@ func (m *model) ResetAgentRuntime() error {
 	m.setPlan(session.PlanState{})
 	m.planReturnMode = setting.ModeNormal
 	m.planNudged = false
+	m.planExec = nil
 	m.cancelMemoryInput()
 	m.cancelAutopilot()
 	if err := m.cancelManualCompaction(); err != nil {

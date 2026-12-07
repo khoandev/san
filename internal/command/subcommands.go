@@ -69,6 +69,7 @@ var builtinSubcommands = map[string][]Info{
 	},
 	"plan": {
 		{Name: "plan off", Description: "Leave plan mode"},
+		{Name: "plan save", Description: "Save the plan to notes/active/"},
 	},
 }
 
