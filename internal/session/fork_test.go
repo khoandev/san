@@ -17,8 +17,8 @@ import (
 
 var forkNow = time.Date(2026, 11, 9, 15, 0, 0, 0, time.UTC)
 
-// forkSource builds a session with a group hint, a foreign-sourced message and
-// a standalone model call whose request copy lives in blobs/.
+// forkSource builds a session with a title, a foreign-sourced message and a
+// standalone model call whose request copy lives in blobs/.
 func forkSource(t *testing.T, store *Store) *eventSession {
 	t.Helper()
 	ctx := context.Background()
@@ -41,7 +41,7 @@ func forkSource(t *testing.T, store *Store) *eventSession {
 		evt Event
 	}{
 		{"m", EventValidationContext{}, testEvent(2, "", MessageAppendPayload{Messages: []ai.Message{eventText("u1", ai.RoleUser, "hello")}})},
-		{"g", EventValidationContext{}, testEvent(3, "", SessionUpdatePayload{State: &StatePatch{GroupHint: SetField(GroupHint{GroupID: "g", MemberID: "me"})}})},
+		{"g", EventValidationContext{}, testEvent(3, "", SessionUpdatePayload{State: &StatePatch{Title: SetField("named")}})},
 		{"f", foreign, func() Event {
 			e := testEvent(4, "", MessageAppendPayload{Messages: []ai.Message{eventText("from-child", ai.RoleAssistant, "done")}})
 			e.Source = &EventRef{Session: "child", Seq: 1}
@@ -80,18 +80,18 @@ func TestForkCopiesThePrefixAndStaysIndependent(t *testing.T) {
 	got, _ := fork.eventSnapshot()
 	want, _ := src.eventSnapshot()
 	ge, we := got.Events(), want.Events()
-	if len(ge) != len(we)+1 || ge[len(ge)-1].Type != EventSessionUpdate {
-		t.Fatalf("want the source events plus one group-hint clear, got %d vs %d", len(ge), len(we))
+	if len(ge) != len(we) {
+		t.Fatalf("want the source events copied unchanged, got %d vs %d", len(ge), len(we))
 	}
-	if !reflect.DeepEqual(ge[1:len(we)], we[1:]) {
+	if !reflect.DeepEqual(ge[1:], we[1:]) {
 		t.Fatal("copied events differ from the source's")
 	}
 	id := got.Identity()
 	if id.Fork == nil || id.Fork.Session != "src" || id.Fork.Seq != 5 || id.Parent != nil || id.AgentID != "main" {
 		t.Fatalf("identity: %+v", id)
 	}
-	if got.State().GroupHint != nil || want.State().GroupHint == nil {
-		t.Fatal("group hint must be cleared in the fork only")
+	if got.State().Title == nil || *got.State().Title != "named" {
+		t.Fatal("state did not copy into the fork")
 	}
 	if !reflect.DeepEqual(got.Messages(), want.Messages()) || !reflect.DeepEqual(got.Unfinished(), want.Unfinished()) {
 		t.Fatal("history or unfinished work changed in the copy")
@@ -159,8 +159,8 @@ func TestForkOmitsUnfinishedBackgroundTasksFromTracker(t *testing.T) {
 	if !bytes.Equal(before, eventBytes(t, src)) {
 		t.Fatal("fork changed the source's tracker")
 	}
-	if replayed.State().GroupHint != nil || len(replayed.Events()) != 7 {
-		t.Fatal("fork should detach the group and unfinished tasks in one event")
+	if len(replayed.Events()) != 7 {
+		t.Fatal("fork should detach unfinished tasks in one event")
 	}
 	tracker := todo.NewStore()
 	tracker.Import(*replayed.State().Todos)

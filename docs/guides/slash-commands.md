@@ -6,9 +6,8 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 
 | Command | Function |
 |---------|----------|
-| `/quota` | Show the current model’s latest subscription quota snapshot (the same reading as the status bar); does not send a model request |
 | `/models` | Select model and manage provider connections |
-| `/persona` | Switch the active persona (alias: `/identity`) |
+| `/persona` | Switch the active persona |
 | `/clear` | Clear chat history |
 | `/fork` | Fork the current conversation; running background tasks stay in the original session |
 | `/resume` | Resume a previous session |
@@ -21,17 +20,13 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | `/context` | Show what is filling the context window; `/context limit <window> <output>` \| `reset` overrides it |
 | `/compact` | Compress conversation history |
 | `/btw <question>` | Ask a side question, even mid-turn, without adding it to the conversation |
-| `/recap` | Recap where this session stands: the goal, now, and the next step |
-| `/init` | Create AGENTS.md and config files |
-| `/memory` | View or edit instruction files and the repository's Auto Memory; `t` toggles Auto Memory and `d` repoints its directory without moving notes |
-| `/reflect` | Configure Auto Memory (Recall, Update, and [index preview options](../concepts/auto-memory.md#index-preview)), Auto Skill, and [Recap](../concepts/aside.md#recap); press Tab to switch tabs |
+| `/memory` | Browse or edit instruction files and the repository's Auto Memory: `browse`, `on`, `off`, `list`, `show`, `edit [global|project|local]`, `init [local|rules]`. In browse, `t` toggles Auto Memory and `d` repoints its directory |
+| `/reflect` | Configure Auto Memory (Recall, Update, and [index preview options](../concepts/auto-memory.md#index-preview)) and Auto Skill; press Tab to switch tabs |
 | `/reflect memory` | Run a one-off [Auto Memory Update](../concepts/auto-memory.md#update) after an eligible completed turn, even when automatic Update is off; does not edit project instructions |
 | `/mcp` | Manage MCP servers |
-| `/plugin` | Manage plugins |
-| `/reload-plugins` | Reload plugins and refresh plugin-backed components |
+| `/plugin` | Manage plugins; reload them to refresh plugin-backed components |
 | `/trust` | Trust the current folder so its own hooks, MCP servers, plugins and allow rules apply without restarting |
 | `/think` | Cycle the active model's advertised reasoning efforts; `/think <effort>` selects one directly |
-| `/loop` | Schedule recurring or one-shot prompts and manage loop jobs |
 | `/flow` | Describe a goal to generate a blueprint for Review; `run <name>` launches a saved blueprint. Inspect, retry and stop through explicit subcommands. |
 | `/search` | Select search engine for web search |
 
@@ -39,7 +34,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 
 ## UI Interactions
 
-- Commands are matched against the registry as the user types; a suggestion dropdown appears. A space after a command opens its subcommands (for example `/flow `, `/plugin `, `/mcp `, `/reflect `, `/memory `, `/loop `). Tab or Enter completes the highlighted path; another space opens the next level. `/flow show ` and `/flow run ` offer saved blueprint names; after `/flow run <name> ` the referenced input keys are offered as `key=` so the value can be typed immediately.
+- Commands are matched against the registry as the user types; a suggestion dropdown appears. A space after a command opens its subcommands (for example `/flow `, `/plugin `, `/mcp `, `/reflect `, `/memory `). Tab or Enter completes the highlighted path; another space opens the next level. `/flow show ` and `/flow run ` offer saved blueprint names; after `/flow run <name> ` the referenced input keys are offered as `key=` so the value can be typed immediately.
 - Selector commands (`/models`, `/skills`, `/search`, etc.) open a scrollable picker overlay.
 - `/clear` immediately resets the visible conversation.
 - `/history`, or **Ctrl+O when idle**, opens the session transcript in the
@@ -58,6 +53,5 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
   the values available for the current model. `/think ultra` selects a catalog
   effort; it does not enable Codex Ultra's multi-agent mode.
 - `/context` prints a stacked bar and a per-category breakdown into the transcript. The status bar's `X/Y` context figure says how full the window is; `/context` says what filled it. The total is the provider's measured size of the last call — its prompt plus its reply, which the next call sends back. The split across categories is estimated and scaled to that total.
-- `/loop` has a dedicated reference page: see [Loop Scheduling Command](./loop.md).
 
 See [Testing slash commands](../operations/command-testing.md#slash-commands) for package tests and interactive checks.

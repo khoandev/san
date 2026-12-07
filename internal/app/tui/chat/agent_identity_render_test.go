@@ -25,7 +25,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 			widgets.InitTheme("light")
 		}
 	})
-	for slot := range memberPalette {
+	for slot := range identityPalette {
 		identity := AgentDisplay{ID: "worker-route", Name: "reviewer", ColorKey: slot}
 		identities := map[string]AgentDisplay{"spawn": identity, "worker-route": identity, "native-session": identity}
 		for _, theme := range []string{"light", "dark"} {
@@ -34,7 +34,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 				call := core.ToolCall{ID: "spawn", Name: "Agent", Input: `{"name":"reviewer","description":"Check"}`}
 				params := ToolCallsParams{AgentPreviewLines: 1, ToolCalls: []core.ToolCall{call}, PendingCalls: []core.ToolCall{call}, Width: width,
 					AgentIdentities: identities, ToolStartedAt: map[string]time.Time{call.ID: time.Now()}}
-				header := renderAgentHeading("reviewer: Check", width, "●", memberPalette[slot])
+				header := renderAgentHeading("reviewer: Check", width, "●", identityPalette[slot])
 				live := RenderToolCalls(params)
 				spinner := RenderPendingToolSpinner(PendingToolSpinnerParams{
 					PendingCalls: params.PendingCalls, CurrentIdx: 0, Width: width, AgentPreviewLines: params.AgentPreviewLines,
@@ -43,7 +43,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 				if spinner != live {
 					t.Fatalf("pending spinner lost identity: %q != %q", spinner, live)
 				}
-				label := lipgloss.NewStyle().Foreground(memberPalette[slot]).Render("reviewer")
+				label := lipgloss.NewStyle().Foreground(identityPalette[slot]).Render("reviewer")
 				if !strings.Contains(strings.SplitN(live, "\n", 2)[0], label) || !strings.Contains(live, toolResultStyle.Render(": Check")) {
 					t.Fatalf("%s width %d: live identity changed: %q", theme, width, live)
 				}
@@ -55,7 +55,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 				input := `{"to":"worker-route","subject":"Check limits","message":"Verify limits"}`
 				params.ToolCalls = []core.ToolCall{{ID: "mail", Name: "SendMessage", Input: input}}
 				mail := RenderToolCalls(params)
-				nameStyle := lipgloss.NewStyle().Foreground(memberPalette[slot]).Bold(true)
+				nameStyle := lipgloss.NewStyle().Foreground(identityPalette[slot]).Bold(true)
 				if strings.Contains(ansi.Strip(mail), "worker-route") || !strings.Contains(mail, nameStyle.Render("reviewer")) || params.ToolCalls[0].Input != input {
 					t.Fatalf("%s width %d: message identity or routing input changed: %q", theme, width, mail)
 				}
@@ -67,7 +67,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 					t.Fatalf("%s width %d: sender identity changed: %q", theme, width, received)
 				}
 				notice := parseAgentEnvelope(`<task-notification task-id="worker-route" status="failed" description="Check limits">Error: provider unavailable</task-notification>`).renderWithIdentity(ctx)
-				identityStyle := lipgloss.NewStyle().Foreground(memberPalette[slot])
+				identityStyle := lipgloss.NewStyle().Foreground(identityPalette[slot])
 				if !strings.Contains(notice, identityStyle.Render("●")) || !strings.Contains(ansi.Strip(notice), "reviewer") || !strings.Contains(ansi.Strip(notice), "Failed") {
 					t.Fatalf("%s width %d: failure changed identity or lost outcome: %q", theme, width, notice)
 				}
@@ -85,7 +85,7 @@ func TestAgentIdentityColorAcrossLifecycle(t *testing.T) {
 }
 
 func TestAgentIdentityPaletteExcludesRed(t *testing.T) {
-	for slot, tone := range memberPalette {
+	for slot, tone := range identityPalette {
 		for _, hex := range []string{tone.Dark, tone.Light} {
 			rgb, err := strconv.ParseUint(strings.TrimPrefix(hex, "#"), 16, 24)
 			if err != nil {
@@ -117,7 +117,7 @@ func TestAgentIdentityDuplicateAndUnknownNames(t *testing.T) {
 		t.Fatalf("duplicate name lacks stable ID: %q", got)
 	}
 	id := "unresolved-agent-123456789abcdef"
-	got := ansi.Strip(renderAgentMessageLine("●", "To", id, "Check", 32, nil, nil, nil))
+	got := ansi.Strip(renderAgentMessageLine("●", "To", id, "Check", 32, nil, nil))
 	if strings.Contains(got, id) || !strings.Contains(got, shortAgentDisplayID(id)) || ansi.StringWidth(got) > 32 {
 		t.Fatalf("unknown recipient lacks bounded ID fallback: %q", got)
 	}

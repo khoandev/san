@@ -14,7 +14,7 @@ func TestCompletionAcceptanceBatch(t *testing.T) {
 	store := cleanStore(t)
 	s := createTyped(t, store, CreateOptions{ID: "completion"})
 	extra := []ai.Message{eventText("prompt", ai.RoleUser, "temporary")}
-	c := s.Completion(PurposeRecap, extra...)
+	c := s.Completion(PurposeBtw, extra...)
 	extra[0].Content[0].Text = "mutated"
 	finish, err := c.Admission()(t.Context(), "test", ai.Model{ID: "model"}, &ai.Request{Messages: []ai.Message{eventText("prompt", ai.RoleUser, "temporary")}})
 	if err != nil {
@@ -35,7 +35,7 @@ func TestCompletionAcceptanceBatch(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if err := c.Finish(ctx, Event{Payload: AnnotationAddPayload{Text: "delivered recap"}}); err != nil {
+	if err := c.Finish(ctx, Event{Payload: AnnotationAddPayload{Text: "delivered side reply"}}); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Close(); err != nil {
@@ -107,7 +107,7 @@ func TestCompletionRetryAndDiscard(t *testing.T) {
 
 func TestCompletionCloseWhileRunning(t *testing.T) {
 	s := createTyped(t, cleanStore(t), CreateOptions{ID: "cancelled"})
-	c := s.Completion(PurposeRecap)
+	c := s.Completion(PurposeBtw)
 	f, err := c.Admission()(t.Context(), "test", ai.Model{ID: "model"}, &ai.Request{})
 	if err != nil {
 		t.Fatal(err)

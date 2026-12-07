@@ -75,7 +75,6 @@ type RenderContext struct {
 	// ── Decorations (color / activity maps) ─────────────────────
 	AgentIdentities map[string]AgentDisplay
 	AgentColors     map[string]string
-	MemberColors    map[string]int // group member → palette slot, fixed for the session
 	TaskActivity    map[int][]string
 	TaskOwnerMap    map[string]string
 	ManagedAgents   []AgentView
@@ -333,7 +332,7 @@ func renderMessageBody(p RenderContext, idx int, isStreaming bool) string {
 			if envelope.kind == envelopeTask && envelope.attributed {
 				sb.WriteString(envelope.renderDisplayNotice(p))
 			} else {
-				sb.WriteString(RenderAgentNotice(msg.Content, p.Width, p.MemberColors))
+				sb.WriteString(RenderAgentNotice(msg.Content, p.Width))
 			}
 		} else if msg.AutoMemoryRecallNotice != nil {
 			sb.WriteString(renderMemoryRecallNotice(msg.AutoMemoryRecallNotice, p.Width))
@@ -341,9 +340,6 @@ func renderMessageBody(p RenderContext, idx int, isStreaming bool) string {
 			sb.WriteString(renderRecordedRecallNotice(rest, p.Width))
 		} else if msg.AutoMemoryUpdated || isMemoryUpdateNotice(msg.Content) {
 			sb.WriteString(renderMemoryUpdateNotice(msg.Content, p.Width))
-		} else if rest, ok := strings.CutPrefix(msg.Content, recapNoticePrefix); ok {
-			facts, body, _ := strings.Cut(rest, "\n\n")
-			sb.WriteString(RenderRecap(sideMarkStyle.Render(widgets.RecapMark), facts, body, p.Width))
 		} else if rest, ok := strings.CutPrefix(msg.Content, sideNoticePrefix); ok {
 			question, answer, _ := strings.Cut(rest, "\n\n")
 			sb.WriteString(RenderSideAnswer(question, answer, p.Width, p.MDRenderer))
@@ -418,7 +414,6 @@ func renderMessageTools(p RenderContext, msg core.ChatMessage, idx int) string {
 		Frame:              p.Frame,
 		AgentIdentities:    p.AgentIdentities,
 		AgentColors:        p.AgentColors,
-		MemberColors:       p.MemberColors,
 		SpinnerView:        p.SpinnerView,
 		TaskOwnerMap:       p.TaskOwnerMap,
 		MDRenderer:         p.MDRenderer,

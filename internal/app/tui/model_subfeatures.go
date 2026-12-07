@@ -75,4 +75,3 @@ func (m *model) StartExternalEditor(path string) tea.Cmd {
 }
 
 func (m *model) SpinnerTickCmd() tea.Cmd { return m.conv.Spinner.Tick }
-func (m *model) ResetCronQueue()         { m.cronQueue = nil }

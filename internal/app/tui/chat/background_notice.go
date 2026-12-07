@@ -13,7 +13,7 @@ func backgroundIdentityColor(id string) widgets.AdaptiveColor {
 	if id == "" {
 		return widgets.CurrentTheme.TextDim
 	}
-	return memberColor(id, nil)
+	return hashedIdentityColor(id)
 }
 
 func backgroundLaunchDetail(name string, result ToolResultData, params ToolCallsParams) string {

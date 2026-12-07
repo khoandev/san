@@ -279,12 +279,11 @@ func (m *model) continuationCount() string {
 	return fmt.Sprintf("%d/%d", m.autopilotContinuations, m.env.AutoPilot.ResolvedMaxContinuations())
 }
 
-// drivingChanged reports whether an edit touched anything beyond Suggest and
-// Recap, the switches that work without AutoPilot mode.
+// drivingChanged reports whether an edit touched anything beyond Suggest, the
+// switch that works without AutoPilot mode.
 func drivingChanged(before, after setting.AutoPilotSettings) bool {
 	probe := before
 	probe.Steers.Suggest = after.Steers.Suggest
-	probe.RecapAfterMinutes = after.RecapAfterMinutes
 	return !probe.Equal(after)
 }
 

@@ -372,7 +372,7 @@ type SystemChange struct {
 	Slot    int
 	Content string // empty when Removed
 	Removed bool
-	Caller  string // e.g. "system:init", "command:/identity"
+	Caller  string // e.g. "system:init", "command:/persona"
 }
 
 // ToolsChange is one mutation to the tool registry.

@@ -72,10 +72,10 @@ prefer its standard/optional surfaces before extensions or draft features.
 | History, fork, rename | Standard new/load/resume/list/delete/close where supported; extensions for missing operations; restore native state without granting bypass |
 | Models, modes, personas, skills | Config options and executable command discovery; preserve native defaults and validate legacy-client mappings |
 | Subagents, tasks, workflows | Standard tool/plan summaries plus task extensions for topology, output, messaging, Stop/Kill and continuation; a plan is not a scheduler |
-| Cron, AutoPilot, groups, self-learning | Existing backend services/settings; commands/extensions for controls, explicit idle/stop/disconnect ownership |
+| AutoPilot, self-learning | Existing backend services/settings; commands/extensions for controls, explicit idle/stop/disconnect ownership |
 | Memory, compaction, tokens/cost | Backend context policy; negotiated compaction/usage updates and commands; detailed diagnostics stay San-owned |
 | MCP, plugins, hooks, trust | Existing native loading, scoped client MCP config and gated management commands; client settings never silently replace San policy |
-| Recap, side questions, queued input | Separate command/queue operations; preserve whether input enters history or wakes main; layout/scrollback stay client-owned |
+| Side questions, queued input | Separate command/queue operations; preserve whether input enters history or wakes main; layout/scrollback stay client-owned |
 
 Extensions use a versioned `genai-io/san` capability in `_meta` and `_san/` methods,
 only after agreement. Standard summaries stay readable without an extension UI;

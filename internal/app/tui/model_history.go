@@ -88,8 +88,8 @@ func (m *model) historyEntries(messages []core.ChatMessage) []input.TranscriptEn
 		ThinkingDisplay: m.env.ThinkingDisplay, BashPreviewLines: m.env.BashPreviewLines,
 		AgentPreviewLines: m.env.AgentPreviewLines,
 		AgentIdentities:   m.conv.AgentDisplayHistorySnapshot(messages),
-		AgentColors:       m.agentColors(), MemberColors: m.grp.colors,
-		TaskOwnerMap: buildTaskOwnerMap(m.features.Tracker.List()),
+		AgentColors:       m.agentColors(),
+		TaskOwnerMap:      buildTaskOwnerMap(m.features.Tracker.List()),
 	}
 	renderer := func(width int) *chat.MDRenderer {
 		if params.Width != width {
@@ -158,8 +158,8 @@ func (m *model) historyEntries(messages []core.ChatMessage) []input.TranscriptEn
 					Width: width, MDRenderer: renderer(width),
 					AgentPreviewLines: params.AgentPreviewLines,
 					AgentIdentities:   params.AgentIdentities,
-					AgentColors:       params.AgentColors, MemberColors: params.MemberColors,
-					TaskOwnerMap: params.TaskOwnerMap,
+					AgentColors:       params.AgentColors,
+					TaskOwnerMap:      params.TaskOwnerMap,
 				})
 			}
 			// Tracker-only tools deliberately draw no conversation row.

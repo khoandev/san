@@ -6,12 +6,9 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/genai-io/san/internal/group"
-	"github.com/genai-io/san/internal/infra/atomicfile"
 	"github.com/genai-io/san/internal/task"
 
 	"github.com/genai-io/san/internal/runtime/mail"
@@ -191,35 +188,5 @@ func TestSendMessage_KnownTaskBoundary(t *testing.T) {
 				t.Fatalf("result=%+v, broker calls=%d", result, calls)
 			}
 		})
-	}
-}
-
-func TestSendMessage_GroupMembers(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
-	group.BindSession(func() string { return "s-self" })
-	if _, err := group.Join("shop", group.Member{Name: "api"}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = group.Leave() })
-	home, _ := os.UserHomeDir()
-	web := group.Member{Name: "web", Hold: true, SessionID: "s-web"}
-	dir := filepath.Join(home, ".config", "san", "groups", "shop")
-	if err := os.MkdirAll(filepath.Join(dir, "web.inbox"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := atomicfile.WriteJSON(filepath.Join(dir, "web.json"), web, 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	sm := NewSendMessageTool()
-	params := map[string]any{"to": "web", "subject": "schema changed", "message": "orders gained coupon_code"}
-	res := sm.Execute(context.Background(), params, "")
-	if !res.Success || !strings.HasPrefix(res.Output, "Queued · offline") {
-		t.Errorf("to an offline member: %+v", res)
-	}
-
-	sub := tool.WithAgentID(context.Background(), "task-1")
-	if res := sm.Execute(sub, params, ""); res.Success || !strings.Contains(res.Output+res.Error, "only the main conversation") {
-		t.Errorf("a subagent reached a member: %+v", res)
 	}
 }

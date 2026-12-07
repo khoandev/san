@@ -16,8 +16,8 @@ package is the seam between that TUI shell and the underlying agent loop in
 to it, observes its outbox, and routes permission requests back to the user.
 
 Subagents (parallel background agents) are owned separately by
-[`packages/subagent.md`](subagent.md); cron and async triggers feed into the
-same `Send` path used by user input.
+[`packages/subagent.md`](subagent.md); async triggers feed into the same `Send`
+path used by user input.
 
 ## Contract
 

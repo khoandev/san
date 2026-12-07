@@ -27,26 +27,6 @@ WHILE IT DRIVES · shift+tab to drive
 **Suggest** 在任何模式下都生效：每轮结束后在输入框里用灰字建议下一条输入。
 Autopilot 驾驶 mission 时，改为提议朝 mission 推进的下一步。
 
-### Recap
-
-Recap 也适用于任何模式。在 `/reflect` 中按 `Tab` 切换到 **Recap**，用
-`↑`/`↓` 选择设置，按 `Enter` 编辑或保存：
-
-| 设置 | 默认值 | 含义 |
-|---|---:|---|
-| Time away (minutes) | 5 | 终端失去焦点的最短时间（分钟）。`-1` 关闭自动回顾。 |
-| Turns between recaps | 3 | 自上次显示回顾以来至少完成的用户轮数（恢复会话后也适用）；首次回顾前从会话开始算起。 |
-
-用户每提交一条提示，主代理正常结束后计为一轮。工具调用、自动续跑、失败或取消的轮次都不计入。未记录轮数的旧会话从下一轮正常完成的用户输入开始计数。
-自动回顾不会在达到离开时间阈值前显示；如果回来时仍有一轮在运行，就跳过这次回顾，不会在结束后补发。
-自动回顾需要终端上报焦点（tmux 中用 `set -g focus-events on`）；`/recap` 不受这些条件限制。
-
-回顾可能在离开期间提前生成，以复用尚未过期的提示缓存。
-生成中显示轻微呼吸的 `※`，完成后显示静止的 `※` 和淡色斜体摘要。
-
-设置保存为 `recap.afterMinutes` 和 `recap.turns`：Git 仓库使用项目设置，否则使用用户设置。
-未设置 `recap.afterMinutes` 时，仍沿用旧的 `autoPilot.recapAfterMinutes`。
-
 ### While it drives
 
 While it drives 一节只在 Autopilot 模式下生效,模式外整节变暗:

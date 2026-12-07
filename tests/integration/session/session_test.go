@@ -244,7 +244,7 @@ func TestSession_FirstSaveAfterRestart_PicksUpDiskState(t *testing.T) {
 	store := newTestStore(t)
 	importMessages(t, store, "restart-group", makeUserEntry("m1", "hi"))
 	owner := openSession(t, store, "restart-group")
-	appendState(t, owner, session.StatePatch{GroupHint: session.SetField(session.GroupHint{GroupID: "urgent", MemberID: "main"})})
+	appendState(t, owner, session.StatePatch{Plan: session.SetField(session.PlanState{Title: "urgent", Body: "body"})})
 	if err := owner.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -256,10 +256,10 @@ func TestSession_FirstSaveAfterRestart_PicksUpDiskState(t *testing.T) {
 	}
 	defer restarted.Close()
 	owner = openSession(t, restarted, "restart-group")
-	appendState(t, owner, session.StatePatch{GroupHint: session.ClearField[session.GroupHint]()})
+	appendState(t, owner, session.StatePatch{Plan: session.ClearField[session.PlanState]()})
 	cleared := readSession(t, restarted, "restart-group")
-	if cleared.State().GroupHint != nil {
-		t.Fatal("group clear lost on restart")
+	if cleared.State().Plan != nil {
+		t.Fatal("plan clear lost on restart")
 	}
 }
 func TestSession_ImagesSurviveRestartAndFork(t *testing.T) {

@@ -3,14 +3,12 @@ package tui
 import (
 	"testing"
 
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
 )
 
 func TestOrdinaryMainRuntimeOffersWorkerMessaging(t *testing.T) {
-	group.Release()
 	for _, explicitlyDisabled := range []bool{false, true} {
 		data := setting.NewData()
 		if explicitlyDisabled {

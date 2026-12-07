@@ -32,7 +32,7 @@ func draftTestModel(t *testing.T) *model {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { owner.Close() })
-	m := newRecapModel(t)
+	m := newTestModel(t)
 	m.features.Session, m.features.sessionID = owner, owner.ID()
 	return m
 }

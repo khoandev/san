@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/core"
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/runtime"
 	"github.com/genai-io/san/internal/runtime/mail"
 	"github.com/genai-io/san/internal/session"
@@ -18,7 +17,6 @@ import (
 
 func TestBrokerNoticeRetainsOriginalReceivingHandle(t *testing.T) {
 	m, store := resumedModel(t, nil)
-	t.Cleanup(group.Forget)
 	t.Cleanup(func() { mail.Unregister(mail.Main) })
 	original := m.features.Session
 	m.mainNotices = make(chan mainNotice, 1)
@@ -51,7 +49,6 @@ func TestChildNoticeNativeAcceptancePreservesSource(t *testing.T) {
 	for _, invalid := range []bool{false, true} {
 		t.Run(map[bool]string{false: "accepted", true: "invalid-source"}[invalid], func(t *testing.T) {
 			m, store := resumedModel(t, nil)
-			t.Cleanup(group.Forget)
 			owner := m.features.Session
 			child := mustCreateSession(t, store, session.CreateOptions{ID: "notice-child", Parent: &session.ParentLink{Session: owner.ID()}})
 			finding := ai.Message{ID: "child-finding", Role: ai.RoleAssistant, Content: ai.TextContent("real child finding")}

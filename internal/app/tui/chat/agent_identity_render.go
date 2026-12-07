@@ -17,15 +17,16 @@ func agentIdentityColor(identity AgentDisplay, configured map[string]string) wid
 	if color := configured[strings.ToLower(identity.Name)]; color != "" {
 		return agentColor(color)
 	}
-	return memberPalette[max(0, identity.ColorKey)%len(memberPalette)]
+	return identityPalette[max(0, identity.ColorKey)%len(identityPalette)]
 }
 
-func renderAgentMessageLine(icon, dir, id, subject string, width int, identities map[string]AgentDisplay, configured map[string]string, members map[string]int, notes ...string) string {
+func renderAgentMessageLine(icon, dir, id, subject string, width int, identities map[string]AgentDisplay, configured map[string]string, notes ...string) string {
 	if identity, ok := identities[id]; ok {
 		return renderIdentityMessageLine(icon, dir, AgentDisplayName(identity, identities), subject, width, agentIdentityColor(identity, configured), notes...)
 	}
-	if _, member := members[id]; member || id == "main" {
-		return renderMemberLine(icon, dir, id, subject, width, members, notes...)
+	name := shortAgentDisplayID(id)
+	if id == "main" {
+		name = "the main conversation"
 	}
-	return renderIdentityMessageLine(icon, dir, shortAgentDisplayID(id), subject, width, memberColor(id, members), notes...)
+	return renderIdentityMessageLine(icon, dir, name, subject, width, hashedIdentityColor(id), notes...)
 }

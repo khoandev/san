@@ -139,7 +139,7 @@ func TestManagedAgentApprovalAndHeightBudget(t *testing.T) {
 func TestManagedTaskPlainNoticeUnchanged(t *testing.T) {
 	for _, content := range []string{"Background job succeeded", "From @api: Check boundaries"} {
 		p := RenderContext{Width: 80, AgentPreviewLines: 3, Messages: []core.ChatMessage{{Role: core.ChatNotice, AgentNotice: true, Content: content}}}
-		if got := RenderMessageAt(p, 0, false); !strings.Contains(got, RenderAgentNotice(content, p.Width, p.MemberColors)) {
+		if got := RenderMessageAt(p, 0, false); !strings.Contains(got, RenderAgentNotice(content, p.Width)) {
 			t.Fatalf("plain notice changed: %q", got)
 		}
 	}

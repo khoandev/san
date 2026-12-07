@@ -170,12 +170,6 @@ func TestPermissionScenarios(t *testing.T) {
 			want: false, wantMatch: "reserved for the main conversation",
 		},
 		{
-			name: "cron denied for worker in every mode",
-			mode: PermissionExplore,
-			tool: "Cron", input: map[string]any{"action": "list"},
-			want: false, wantMatch: "reserved for the main conversation",
-		},
-		{
 			name: "explore mode — Skill allowed without allow_tools",
 			mode: PermissionExplore,
 			tool: "Skill", input: map[string]any{"skill": "commit"},

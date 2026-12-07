@@ -89,7 +89,7 @@ approve once, `A` to approve-all for this session.
 | Expand tool details | `Ctrl+O` |
 | Cancel in-flight turn | `Ctrl+C` |
 | Continue after a stopped turn | `F5`, or click the hint (reruns the turn without adding a message) |
-| Exit | `Ctrl+D` or `/exit` |
+| Exit | `Ctrl+D` or `/quit` |
 | List commands, skills and keys | `/help` |
 | Switch model | `/models` |
 | Switch persona | `/persona` |

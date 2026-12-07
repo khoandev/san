@@ -293,8 +293,7 @@ collides with the user's global skill toggles.
 
 Personas replaced the former standalone `identity` mechanism (a single "You are
 X" file). An identity is just a degenerate persona — only a `system/identity.md`,
-no skills, no overlay — so nothing was lost in the merge. `/identity` remains as a
-plain alias of `/persona`.
+no skills, no overlay — so nothing was lost in the merge.
 
 ---
 

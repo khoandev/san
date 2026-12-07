@@ -605,33 +605,6 @@ func SideNotice(question, answer string) string {
 	return sideNoticePrefix + question + "\n\n" + answer
 }
 
-// recapNoticePrefix marks a notice holding a recap, "/recap <facts>\n\n<body>".
-// The text is the whole record, so a resumed session draws it the same way.
-const recapNoticePrefix = "/recap "
-
-// RecapNotice is the notice text recording one recap: facts San measured
-// itself, and the lines the model wrote.
-func RecapNotice(facts, body string) string {
-	return recapNoticePrefix + facts + "\n\n" + body
-}
-
-// RenderRecap renders a recap dim and its body italic, an aside to the
-// conversation. While generating it shows only its progress mark; afterward
-// the same static mark leads the body, with measured facts below.
-func RenderRecap(mark, facts, body string, width int) string {
-	out := mark + "\n"
-	if body != "" {
-		prefix := mark + " "
-		out = renderGutteredProse(prefix, strings.Repeat(" ", lipgloss.Width(prefix)), sideMarkStyle.Italic(true), body, width)
-	}
-	if facts != "" {
-		for line := range strings.SplitSeq(facts, "\n") {
-			out += renderGutteredLine(continuationGutter, continuationGutter, sideMarkStyle, line, width)
-		}
-	}
-	return out
-}
-
 // RenderSideAnswer keeps the /btw answer visually separate from the main turn.
 func RenderSideAnswer(question, answer string, width int, md *MDRenderer) string {
 	if md != nil {
@@ -688,20 +661,7 @@ func renderSideExchange(circle, label, question, body string, width int) string 
 }
 
 // RenderAgentNotice renders an unstructured notice without guessing its outcome.
-func RenderAgentNotice(content string, width int, colors map[string]int) string {
-	// Older textual notices may carry a group sender and a delivery note.
-	if rest, ok := strings.CutPrefix(content, "From @"); ok {
-		name, subject, _ := strings.Cut(rest, ": ")
-		name, note, found := strings.Cut(name, " · ")
-		if !found {
-			if i := strings.LastIndex(subject, " · "); i >= 0 {
-				subject, note = subject[:i], subject[i+len(" · "):]
-			}
-		}
-		if name != "" && !strings.Contains(name, " ") {
-			return renderMemberLine(widgets.Icon("●"), "From", name, subject, width, colors, note) + "\n"
-		}
-	}
+func RenderAgentNotice(content string, width int) string {
 	content = strings.Join(strings.Fields(content), " ")
 	line := agentNoticeStyle.Render(widgets.Icon("●")) + toolCallStyle.Render(" "+content)
 	return widgets.TruncateText(line, max(1, width)) + "\n"
@@ -759,7 +719,6 @@ type ToolCallsParams struct {
 	Frame              int
 	AgentColors        map[string]string
 	AgentIdentities    map[string]AgentDisplay
-	MemberColors       map[string]int
 	SpinnerView        string
 	TaskOwnerMap       map[string]string
 	MDRenderer         *MDRenderer
@@ -902,12 +861,12 @@ func renderToolCall(sb *strings.Builder, tc core.ToolCall, params ToolCallsParam
 		// The file-change heading is already written; keep its diff below.
 	} else if message := parseSendMessage(tc); message.to != "" {
 		expanded := params.ToolCallsExpanded || resultData.Expanded
-		status, timing := sendMessageReceipt(resultData)
+		status := sendMessageReceipt(resultData)
 		var notes []string
 		if hasResult && !expanded && resultData.Decision == nil && status != "" {
-			notes = []string{status, timing}
+			notes = []string{status}
 		}
-		sb.WriteString(message.render(params, timing != "", notes...))
+		sb.WriteString(message.render(params, notes...))
 		if len(notes) > 0 {
 			return
 		}

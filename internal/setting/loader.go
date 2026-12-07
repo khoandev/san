@@ -395,7 +395,6 @@ func sanitizePresetName(name string) string {
 // enables one by writing an explicit "false" entry, which overrides the
 // default here.
 var defaultDisabledTools = map[string]bool{
-	"Cron": true,
 	// Task tracker: the plan panel and its tools ship off by default. The
 	// workflow guidance lives in the tools' own schemas, so re-enabling them
 	// from the /tool panel brings the guidance back with them.

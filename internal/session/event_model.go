@@ -119,10 +119,6 @@ type PlanState struct {
 	Body     string `json:"body"`
 	Approved bool   `json:"approved,omitempty"`
 }
-type GroupHint struct {
-	GroupID  string `json:"group_id"`
-	MemberID string `json:"member_id"`
-}
 
 // EventState is session state recorded as facts. Archive, pin and a renamed
 // title are user intent and live in attrs, never here.
@@ -131,7 +127,6 @@ type EventState struct {
 	Todos             *[]todo.Item       `json:"todos,omitempty"`
 	AutopilotProgress *AutopilotProgress `json:"autopilot_progress,omitempty"`
 	ExecutionCWD      *string            `json:"execution_cwd,omitempty"`
-	GroupHint         *GroupHint         `json:"group_hint,omitempty"`
 	// UserTurns counts submitted user messages that reached a normal turn end.
 	UserTurns *int       `json:"user_turns,omitempty"`
 	Plan      *PlanState `json:"plan,omitempty"`
@@ -141,7 +136,6 @@ type StatePatch struct {
 	Todos             PatchField[[]todo.Item]       `json:"todos,omitzero"`
 	AutopilotProgress PatchField[AutopilotProgress] `json:"autopilot_progress,omitzero"`
 	ExecutionCWD      PatchField[string]            `json:"execution_cwd,omitzero"`
-	GroupHint         PatchField[GroupHint]         `json:"group_hint,omitzero"`
 	UserTurns         PatchField[int]               `json:"user_turns,omitzero"`
 	Plan              PatchField[PlanState]         `json:"plan,omitzero"`
 }
@@ -188,13 +182,11 @@ const (
 	PurposeTurn         = "turn"
 	PurposeFlow         = "flow"
 	PurposeBtw          = "btw"
-	PurposeRecap        = "recap"
 	PurposeSuggest      = "suggest"
 	PurposeCompaction   = "compaction"
 	PurposeJudge        = "judge"
 	PurposeHook         = "hook"
 	PurposeAutopilot    = "autopilot"
-	PurposeGroup        = "group"
 	PurposeRecall       = "recall"
 	PurposeMemoryUpdate = "memory-update"
 	PurposeAutoSkill    = "auto-skill"

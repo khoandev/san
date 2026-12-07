@@ -308,7 +308,6 @@ func applyStatePatch(s *EventState, p StatePatch) {
 	patchValue(&s.Todos, p.Todos)
 	patchValue(&s.AutopilotProgress, p.AutopilotProgress)
 	patchValue(&s.ExecutionCWD, p.ExecutionCWD)
-	patchValue(&s.GroupHint, p.GroupHint)
 	patchValue(&s.UserTurns, p.UserTurns)
 	patchValue(&s.Plan, p.Plan)
 }

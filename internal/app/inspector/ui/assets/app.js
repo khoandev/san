@@ -253,11 +253,11 @@ const asides = new Map([
   ['recall', {name:'Auto Memory', operation:'Recall'}],
   ['memory-update', {name:'Auto Memory', operation:'Update'}],
   ['auto-skill', {name:'Auto Skill', operation:'Review'}],
-  ['btw', {name:'By the Way'}], ['recap', {name:'Recap'}], ['suggest', {name:'Suggestion'}],
+  ['btw', {name:'By the Way'}], ['suggest', {name:'Suggestion'}],
   ['flow', {name:'Flow Draft'}], ['autopilot', {name:'AutoPilot'}],
 ]);
 const inferenceLabels = new Map([
-  ['judge', 'Judge Side'], ['group', 'Group Side'], ['compaction', 'Compaction'], ['hook', 'Hook'],
+  ['judge', 'Judge Side'], ['compaction', 'Compaction'], ['hook', 'Hook'],
 ]);
 function inferenceLabel(rec, label) {
   const purpose = inferenceStart(rec)?.payload?.purpose;

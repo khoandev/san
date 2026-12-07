@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/session"
 )
 
@@ -34,7 +33,6 @@ func TestValidateResumeDirectory(t *testing.T) {
 
 func TestResumeDirectoryMismatchPreservesSelectionAndReleasesLease(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	original := m.features.Session
 	permissions := m.env.SessionPermissions
 	target := mustCreateSession(t, store, session.CreateOptions{ID: "other", InitialCWD: t.TempDir()})
@@ -59,7 +57,6 @@ func TestResumeDirectoryMismatchPreservesSelectionAndReleasesLease(t *testing.T)
 
 func TestResumeFromCreationDirectoryAfterWorktreeChange(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	initial := m.env.CWD
 	target := mustCreateSession(t, store, session.CreateOptions{ID: "worktree", InitialCWD: initial})
 	last := t.TempDir()
@@ -86,7 +83,6 @@ func TestResumeFromCreationDirectoryAfterWorktreeChange(t *testing.T) {
 
 func TestResumeDirectorySameDirectorySucceeds(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	target := mustCreateSession(t, store, session.CreateOptions{ID: "other", InitialCWD: m.env.CWD})
 	if err := target.Close(); err != nil {
 		t.Fatal(err)

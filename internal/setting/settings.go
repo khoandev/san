@@ -153,8 +153,6 @@ type Data struct {
 	Persona string `json:"persona,omitempty"`
 	// AutoSkill configures model-triggered skill evolution.
 	AutoSkill AutoSkillSettings `json:"autoSkill,omitzero" yaml:"autoSkill,omitempty"`
-	// Recap configures when automatic session summaries are shown.
-	Recap RecapSettings `json:"recap,omitzero"`
 	// AutoPilot configures the autopilot copilot: which lifecycle points it
 	// steers, how it drives (model + system prompt), and the mission it steers
 	// toward (JSON key "autoPilot").
@@ -199,9 +197,6 @@ type AutoPilotSettings struct {
 	// a finished turn before yielding to the human. 0 = the default cap,
 	// negative = no cap (see AutoPilotUnlimitedContinuations).
 	MaxContinuations int `json:"maxContinuations,omitempty"`
-	// RecapAfterMinutes is the legacy settings key for recap.afterMinutes.
-	// Retained for settings, presets and session state written by older versions.
-	RecapAfterMinutes int `json:"recapAfterMinutes,omitempty"`
 }
 
 // SteerSettings toggles each point where the copilot steers the session.
@@ -210,7 +205,7 @@ type AutoPilotSettings struct {
 // action — the start offer or /goal — not a persisted steer.)
 type SteerSettings struct {
 	// Suggest is the feature switch for the input hint (on by default, in and
-	// out of AutoPilot mode, like the recap): while a mission is driven it proposes the next
+	// out of AutoPilot mode): while a mission is driven it proposes the next
 	// step toward it, otherwise it predicts the human's next input. Tri-state
 	// keeps an explicit off distinct from the default-on zero value.
 	Suggest *bool `json:"suggest,omitempty"`
@@ -312,7 +307,7 @@ func (a AutoPilotSettings) Clone() AutoPilotSettings {
 // out of persisted session state and settings files when nothing was configured.
 func (a AutoPilotSettings) IsZero() bool {
 	return a.Model == "" && a.ThinkingEffort == "" && a.SystemPrompt == "" && a.SystemPromptFile == "" &&
-		a.Mission == "" && a.MissionState == "" && a.MaxContinuations == 0 && a.RecapAfterMinutes == 0 &&
+		a.Mission == "" && a.MissionState == "" && a.MaxContinuations == 0 &&
 		a.Steers.Suggest == nil && a.Steers.Permission == nil &&
 		!a.Steers.BashPrompt && !a.Steers.Question && !a.Steers.TurnEnd
 }
@@ -328,7 +323,6 @@ func (a AutoPilotSettings) Equal(b AutoPilotSettings) bool {
 		a.SystemPromptFile == b.SystemPromptFile &&
 		a.Mission == b.Mission &&
 		a.MaxContinuations == b.MaxContinuations &&
-		resolvedRecapMinutes(a.RecapAfterMinutes) == resolvedRecapMinutes(b.RecapAfterMinutes) &&
 		a.Steers.SuggestOn() == b.Steers.SuggestOn() &&
 		a.Steers.PermissionOn() == b.Steers.PermissionOn() &&
 		a.Steers.BashPrompt == b.Steers.BashPrompt &&

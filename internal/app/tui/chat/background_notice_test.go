@@ -54,7 +54,7 @@ func TestBackgroundIdentityAndSeverity(t *testing.T) {
 			statusLabel := map[string]string{"completed": "Completed", "failed": "Failed", "interrupted": "Interrupted", "timeout": "Timed out", "timed_out": "Timed out", "stopped": "Stopped", "killed": "Stopped", "unknown": "unknown"}[status]
 			wantStatus := lipgloss.NewStyle().Foreground(wantColor).Render(statusLabel)
 			e := parseAgentEnvelope(`<task-notification task-id="task-a12" status="` + status + `" description="Run tests">Error: provider unavailable</task-notification>`)
-			view := e.render(100, nil)
+			view := e.render(100)
 			if !strings.Contains(view, identity.Render("●")) || !strings.Contains(view, identity.Render("Run tests")) || !strings.Contains(view, wantStatus) {
 				t.Fatalf("%s: identity/status lost: %q", status, view)
 			}
@@ -62,12 +62,12 @@ func TestBackgroundIdentityAndSeverity(t *testing.T) {
 				t.Fatalf("reason must use normal text: %q", view)
 			}
 			// Parsing again models a persisted envelope rendered after resume.
-			if view != parseAgentEnvelope(e.content).render(100, nil) {
+			if view != parseAgentEnvelope(e.content).render(100) {
 				t.Fatal("unstable resumed color")
 			}
 			for _, width := range []int{1, 2, 8, 16, 32, 40} {
 				e.description = "检查后台任务和权限"
-				row := strings.TrimSuffix(e.render(width, nil), "\n")
+				row := strings.TrimSuffix(e.render(width), "\n")
 				if ansi.StringWidth(row) > width || strings.Contains(row, "\n") {
 					t.Fatalf("width %d: %q", width, row)
 				}
@@ -76,7 +76,7 @@ func TestBackgroundIdentityAndSeverity(t *testing.T) {
 				}
 			}
 		}
-		unknown := RenderAgentNotice("failed is just a word in this report", 100, nil)
+		unknown := RenderAgentNotice("failed is just a word in this report", 100)
 		if !strings.Contains(unknown, toolCallStyle.Render(" failed is just a word in this report")) {
 			t.Fatalf("unstructured prose gained severity: %q", unknown)
 		}

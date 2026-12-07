@@ -83,7 +83,7 @@ func (m *model) QuitWithCancel() (tea.Cmd, bool) {
 	m.conv.Stream.Stop()
 	m.FireSessionEnd("prompt_input_exit")
 	// Index flush happens once at the post-Run teardown seam (see run.go), the
-	// single point every quit path converges on — including /exit and /quit,
-	// which run this same shutdown sequence but never reach here.
+	// single point every quit path converges on — including /quit, which runs
+	// this same shutdown sequence but never reaches here.
 	return tea.Quit, true
 }

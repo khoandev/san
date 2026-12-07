@@ -139,7 +139,7 @@ have one meaning each:
 | Group | Event | Payload | Projection effect |
 | --- | --- | --- | --- |
 | Identity | `session.create` | `project`, `workspace`, `initial_cwd`, `agent_id`, `config` (initial overrides); `parent? {session, call_id?}`, `fork? {session, seq}` | Identity and provenance. |
-| | `session.update` | `config?`: provider, model, generation options, mode, autopilot policy. `state?`: generated title, todos, execution_cwd, autopilot progress, group hint | `config` applies to the next request; `state` replaces fields. |
+| | `session.update` | `config?`: provider, model, generation options, mode, autopilot policy. `state?`: generated title, todos, execution_cwd, autopilot progress | `config` applies to the next request; `state` replaces fields. |
 | Conversation | `message.append` | `messages`: nonempty list of native SDK messages; `accepted?`: durable queue acceptance | Appends native history/context once; later exact-ID consumption references acceptance locally. |
 | | `context.compact` | `summary`: native message; `through`: seq | Active context becomes `[summary]` + messages appended after `through`. The summary joins history. |
 | Model calls | `inference.start` | `purpose`, `turn_id?`, `request` (provider, model, options), `input` (`conversation {append?}` or `standalone`), `instructions_digest?`, `toolset_digest?` | Opens one model call; each retry is its own call. See [Model calls](#model-calls). |
@@ -217,13 +217,11 @@ reuse the main prefix send tool schemas for cache reuse; the tools never run.
 | --- | --- | --- | --- |
 | `turn` | Conversation | None | `message.append` |
 | `btw` (side question) | Conversation | Placeholders for in-flight work, the question | `annotation.add` |
-| `recap` | Conversation | Placeholders, the recap prompt | `annotation.add` |
 | `suggest` | Conversation | Placeholders, the suggestion prompt | Nothing; accepted text later arrives as user input |
 | `compaction` | Standalone | — | `context.compact` |
 | `judge` | Standalone | — | `permission.decide {by: judge}` |
 | `hook` (prompt hooks) | Standalone | — | `hook.finish` |
 | `autopilot` | Standalone | — | `session.update` (progress) or `message.append` (next instruction) |
-| `group` (interpreting `/group`) | Standalone | — | `session.update` (group hint) or `annotation.add` |
 | `recall` (memory selection) | Standalone | — | Nothing; selected contents later enter an admitted tool result |
 
 Draft rewrites and question/Bash prompt choices record accounting only; accepted
@@ -318,13 +316,13 @@ parent: commit [message.append tool result for C, tool.finish { call_id: C, chil
 
 - A continuation (`SendMessage` to an existing child) is another tool call with
   its own `tool.finish { child_session }`.
-- A result delivered later, outside the tool call (background completion, group
-  message), is a `message.append` in the original parent with `source` pointing
-  at the child's content event.
-- Sessions started without a tool call (cron, workflow) set `parent.call_id`
-  only when there is one.
-- Delivery and retry belong to the transport or group inbox; the stable batch ID
-  makes redelivery idempotent. Replay never recreates processes, callbacks or
+- A result delivered later, outside the tool call (background completion), is a
+  `message.append` in the original parent with `source` pointing at the child's
+  content event.
+- Sessions started without a tool call (workflow) set `parent.call_id` only when
+  there is one.
+- Delivery and retry belong to the transport; the stable batch ID makes
+  redelivery idempotent. Replay never recreates processes, callbacks or
   child ownership.
 
 ### Fork
@@ -333,7 +331,7 @@ Fork at `seq N` of a source session:
 
 1. Under a staging directory, write `session.create { fork: {source, N} }` followed by
    a verbatim copy of events `2..N`, and copy the referenced blobs.
-2. Clear the group hint; publish by renaming the staging directory into `sessions/`.
+2. Publish by renaming the staging directory into `sessions/`.
 
 Positions and native message IDs are unchanged, so no reference is rewritten.
 The fork is independent: deleting the source never breaks it, and unfinished

@@ -19,7 +19,6 @@ import (
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/flow"
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/confdir"
 	"github.com/genai-io/san/internal/infra/log"
@@ -118,9 +117,8 @@ func (m *model) promptParams() agentruntime.BuildParams {
 		// so the model can queue its own self-learning reviews.
 		ExtraTools: m.autoSkillExtraTools(),
 
-		AutoMemory:  m.currentAutoMemory(),
-		Skills:      m.features.Skill,
-		GroupRoster: group.Roster,
+		AutoMemory: m.currentAutoMemory(),
+		Skills:     m.features.Skill,
 	}
 }
 
@@ -339,23 +337,7 @@ func firstValidDuration(vals ...string) time.Duration {
 // disabledTools respects configured worker-messaging disables. Group sessions
 // additionally hold SendMessage on so their members remain reachable.
 func (m *model) disabledTools() map[string]bool {
-	disabled := maps.Clone(m.features.Setting.DisabledTools())
-	for name := range toolsHeldOn() {
-		delete(disabled, name)
-	}
-	return disabled
-}
-
-// toolsHeldOn names the tools this session keeps on whatever the settings
-// say, and why: the runtime layer over the configured one, read by the agent
-// build and shown in /tool.
-func toolsHeldOn() map[string]string {
-	if g, _ := group.Current(); g != "" {
-		return map[string]string{
-			tool.ToolSendMessage: "on while in a group",
-		}
-	}
-	return nil
+	return maps.Clone(m.features.Setting.DisabledTools())
 }
 
 // disabledToolsSignature is a stable fingerprint of the effective disabled-tool
@@ -550,8 +532,7 @@ func (m *model) sendPendingMessagesSince(startedAt time.Time) tea.Cmd {
 // channel to deliver session/project context (skills, memory, one-time notices)
 // without invalidating the system-prompt cache prefix.
 func (m *model) attachPendingReminders(msg core.Message) core.Message {
-	// Reminders (the roster among them) precede held member messages.
-	return m.attachWaitingMessages(m.features.Reminder.PrepareInput(msg))
+	return m.features.Reminder.PrepareInput(msg)
 }
 
 // wireReminderProviders registers the harness providers attached once per
@@ -572,7 +553,6 @@ func (m *model) wireReminderProviders() {
 	m.features.Reminder.Register(reminder.ProviderMemoryProject, func() string {
 		return m.env.CachedProjectInstructions
 	})
-	m.features.Reminder.Register(reminder.ProviderGroup, group.Roster)
 	// Plan state rides reminders rather than the system prompt: entering or
 	// leaving plan mode then costs no prompt-prefix rebuild, and the approved
 	// plan returns after compaction drops the message that carried it.

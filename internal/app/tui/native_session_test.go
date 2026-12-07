@@ -48,7 +48,7 @@ func TestRestoreNativeSessionStateAndUserIntent(t *testing.T) {
 	m, store := resumedModel(t, []core.Message{core.UserMessage("saved input", nil)})
 	owner := m.features.Session
 	off := false
-	policy := setting.AutoPilotSettings{Model: "judge-model", ThinkingEffort: "low", SystemPrompt: "custom steering", Mission: "finish native cutover", MaxContinuations: 11, RecapAfterMinutes: 17, Steers: setting.SteerSettings{Suggest: &off, Permission: &off, BashPrompt: true, Question: true, TurnEnd: true}}
+	policy := setting.AutoPilotSettings{Model: "judge-model", ThinkingEffort: "low", SystemPrompt: "custom steering", Mission: "finish native cutover", MaxContinuations: 11, Steers: setting.SteerSettings{Suggest: &off, Permission: &off, BashPrompt: true, Question: true, TurnEnd: true}}
 	now := time.Date(2026, 11, 13, 1, 2, 3, 0, time.UTC)
 	tasks := []todo.Item{{ID: "4", Subject: "keep full item", Description: "detail", ActiveForm: "checking", Status: todo.StatusPending, Metadata: map[string]any{"origin": "saved"}, Blocks: []string{"5"}, BlockedBy: []string{}, CreatedAt: now, UpdatedAt: now, StatusChangedAt: now}}
 	if err := owner.Append(t.Context(), session.Event{Payload: session.SessionUpdatePayload{

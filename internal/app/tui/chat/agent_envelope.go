@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"fmt"
 	"html"
 	"strconv"
 	"strings"
@@ -27,18 +26,6 @@ func (e agentEnvelope) summary(width int) string {
 		width = 80
 	}
 	switch e.kind {
-	case envelopeGroup:
-		from, subject, note := e.groupMessageHeading()
-		if from != "" {
-			line := "From @" + from
-			if subject != "" {
-				line += ": " + subject
-			}
-			if note != "" {
-				line += " · " + note
-			}
-			return line
-		}
 	case envelopeTask:
 		status := strings.Join(strings.Fields(e.status), " ")
 		description := strings.Join(strings.Fields(e.description), " ")
@@ -98,30 +85,6 @@ func (e agentEnvelope) renderDisplayNotice(p RenderContext) string {
 	return renderAgentView(v, p)
 }
 
-// Keep the subject and delivery notes separate so punctuation in a subject
-// cannot be rendered as status. A batched envelope previews the first message.
-func (e agentEnvelope) groupMessageHeading() (from, subject, note string) {
-	head, _, _ := strings.Cut(e.content, "\n\n")
-	var unattended int
-	for line := range strings.SplitSeq(head, "\n") {
-		if v, ok := strings.CutPrefix(line, "From: @"); ok {
-			from = v
-		} else if v, ok := strings.CutPrefix(line, "Subject: "); ok {
-			subject = v
-		} else if v, ok := strings.CutPrefix(line, "Unattended-Turns: "); ok {
-			unattended, _ = strconv.Atoi(v)
-		}
-	}
-	var notes []string
-	if count, _ := strconv.Atoi(envelopeAttr(e.tag, "count")); count > 1 {
-		notes = append(notes, fmt.Sprintf("(+%d more)", count-1))
-	}
-	if unattended >= 2 {
-		notes = append(notes, fmt.Sprintf("unattended %d", unattended))
-	}
-	return from, subject, strings.Join(notes, ", ")
-}
-
 func (e agentEnvelope) renderWithIdentity(p RenderContext) string {
 	if e.isScheduler() {
 		return e.renderFlowNotice(p)
@@ -141,7 +104,7 @@ func (e agentEnvelope) renderWithIdentity(p RenderContext) string {
 		if subject == "" {
 			subject = e.text()
 		}
-		return renderAgentMessageLine(widgets.ReplaceIcons("●"), "From", e.from, subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors) + "\n"
+		return renderAgentMessageLine(widgets.ReplaceIcons("●"), "From", e.from, subject, p.Width, p.AgentIdentities, p.AgentColors) + "\n"
 	}
 	if e.kind == envelopeTask && e.attributed {
 		identity, found := p.AgentIdentities[e.taskID]
@@ -154,21 +117,16 @@ func (e agentEnvelope) renderWithIdentity(p RenderContext) string {
 			return e.renderTaskNotice(p.Width, name, description, agentIdentityColor(identity, p.AgentColors))
 		}
 	}
-	return e.render(p.Width, p.MemberColors)
+	return e.render(p.Width)
 }
 
 // renderAgentEnvelope derives severity from structured terminal status, never
 // from a word such as "failed" in an agent's prose or task description.
-func (e agentEnvelope) render(width int, colors map[string]int) string {
-	if e.kind == envelopeGroup {
-		if from, subject, note := e.groupMessageHeading(); from != "" {
-			return renderMemberLine(widgets.ReplaceIcons("●"), "From", from, subject, width, colors, note) + "\n"
-		}
-	}
+func (e agentEnvelope) render(width int) string {
 	if e.kind == envelopeTask && e.attributed {
 		return e.renderTaskNotice(width, e.description, "", backgroundIdentityColor(e.taskID))
 	}
-	return RenderAgentNotice(e.summary(width), width, colors)
+	return RenderAgentNotice(e.summary(width), width)
 }
 
 func (e agentEnvelope) isScheduler() bool {

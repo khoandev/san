@@ -17,7 +17,7 @@ the assignment changes.
 
 | Path | Layer | Responsibility |
 | --- | --- | --- |
-| `internal/app/tui` | `app` | Bubble Tea root model, session restore and event routing, including file watcher events, cron dispatch and async hook polling. |
+| `internal/app/tui` | `app` | Bubble Tea root model, session restore and event routing, including file watcher events and async hook polling. |
 | `internal/app/tui/chat` | `app` | Conversation rendering state and agent outbox observation. |
 | `internal/app/tui/input` | `app` | Text input, selectors, approvals, user-input flow. |
 | `internal/app/ask` | `app` | User request lifetimes and permission resolution shared by TUI and ACP; no rendering or transport. |
@@ -48,15 +48,12 @@ Agent, persistence, and orchestration:
 | `internal/aside` | `feature` | Focused model calls outside the main conversation, with request snapshots and session-owned recording. |
 | `internal/reflect/memory` | `feature` | Repository memory updates, change validation, and note storage. |
 | `internal/llm` | `feature` | The active connection, the provider registry, the model store, error classification, cost tracking, and the `vendor_*` adapter reaching every vendor through `genai-io/sdk-go`. |
-| `internal/tool` | `feature` | Built-in tool schemas, registry, adapters, permission checks, execution. Subpackages hold the tool adapters, named after the capability they expose (`fs`, `agent`, `cron`, `skill`, `todo`, `web`, `ask`, `reviewskill`, `group`); `register` blank-imports them all to trigger registration; `perm` and `toolresult` are shared types. |
+| `internal/tool` | `feature` | Built-in tool schemas, registry, adapters, permission checks, execution. Subpackages hold the tool adapters, named after the capability they expose (`fs`, `agent`, `skill`, `todo`, `web`, `ask`, `reviewskill`); `register` blank-imports them all to trigger registration; `perm` and `toolresult` are shared types. |
 | `internal/session` | `feature` | Canonical project/session identity, typed events and native messages, request/state/display projections, assets, resume-directory validation, resume, fork and retention. |
 | `internal/task` | `feature` | Background task storage and shutdown, shell and agent task execution, output storage. |
 | `internal/todo` | `feature` | Agent to-do list state, background worker items, and the session-owned tracker bound to tool contexts. |
 | `internal/subagent` | `feature` | Subagent registry, loading, matching, execution, storage, progress tools. |
 | `internal/flow` | `feature` | Collaboration blueprints, validation, dependency scheduling, bounded loops/fan-out and checkpoint recovery. Nodes use the existing subagent executor; task detail stays native. |
-| `internal/group` | `feature` | Groups of sessions on one machine: member files, per-member inboxes, online status from pid and process start time. |
-| `internal/cron` | `feature` | Cron definitions, storage, service, loop. |
-| `internal/reflect/recap` | `feature` | Return recap instructions and model-response handling; the TUI owns timing and display. |
 | `internal/reflect/skill` | `feature` | Auto Skill review, proposal validation, agent-owned skill changes, and lesson capture. |
 
 Extension surfaces:

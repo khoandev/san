@@ -39,7 +39,6 @@ func TestQueueEnterWithHeldHookAfterCancellation(t *testing.T) {
 				m.userInput.Queue.Enqueue("queued head", nil)
 				m.userInput.Queue.Enqueue("queued successor", nil)
 			}
-			m.cronQueue = []string{"scheduled work"}
 			m.sendPendingMessages()
 			m.sendNextQueuedInputIfIdle()
 			if m.pendingMessages.Len() != 1 || m.pendingMessages.First().FromUser || !m.pendingMessages.Held() {
@@ -121,9 +120,6 @@ func TestQueueEnterWithHeldHookAfterCancellation(t *testing.T) {
 			m.dispatch(completion)
 			if m.userInput.Textarea.Value() != "unrelated draft" {
 				t.Fatal("finalization lost the composer draft")
-			}
-			if len(m.cronQueue) != 1 {
-				t.Fatal("cancellation drained scheduled work")
 			}
 			if mode == "background-only" {
 				if !m.pendingMessages.Held() || m.pendingMessages.Len() != 1 {

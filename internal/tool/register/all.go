@@ -5,7 +5,6 @@ package register
 import (
 	_ "github.com/genai-io/san/internal/tool/agent"
 	_ "github.com/genai-io/san/internal/tool/ask"
-	_ "github.com/genai-io/san/internal/tool/cron"
 	_ "github.com/genai-io/san/internal/tool/fs"
 	_ "github.com/genai-io/san/internal/tool/plan"
 	_ "github.com/genai-io/san/internal/tool/reviewskill"

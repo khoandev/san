@@ -43,7 +43,7 @@ func (m *model) View() tea.View {
 	content, cursor := m.viewString()
 	v := tea.NewView(content)
 	v.Cursor = cursor
-	v.ReportFocus = true // Recap follows the terminal's focus
+	v.ReportFocus = true // Focus defers Suggest until the user is back
 	// The failed-turn hint doubles as a button. Mouse capture is enabled only
 	// while it is on screen, so a normal session keeps native text selection
 	// and terminal scrolling.
@@ -508,10 +508,6 @@ func (m *model) renderChatIndicators(trackerView, bottom string) string {
 		parts = append(parts, "", live, "")
 	}
 
-	if live := m.recapLive(); live != "" {
-		parts = append(parts, "", strings.TrimSuffix(live, "\n"), "")
-	}
-
 	if len(parts) == 0 {
 		return ""
 	}
@@ -696,7 +692,6 @@ func (m model) renderModeStatus() string {
 		ContextBudget:     budget,
 		ModelName:         modelName,
 		StatusMessage:     statusMessage,
-		SubscriptionUsage: m.subscriptionUsageLabel(),
 		ConversationCost:  m.env.ConversationCost,
 		Compressions:      m.env.Compressions,
 		ShowContextBar:    m.env.ShowContextBar,
@@ -706,11 +701,6 @@ func (m model) renderModeStatus() string {
 		JudgeEscalations:  judgeEscalations,
 		AutopilotThinking: m.autopilotDeciding,
 		ModeHint:          time.Now().Before(m.modeHintUntil),
-		Group:             m.grp.name,
-		GroupSelf:         m.groupSelfName(),
-		GroupHold:         m.groupHolds(),
-		GroupWaiting:      len(m.grp.announced),
-		GroupApproval:     m.membersAwaitingApproval(),
 	})
 }
 
@@ -816,7 +806,6 @@ func (m model) messageRenderParams() chat.RenderContext {
 		// Decorations
 		AgentIdentities: m.conv.AgentDisplaySnapshot(),
 		AgentColors:     m.agentColors(),
-		MemberColors:    m.grp.colors,
 		TaskActivity:    m.conv.TaskActivity,
 		ManagedAgents:   managedAgents,
 		TaskOwnerMap:    buildTaskOwnerMap(m.features.Tracker.List()),

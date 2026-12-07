@@ -5,7 +5,7 @@
 > 姊妹篇：[`rendering.zh.md`](rendering.zh.md) ——
 > 真正的渲染输出是怎么组装的（View() 布局、Markdown pipeline、工具块）。
 
-一次按键（或一次 cron 触发、一条后台通知）如何穿过 TUI，最终变成
+一次按键（或一条后台通知）如何穿过 TUI，最终变成
 slash 命令的结果或 agent 的回复呈现在终端里。
 
 ## 角色
@@ -33,12 +33,12 @@ MVU 循环。三个 Bubble Tea 原语驱动一切：
    ┌──────────────────────────────────────────────────────────────┐
    │  Inputs                                                      │
    │                                                              │
-   │   keyboard      slash command     cron       async hook      │
-   │     │                │             │             │           │
-   │     ▼                ▼             ▼             ▼           │
-   │  handleSubmit  → SlashController  inject*    inject*         │
-   │     │                │             │             │           │
-   │     └────────────────┼─────────────┴─────────────┘           │
+   │   keyboard      slash command        async hook              │
+   │     │                │                           │           │
+   │     ▼                ▼                           ▼           │
+   │  handleSubmit  → SlashController                 inject*     │
+   │     │                │                           │           │
+   │     └────────────────┼───────────────────────────┘           │
    │                      ▼                                       │
    │               SubmitToAgent(msg)                             │
    │                      │                                       │
@@ -201,12 +201,12 @@ handleSubmit → dispatchSubmission
 （如 `env.PersistSession`）触发副作用，返回一个简短的 `result` 字符串，
 由 controller 包装成 notice 显示。
 
-部分 slash 命令（`/loop`、`/init` 等）会调 `env.SubmitToAgent(msg)`
+部分 slash 命令（`/init` 等）会调 `env.SubmitToAgent(msg)`
 把内容交给 agent——它们在 SubmitToAgent 这一步重新汇合到 Path A。
 
 ## Path C —— 后台触发器
 
-有三个"生产者"在用户不打字的时候独立运行。它们各自把产物放进自己的
+有两个"生产者"在用户不打字的时候独立运行。它们各自把产物放进自己的
 队列/channel，然后**回合边界**（agent 一个 turn 结束的时刻）一次性
 排空它们。
 
@@ -214,8 +214,6 @@ handleSubmit → dispatchSubmission
 
 ```
 ┌─ 生产者 ──────────────┬─ 在哪里运行 ────────┬─ 产物落在 ────────────────────┐
-│ Cron 触发             │ TUI 轮询调度器      │ m.cronQueue（待处理的提示）   │
-├───────────────────────┼─────────────────────┼───────────────────────────────┤
 │ 异步 hook 后续        │ TUI 轮询队列        │ m.asyncHookQueue（通知、      │
 │                       │                     │ 上下文和后续提示）            │
 ├───────────────────────┼─────────────────────┼───────────────────────────────┤
@@ -242,7 +240,6 @@ OnTurnEnd                                    model_agent_events.go
         优先级从高到低，第一个非空的胜出：
         │
         ├─ 用户输入队列?     ─── 流式期间排过队的（直接发，不走 inject*）
-        ├─ cron 队列?         ──► injectCronPrompt(prompt)
         └─ 异步 hook 队列?    ──► injectAsyncHookContinuation(item)
 ```
 
@@ -294,7 +291,6 @@ Go channel、两个 block-receive cmd、一个 Update 循环。没有 polling、
 
 | 生产者 | 真正发给 agent 的内容 |
 | --- | --- |
-| Cron | cron 任务的 `Prompt` 字符串（用户排程时写的内容）|
 | 异步 hook | context findings 与 `ContinuationPrompt` 合并成一个 user turn |
 | Subagent 完成（空闲时） | `mainNotice` 的 `Content`——带着 subagent 最终输出的 `<task-notification>` |
 
@@ -305,7 +301,7 @@ Go channel、两个 block-receive cmd、一个 Update 循环。没有 polling、
    └─ SubmitToAgent(core.Message)                  ◄── 启动下一回合
 ```
 
-三条路径都汇聚到 **SubmitToAgent**。一样的 provider 检查、一样的
+两条路径都汇聚到 **SubmitToAgent**。一样的 provider 检查、一样的
 `ensureAgentRuntime`、一样的 `sendToAgent` 推入。**没有别的途径**
 能把消息交给 agent。conversation projection 与 agent input 复用同一个
 message ID；重启时按 ID 去掉待发送消息，不再靠文本内容碰运气匹配。
@@ -574,7 +570,7 @@ prompt 前缀（prompt cache 命中更稳）。
 | Submit + SubmitToAgent | [`internal/app/tui/update_submit.go`](../../internal/app/tui/update_submit.go) |
 | Slash 命令 controller | [`internal/app/tui/input/slash_command.go`](../../internal/app/tui/input/slash_command.go) |
 | Slash 命令 env 装配 | [`internal/app/tui/update_command.go`](../../internal/app/tui/update_command.go) |
-| inject 路径（cron/hook/通知）| [`internal/app/tui/model_turn_queue.go`](../../internal/app/tui/model_turn_queue.go) |
+| inject 路径（hook/通知）| [`internal/app/tui/model_turn_queue.go`](../../internal/app/tui/model_turn_queue.go) |
 | Agent 事件回调 | [`internal/app/tui/model_agent_events.go`](../../internal/app/tui/model_agent_events.go) |
 | Scrollback commit | [`internal/app/tui/model_scrollback.go`](../../internal/app/tui/model_scrollback.go) |
 | Conv 事件路由 | [`internal/app/tui/chat/update.go`](../../internal/app/tui/chat/update.go) |

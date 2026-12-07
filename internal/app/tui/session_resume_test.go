@@ -13,7 +13,6 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/filecache"
 	"github.com/genai-io/san/internal/llm"
@@ -86,7 +85,6 @@ func resumedModel(t *testing.T, messages []core.Message) (*model, *session.Store
 
 func TestResumeDiscardsPreviousSessionNotices(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	if err := testutil.ImportSession(store, session.CreateOptions{ID: "other"}, []core.Message{ai.UserMessage("other conversation")}); err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +112,6 @@ func TestResumeInstructionNotice(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m, store := resumedModel(t, nil)
-			t.Cleanup(group.Forget)
 			m.features.MCP = mcp.NewServerSetForTest(nil)
 			m.conv.OnNotice = m.recordNotice
 			target := mustCreateSession(t, store, session.CreateOptions{ID: "other", InitialCWD: m.env.CWD})
@@ -194,7 +191,6 @@ func TestResumeInstructionNotice(t *testing.T) {
 // Resume replays the whole conversation, whatever the previous one printed.
 func TestResumeReplaysEveryMessage(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	var messages []core.Message
 	for range 60 {
 		messages = append(messages, ai.UserMessage("prompt"))
@@ -215,7 +211,6 @@ func TestSessionSwitchRetiresPreviousWorkerRequests(t *testing.T) {
 	for _, action := range []string{"resume", "fork"} {
 		t.Run(action, func(t *testing.T) {
 			m, store := resumedModel(t, parallelResultChain())
-			t.Cleanup(group.Forget)
 			t.Cleanup(m.closeUserPrompts)
 			previousUI := m.conv.AgentToUI
 			question := userPromptQuestion(m, context.Background(), "previous-question")
@@ -269,7 +264,6 @@ func TestSessionOpeningFencesReplacementAndPreservesInitialBinding(t *testing.T)
 	for _, action := range []string{"same-session", "closed-session", "missing-session", "first-open"} {
 		t.Run(action, func(t *testing.T) {
 			m, _ := resumedModel(t, parallelResultChain())
-			t.Cleanup(group.Forget)
 			if action == "closed-session" {
 				if err := m.features.Session.Close(); err != nil {
 					t.Fatal(err)
@@ -468,7 +462,7 @@ func TestRenameKeepsTheOpenedSessionForFollowingMessages(t *testing.T) {
 	}}, m.features.Agent.Messages()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := m.renameSession("renamed", ""); err != nil {
+	if _, err := m.renameSession("renamed"); err != nil {
 		t.Fatal(err)
 	}
 	if !m.features.Agent.Active() || m.features.Session != w {
@@ -489,49 +483,6 @@ func TestRenameKeepsTheOpenedSessionForFollowingMessages(t *testing.T) {
 	attrs, attrsErr := store.Attrs(t.Context(), "s")
 	if err != nil || attrsErr != nil || attrs.Title != "renamed" || len(loaded.ActiveMessages()) < 3 || loaded.ActiveMessages()[2].ID != "after-name" {
 		t.Fatalf("rename stopped durable message recording: %+v, %v", loaded, err)
-	}
-}
-
-func TestClearAndForkReleaseThePreviousGroupIdentityImmediately(t *testing.T) {
-	for _, action := range []string{"clear", "fork"} {
-		t.Run(action, func(t *testing.T) {
-			m, store := resumedModel(t, parallelResultChain())
-			group.BindSession(m.sessionID)
-			t.Cleanup(group.Forget)
-			if _, err := group.Join("shop", group.Member{Name: "me", Hold: true}); err != nil {
-				t.Fatal(err)
-			}
-			m.reconcileMembership()
-			var err error
-			if action == "clear" {
-				err = m.clearSession()
-			} else {
-				_, err = m.forkSession()
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			if g, self := group.Current(); g != "" {
-				t.Fatalf("new session %s retained group %s under old identity %s before polling", m.sessionID(), g, self.SessionID)
-			}
-			members := group.Members("shop")
-			if len(members) != 1 || members[0].SessionID != "s" || members[0].Online() {
-				t.Fatalf("session switch changed the source membership: %+v", members)
-			}
-			source, err := store.Read(t.Context(), "s")
-			if err != nil || source.State().GroupHint == nil || source.State().GroupHint.GroupID == "" {
-				t.Fatalf("source lost its persisted membership: %+v, %v", source, err)
-			}
-			if action == "fork" {
-				forked, err := store.Read(t.Context(), m.sessionID())
-				if err != nil || (forked.State().GroupHint != nil && forked.State().GroupHint.GroupID != "") {
-					t.Fatalf("fork inherited the source's group identity: %+v, %v", forked, err)
-				}
-			}
-			if cmd := m.handleMemberMsg(memberMsg{status: group.Joined}); cmd != nil {
-				t.Fatal("delayed group poll produced effects in the new session")
-			}
-		})
 	}
 }
 

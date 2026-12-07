@@ -70,9 +70,6 @@ func (s *Store) forkSession(ctx context.Context, srcID, newID string, atSeq uint
 		}
 		state := opened.state.projection.State()
 		var patch StatePatch
-		if state.GroupHint != nil {
-			patch.GroupHint = ClearField[GroupHint]()
-		}
 		if state.Todos != nil {
 			for i := range *state.Todos {
 				item := &(*state.Todos)[i]
@@ -86,7 +83,7 @@ func (s *Store) forkSession(ctx context.Context, srcID, newID string, atSeq uint
 				patch.Todos = SetField(*state.Todos)
 			}
 		}
-		if patch.GroupHint.Present || patch.Todos.Present {
+		if patch.Todos.Present {
 			update := Event{Seq: atSeq + 1, Type: EventSessionUpdate, SchemaVersion: 1, Time: now.UnixMilli(), Payload: SessionUpdatePayload{State: &patch}}
 			return commit("fork-state", []Event{update}, EventValidationContext{})
 		}

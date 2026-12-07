@@ -1,4 +1,4 @@
-# Testing slash commands and loop scheduling
+# Testing slash commands
 
 ## Slash commands
 
@@ -31,31 +31,3 @@ Wait for the prompt before sending input. `/mod` should suggest `/models` before
 | `/fork`, `/compact`, `/clear` | Start with conversation history. Check that the fork retains it, compaction summarizes it, and clearing resets the visible conversation. |
 
 End the test session with `tmux kill-session -t t_cmds`.
-
-## Loop scheduling
-
-```sh
-go test ./internal/cron
-```
-
-These tests exercise interval parsing and rounding, absolute one-shot deadlines, recurring cadence, and scheduler behavior. Durable recovery tests cover the underlying cron store, not persistence of session-only `/loop` jobs. Passing the scheduler suite does not verify TUI submission or transcript rendering.
-
-For the [loop guide](../guides/loop.md), use a fresh interactive session with a configured model and no jobs you want to keep. `san "/loop ..."` is not a non-interactive scheduling test.
-
-```sh
-tmux new-session -d -s t_loop -x 220 -y 60 san
-```
-
-1. Once San is ready, enter `/loop 5m reply with OK`. Check that the literal command remains visible, the notice includes cadence and expiry, and the prompt runs immediately.
-2. When idle, enter `/loop list`. Check for the literal command followed by the job ID, prompt, schedule, and next fire time.
-3. Enter `/loop once 20m reply with OK`. Check for a scheduling notice but no immediate assistant turn. List jobs again to confirm both exist.
-4. Paste the deletion command literally. Capture the input **before** submitting so a missing `delete` cannot be mistaken for a scheduler failure:
-
-   ```sh
-   tmux set-buffer '/loop delete all'
-   tmux paste-buffer -t t_loop
-   tmux capture-pane -p -t t_loop
-   tmux send-keys -t t_loop Enter
-   ```
-
-5. Check that the transcript shows `/loop delete all` unchanged and confirms cancellation. Run `/loop list` again to verify there are no jobs left, then close the session with `tmux kill-session -t t_loop`.

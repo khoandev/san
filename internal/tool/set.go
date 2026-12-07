@@ -16,9 +16,7 @@ import (
 // leak its private planning into the main panel (showing up as extra rows next
 // to the worker item that already represents it), and TaskGet would hand it
 // back the main plan it has no business reading.
-// Cron is parent-only for the same reason again: scheduling creates state
-// that outlives the worker and belongs to the session owner. ReviewSkill
-// requests a review of the main conversation's completed turn.
+// ReviewSkill requests a review of the main conversation's completed turn.
 var parentOnlyTools = map[string]bool{
 	ToolReviewSkill: true,
 	ToolAgent:       true,
@@ -26,7 +24,6 @@ var parentOnlyTools = map[string]bool{
 	ToolTaskCreate:  true,
 	ToolTaskUpdate:  true,
 	ToolTaskGet:     true,
-	ToolCron:        true,
 }
 
 // IsParentOnlyTool reports whether the tool is reserved for the main

@@ -6,8 +6,8 @@ layer: app
 # Application hosts
 
 `internal/app` is a directory, not a Go package. `cmd/san` dispatches interactive runs to `internal/app/tui` and print runs to `internal/app/cli`. The Bubble Tea shell composes the agent loop, conversation view,
-user input, mail-routed main-loop notices, system triggers (cron / async
-hook / file watcher), and runtime services into a single `tea.Model`.
+user input, mail-routed main-loop notices, system triggers (async hook /
+file watcher), and runtime services into a single `tea.Model`.
 
 ## Purpose
 
@@ -26,7 +26,7 @@ package tui
 type model struct {
     userInput       input.Model        // Source 1: user keyboard
     mainNotices     chan mainNotice    // Source 2: notices bound for the main loop
-    // Source 3: the root handles cron, async hooks and file watcher events directly.
+    // Source 3: the root handles async hooks and file watcher events directly.
     conv            chat.Model         // agent outbox → conversation view
     env             env                // app-local TUI state
     features        appFeatures           // feature-layer handles
@@ -180,7 +180,7 @@ and TaskOutput/TaskStop, subject to disabled tools and native permission rules.
   flows are unsupported. Never enter secrets in ordinary forms.
 
 Non-text prompts, session listing/resume-without-replay, WebFetch/WebSearch,
-Workflow, Cron and ReviewSkill are not offered. The planning tracker tools
+Workflow and ReviewSkill are not offered. The planning tracker tools
 (`TaskCreate`/`TaskGet`/`TaskUpdate`) follow `disabledTools` as in the TUI: each
 session owns its tracker, stored under `~/.cache/san/tasks/<session-id>/`. ACP is not a
 replacement for the TUI.
@@ -241,18 +241,6 @@ retain their original bytes. File references retain their original source path,
 even if the attached payload is resized. For an oversized animated GIF, only
 the first frame survives normalization.
 
-### Return recaps
-
-The TUI schedules preparation while the terminal is unfocused using the
-[Recap settings in `/reflect`](../concepts/aside.md#recap). `internal/reflect/recap`
-builds the instructions and handles the model response. Showing an automatic
-recap requires both the away time and the configured number of completed user
-turns (defaults: five minutes and three turns). The same turn threshold applies
-before and after the first recap. The session records the turn count and the last
-displayed recap, so resuming does not recap the same work. If no recap is due at
-blur, no timer starts; turn end still checks for new work completed while away.
-`/recap` bypasses the automatic thresholds. See `internal/app/tui/recap_test.go`.
-
 ## Internals
 
 Files under `internal/app/tui`:
@@ -295,7 +283,7 @@ Sub-model packages:
 | `app/tui/input/` | Source 1 (user keyboard) | Textarea, selectors, approval modals, slash command dispatch. Big surface (37 files, `on_*.go` per component). |
 | `app/tui/chat/` | agent outbox | Conversation render state, streaming, message rendering, tool-call rendering, progress trackers. |
 | [`mail`](mail.md) | Source 2 (agent → main) | Process-wide message queue (not an app sub-package); root registers `mail.Main`. |
-| `app/tui/` | Source 3 (system) | Handles file watcher events, cron dispatch and async hook polling directly. |
+| `app/tui/` | Source 3 (system) | Handles file watcher events and async hook polling directly. |
 | `app/tui/widgets/` | shared | Reusable TUI widgets (panel, listnav, theme, suggest, history). |
 | `app/acp/` | ACP stdio | The ACP host: sessions, turns, permissions, extensions, workers; no TUI imports. |
 | `app/ask/` | TUI and ACP | Request lifetimes and permission resolution, independent of presentation. |
@@ -477,17 +465,6 @@ pending, and completed plan items; rendering leaves task records intact.
   session explicitly discard it.
 - On `/plugin install`, `/models`, etc.: `ReloadPluginBackedState()`
   re-initializes the affected services and calls `reloadProjectFeatures`.
-
-## Copilot quota status
-
-`copilot_quota.go` shows account quota in the shared subscription status slot:
-`gpt-4.1 · 12.0k/128.0k · Copilot Chat 75% left (28d 19h)`. Available finite
-premium quota takes precedence over Chat. Date-only resets display `(Dec 1)`.
-
-Fetching is asynchronous, Copilot-only, and cached for two minutes; no settings
-are required. The label hides on narrow terminals. Tests in
-`copilot_quota_test.go` cover formatting, refresh, and status integration.
-See [Copilot account quota](llm.md#copilot-account-quota) for API semantics.
 
 ## Tests
 

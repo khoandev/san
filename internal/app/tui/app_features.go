@@ -4,7 +4,6 @@ import (
 	"context"
 
 	"github.com/genai-io/san/internal/command"
-	"github.com/genai-io/san/internal/cron"
 	"github.com/genai-io/san/internal/flow"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/llm"
@@ -39,7 +38,6 @@ type appFeatures struct {
 	Task         *task.RunSet
 	Flow         *flow.Scheduler
 	Tracker      *todo.Store
-	Cron         *cron.Scheduler
 	MCP          *mcp.ServerSet
 	Plugin       *plugin.Registry
 	Agent        *runtime.Runtime
@@ -74,7 +72,6 @@ func newAppFeatures() appFeatures {
 		Task:         tasks,
 		Flow:         flow.NewScheduler(tasks),
 		Tracker:      todo.NewStoreWithTasks(tasks),
-		Cron:         cron.Default(),
 		MCP:          mcp.Default(),
 		Plugin:       plugin.Default(),
 		Agent:        runtime.Default(),

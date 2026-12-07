@@ -16,11 +16,9 @@ type flowCompletionSource interface {
 
 func commandSuggestionMatcher(commands *command.Registry, flows flowCompletionSource) func(string) []suggest.Suggestion {
 	return func(query string) []suggest.Suggestion {
-		// Dynamic branches depend on the current group or saved definitions.
+		// Dynamic branches depend on saved definitions.
 		if name, args, ok := strings.Cut(strings.TrimPrefix(query, "/"), " "); ok {
 			switch strings.ToLower(name) {
-			case "group":
-				return groupSuggestions(args)
 			case "flow":
 				if suggestions, handled := flowNameSuggestions(flows, args); handled {
 					return suggestions

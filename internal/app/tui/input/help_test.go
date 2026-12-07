@@ -16,13 +16,13 @@ func TestHelpGroupsCommandsAndWrapsToWidth(t *testing.T) {
 	}})
 	out := ansi.Strip(renderHelp(reg, 60))
 	flat := strings.Join(strings.Fields(out), "")
-	for _, want := range []string{"Session", "Extensions", "Skills/audit", "Keys", "Shift+Tab", "(alias/identity)"} {
+	for _, want := range []string{"Session", "Extensions", "Skills/audit", "Keys", "Shift+Tab"} {
 		if !strings.Contains(flat, want) {
 			t.Fatalf("help lost %q:\n%s", want, out)
 		}
 	}
-	if strings.Contains(out, "\n  /identity") {
-		t.Fatalf("alias listed as its own row:\n%s", out)
+	if strings.Contains(out, "/identity") {
+		t.Fatalf("removed alias listed:\n%s", out)
 	}
 	for _, line := range strings.Split(out, "\n") {
 		if lipgloss.Width(line) > 58 {

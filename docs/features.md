@@ -41,10 +41,6 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `Addressed message -> in-process broker -> recipient inbox`
 
-- [Session groups](blogs/session-groups.md) — When one terminal changes an API and another owns its caller, let the two sessions exchange the new contract directly. Each keeps its own conversation, and messages can wait while a member is offline.
-
-  `[Sending session] --> [Member inbox on disk] --> [Receiving session]`
-
 - [Flow: collaboration blueprints](blogs/flow.md) — Declares which steps depend on each other instead of relying on one agent to remember the order. The scheduler can launch independent ready steps through San's existing task system. Step checkpoints let retries or resumes reuse completed work outside the rerun scope.
 
   ```text
@@ -66,10 +62,6 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 - [Autopilot](guides/autopilot.md) — Lets a side model take over selected decisions, not the whole permission policy. It can weigh eligible approvals; explicit denials and safety limits still apply. At turn end, a running mission within its limit can queue another instruction if the judge recommends continuing.
 
   `Turn ends -> mission and limit check -> judge -> next instruction or wait`
-
-- [Scheduling prompts with `/loop`](blogs/loop.md) — Ask San to check CI in twenty minutes, or repeat the check until you stop it. A scheduled prompt enters the same conversation and waits if the session is busy. `/loop` jobs last only for the session; [cron](packages/cron.md) also supports durable job definitions.
-
-  `Cron tick -> due prompt -> run now or queue until idle`
 
 ## Tools and extensions
 
@@ -128,7 +120,7 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
 ## Interaction and inspection
 
-- [Aside](concepts/aside.md) — A focused model call outside the main conversation. See when Auto Memory, Auto Skill, By the Way, AutoPilot, Recap, Suggestion, and Flow Draft run and what they return.
+- [Aside](concepts/aside.md) — A focused model call outside the main conversation. See when Auto Memory, Auto Skill, By the Way, AutoPilot, Suggestion, and Flow Draft run and what they return.
 
 - [CLI](guides/getting-started.md) — Offers both interactive work and one-shot use from scripts. `san` opens the terminal UI, where turns can pause for input or approvals. `san -p` or piped input selects the headless path, which runs one request and writes the answer to stdout.
 

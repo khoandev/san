@@ -12,9 +12,8 @@ type ReflectionSources struct {
 }
 
 func NewReflectionSelector(sources ReflectionSources) PanelPopup {
-	return newPanelPopup(widgets.ReplaceIcons("✦"), "Reflection", "memory, skills & recap",
+	return newPanelPopup(widgets.ReplaceIcons("✦"), "Reflection", "memory & skills",
 		&autoMemoryPanel{workspace: sources.Workspace},
 		newAutoSkillPanel(sources.Workspace, sources.Learned),
-		&recapPanel{workspace: sources.Workspace},
 	)
 }

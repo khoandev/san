@@ -37,7 +37,6 @@ func Run(opts setting.RunOptions) (runErr error) {
 			runErr = errors.Join(runErr, err)
 		}
 		if m != nil {
-			m.resetRecap()
 			runErr = errors.Join(runErr, m.closeSessionRecording())
 		}
 	}()
@@ -72,9 +71,6 @@ func Run(opts setting.RunOptions) (runErr error) {
 	if outputErr := m.flush.output.Flush(); err == nil {
 		err = outputErr
 	}
-	// Every exit ends here, a failed one included: settle the group
-	// membership before anything else.
-	m.exitGroup()
 	if err != nil {
 		return fmt.Errorf("failed to run TUI: %w", err)
 	}

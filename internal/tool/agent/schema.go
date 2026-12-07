@@ -100,12 +100,12 @@ Only use the exact task_id returned when that agent was started. This tool canno
 func (t *SendMessageTool) Schema() core.ToolSchema {
 	return core.ToolSchema{
 		Name: "SendMessage",
-		Description: `Send a message to an agent's exact Task ID, "main", or a group member's name.
+		Description: `Send a message to an agent's exact Task ID or "main".
 - Running agents queue messages between steps. Only the owning main conversation can continue an idle or recoverable failed agent, after permission checks. Continuation runs in the background with the original history, tools, model, permissions, and step budget.
 - Stopped/killed agents, exhausted recovery budgets, missing history, and unknown IDs return errors; no replacement is created. Task IDs remain usable until process exit.
 - Acceptance is not acknowledgment or completion. Verify the result before relying on it.
 - Background shell processes have no agent inbox; inspect their output and use shell tools to manage them.
-- Group members appear in the <group> reminder. The result explains whether delivery waits for a step, user input, or session resume.
+- The result explains whether delivery waits for a step, user input, or session resume.
 - Keep messages brief, self-contained, and actionable: send only what the recipient needs to decide or act, or explicitly requested. Messages are from you, not the recipient's user.
 - No routine progress, test-pass updates, repeated blockers, acknowledgment/reply loops, or pre-sent final results; completion delivers the final result automatically.`,
 		Definition: map[string]any{
@@ -113,7 +113,7 @@ func (t *SendMessageTool) Schema() core.ToolSchema {
 			"properties": map[string]any{
 				"to": map[string]any{
 					"type":        "string",
-					"description": "An existing agent's exact task ID, \"main\", or a group member's name without \"@\".",
+					"description": "An existing agent's exact task ID or \"main\".",
 				},
 				"subject": map[string]any{
 					"type":        "string",

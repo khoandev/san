@@ -41,7 +41,7 @@ func TestPermissionDecisionProvenance(t *testing.T) {
 func TestModeDefaultProvenance(t *testing.T) {
 	for _, mode := range []OperationMode{ModeNormal, ModeAutoAccept, ModeAutoPilot, ModeReadOnly, ModeDontAsk, ModeBypassPermissions} {
 		for _, tool := range []string{"Read", "Edit", "Bash"} {
-			for _, d := range []PermissionDecision{ModeDefault(tool, mode), ModeDefaultForCall(tool, nil, mode), ModeDefaultForCall("Bash", map[string]any{"command": "git status"}, mode), ModeDefaultForCall("Cron", map[string]any{"action": "list"}, mode)} {
+			for _, d := range []PermissionDecision{ModeDefault(tool, mode), ModeDefaultForCall(tool, nil, mode), ModeDefaultForCall("Bash", map[string]any{"command": "git status"}, mode)} {
 				if d.By != "mode" || d.Scope != "" {
 					t.Errorf("mode %v, tool %s: unexpected provenance %+v", mode, tool, d)
 				}

@@ -119,7 +119,7 @@ sdk-go 将相同 ID 且内容相同视为已提交，内容不同视为冲突。
 | 分组 | 事件 | 载荷 | 投影效果 |
 | --- | --- | --- | --- |
 | 身份 | `session.create` | `project`、`workspace`、`initial_cwd`、`agent_id`、`config`（初始覆盖）；`parent? {session, call_id?}`、`fork? {session, seq}` | 身份与溯源。 |
-| | `session.update` | `config?`：provider、model、生成选项、模式、autopilot 策略。`state?`：生成的标题、todos、execution_cwd、autopilot 进度、group hint | `config` 作用于下一次请求；`state` 按字段替换。 |
+| | `session.update` | `config?`：provider、model、生成选项、模式、autopilot 策略。`state?`：生成的标题、todos、execution_cwd、autopilot 进度 | `config` 作用于下一次请求；`state` 按字段替换。 |
 | 对话 | `message.append` | `messages`：非空的 SDK 原生消息列表；`accepted?`：持久化队列接受 | 原生历史/上下文只展示一次；后续精确 ID 消费用本地 source 引用接受事件。 |
 | | `context.compact` | `summary`：原生消息；`through`：seq | 活动上下文变为 `[summary]` + `through` 之后追加的消息。摘要加入历史。 |
 | 模型调用 | `inference.start` | `purpose`、`turn_id?`、`request`（provider、model、选项）、`input`（`conversation {append?}` 或 `standalone`）、`instructions_digest?`、`toolset_digest?` | 打开一次模型调用；每次重试都是独立调用。见[模型调用](#模型调用)。 |
@@ -176,13 +176,11 @@ San 记录自己发起的每次模型调用，因此用量和成本完整，每�
 | --- | --- | --- | --- |
 | `turn` | 对话 | 无 | `message.append` |
 | `btw`（旁路提问） | 对话 | 进行中工作的占位、问题 | `annotation.add` |
-| `recap` | 对话 | 占位、recap 提示 | `annotation.add` |
 | `suggest` | 对话 | 占位、建议提示 | 不记录；被采纳的文本之后作为用户输入到达 |
 | `compaction` | 独立 | — | `context.compact` |
 | `judge` | 独立 | — | `permission.decide {by: judge}` |
 | `hook`（prompt hook） | 独立 | — | `hook.finish` |
 | `autopilot` | 独立 | — | `session.update`（进度）或 `message.append`（下一条指令） |
-| `group`（解释 `/group`） | 独立 | — | `session.update`（group hint）或 `annotation.add` |
 
 新用途上线前须声明其类别和结果事件；默认是独立调用。自带循环的 agent（子 agent、自学习复审）记录在各自的会话中。
 
@@ -259,17 +257,17 @@ parent: commit [message.append tool result for C, tool.finish { call_id: C, chil
 ```
 
 - 续跑（对已有子会话 `SendMessage`）是另一次工具调用，有自己的 `tool.finish { child_session }`。
-- 在工具调用之外稍后送达的结果（后台完成、群组消息）是原父会话中的一条 `message.append`，
+- 在工具调用之外稍后送达的结果（后台完成）是原父会话中的一条 `message.append`，
   其 `source` 指向子会话的内容事件。
-- 不经工具调用启动的会话（cron、workflow）只在存在调用时才设置 `parent.call_id`。
-- 投递与重试归传输层或群组收件箱；稳定的批次 ID 使重复投递幂等。回放从不重建进程、回调或子会话所有权。
+- 不经工具调用启动的会话（workflow）只在存在调用时才设置 `parent.call_id`。
+- 投递与重试归传输层；稳定的批次 ID 使重复投递幂等。回放从不重建进程、回调或子会话所有权。
 
 ### 分叉
 
 在源会话的 `seq N` 处分叉：
 
 1. 以暂存目录写入 `session.create { fork: {source, N} }`，随后原样复制事件 `2..N`，并复制被引用的 blob。
-2. 清空 group hint；把暂存目录重命名到 `sessions/` 以发布。
+2. 把暂存目录重命名到 `sessions/` 以发布。
 
 位置和原生消息 ID 不变，因此无需改写任何引用。分叉相互独立：删除源会话不会破坏它，
 复制前缀中未完成的操作保持未完成。

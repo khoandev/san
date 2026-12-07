@@ -18,7 +18,6 @@ import (
 	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/command"
 	"github.com/genai-io/san/internal/core"
-	"github.com/genai-io/san/internal/cron"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/mcp"
 	"github.com/genai-io/san/internal/persona"
@@ -62,7 +61,6 @@ type SlashCommandEnv struct {
 	Plugin       *plugin.Registry
 	MCP          *mcp.ServerSet
 	Tracker      *todo.Store
-	Cron         *cron.Scheduler
 	ToolSvc      *tool.Registry
 	TaskSvc      *task.RunSet
 	Flow         FlowWorkspace
@@ -82,8 +80,7 @@ type SlashCommandEnv struct {
 	PlanCommand func(args string) (string, tea.Cmd)
 	// ContextUsage measures what currently occupies the model's context
 	// window. It lives on the model because it reads the live agent session.
-	ContextUsage      func() chat.ContextUsage
-	SubscriptionUsage func() string
+	ContextUsage func() chat.ContextUsage
 
 	// Model-level action callbacks. These compose multiple services or
 	// touch UI state on `m`, so commands invoke them via the model.
@@ -104,19 +101,13 @@ type SlashCommandEnv struct {
 	SpinnerTickCmd          func() tea.Cmd
 	OpenHistory             func() tea.Cmd
 	OpenTasks               func() tea.Cmd
-	ResetCronQueue          func()
 	ForkSession             func() (originalSessionID string, err error)
 	SetActivePersona        func(name string) error
-	RenameSession           func(name, role string) (string, error)
-	// GroupCommand runs /group: joining a group touches the session's
-	// identity, reminders and lifecycle, all of which live on the model.
-	GroupCommand func(args string) (string, tea.Cmd)
+	RenameSession           func(name string) (string, error)
 	// TrustWorkspace runs /trust and reports the outcome.
 	TrustWorkspace func() string
 	// SideQuestion answers /btw without the main agent seeing it.
 	SideQuestion func(question string) tea.Cmd
-	// Recap answers /recap without the main agent seeing it.
-	Recap        func() tea.Cmd
 	UpdateMemory func() (string, tea.Cmd)
 }
 
@@ -130,57 +121,42 @@ func NewSlashCommandController(env SlashCommandEnv) SlashCommandController {
 
 func builtinCommandHandlers() map[string]slashCommandHandler {
 	return map[string]slashCommandHandler{
-		"models":  (*SlashCommandController).handleModelCommand,
-		"clear":   (*SlashCommandController).handleClearCommand,
-		"fork":    (*SlashCommandController).handleForkCommand,
-		"resume":  (*SlashCommandController).handleResumeCommand,
-		"history": (*SlashCommandController).handleHistoryCommand,
-		"tasks":   (*SlashCommandController).handleTasksCommand,
-		"help":    (*SlashCommandController).handleHelpCommand,
-		"tools":   (*SlashCommandController).handleToolCommand,
-		"skills":  (*SlashCommandController).handleSkillCommand,
-		"agents":  (*SlashCommandController).handleAgentCommand,
-		"quota": func(c *SlashCommandController, _ context.Context, args string) (string, tea.Cmd, error) {
-			if strings.TrimSpace(args) != "" {
-				return "Usage: /quota", nil, nil
-			}
-			if label := c.env.SubscriptionUsage(); label != "" {
-				return label, nil, nil
-			}
-			return "No subscription quota available for the current model.", nil, nil
-		},
+		"models":         (*SlashCommandController).handleModelCommand,
+		"clear":          (*SlashCommandController).handleClearCommand,
+		"fork":           (*SlashCommandController).handleForkCommand,
+		"resume":         (*SlashCommandController).handleResumeCommand,
+		"history":        (*SlashCommandController).handleHistoryCommand,
+		"tasks":          (*SlashCommandController).handleTasksCommand,
+		"help":           (*SlashCommandController).handleHelpCommand,
+		"tools":          (*SlashCommandController).handleToolCommand,
+		"skills":         (*SlashCommandController).handleSkillCommand,
+		"agents":         (*SlashCommandController).handleAgentCommand,
 		"context":        (*SlashCommandController).handleContextCommand,
 		"compact":        (*SlashCommandController).handleCompactCommand,
 		"init":           (*SlashCommandController).handleInitCommand,
 		"memory":         (*SlashCommandController).handleMemoryCommand,
 		"reflect":        (*SlashCommandController).handleReflectCommand,
-		"reflection":     (*SlashCommandController).handleReflectionCommand, // Legacy panel shortcut.
 		"mcp":            (*SlashCommandController).handleMCPCommand,
 		"plugin":         (*SlashCommandController).handlePluginCommand,
 		"reload-plugins": (*SlashCommandController).handleReloadPluginsCommand,
 		"think":          (*SlashCommandController).handleThinkCommand,
-		"loop":           (*SlashCommandController).handleLoopCommand,
 		"flow":           (*SlashCommandController).handleFlowCommand,
 		"search":         (*SlashCommandController).handleSearchCommand,
-		"identity":       (*SlashCommandController).handlePersonaCommand,
 		"persona":        (*SlashCommandController).handlePersonaCommand,
 		"settings":       (*SlashCommandController).handleSettingsCommand,
-		"config":         (*SlashCommandController).handleConfigCommand, // deprecated; kept out of the catalog
 		"autopilot":      (*SlashCommandController).handleAutopilotCommand,
 		"goal":           (*SlashCommandController).handleGoalCommand,
 		"plan":           (*SlashCommandController).handlePlanCommand,
 		"name":           (*SlashCommandController).handleNameCommand,
-		"group":          (*SlashCommandController).handleGroupCommand,
 		"trust":          (*SlashCommandController).handleTrustCommand,
 		"btw":            (*SlashCommandController).handleBtwCommand,
-		"recap":          (*SlashCommandController).handleRecapCommand,
 	}
 }
 
 // IsSideCommand reports requests that run outside the main agent, even mid-turn.
 func IsSideCommand(input string) bool {
 	name, _, ok := command.ParseCommand(input)
-	return ok && (name == "btw" || name == "recap" || name == "group")
+	return ok && name == "btw"
 }
 
 func (c *SlashCommandController) handleBtwCommand(_ context.Context, args string) (string, tea.Cmd, error) {
@@ -189,10 +165,6 @@ func (c *SlashCommandController) handleBtwCommand(_ context.Context, args string
 		return "Usage: /btw <question>", nil, nil
 	}
 	return "", c.env.SideQuestion(question), nil
-}
-
-func (c *SlashCommandController) handleRecapCommand(_ context.Context, _ string) (string, tea.Cmd, error) {
-	return "", c.env.Recap(), nil
 }
 
 // handlePersonaCommand switches the active persona. Bare /persona opens the
@@ -296,7 +268,7 @@ func (c SlashCommandController) executeBuiltinCommand(ctx context.Context, cmdNa
 }
 
 func (c SlashCommandController) executeExitCommand(cmdName string) (string, tea.Cmd, bool) {
-	if cmdName != "exit" && cmdName != "quit" {
+	if cmdName != "quit" {
 		return "", nil, false
 	}
 	if err := c.env.StopAgentRuntime(); err != nil {
@@ -432,21 +404,11 @@ func renderHelp(registry *command.Registry, width int) string {
 	}
 
 	builtins := registry.BuiltinNames()
-	aliases := map[string][]string{}
-	for _, info := range builtins {
-		if info.AliasOf != "" {
-			aliases[info.AliasOf] = append(aliases[info.AliasOf], "/"+info.Name)
-		}
-	}
 	for _, group := range command.HelpGroups {
 		var rows []command.Info
 		for _, info := range builtins {
-			if info.Group != group || info.AliasOf != "" {
+			if info.Group != group {
 				continue
-			}
-			if names := aliases[info.Name]; len(names) > 0 {
-				sort.Strings(names)
-				info.Description += " (alias " + strings.Join(names, ", ") + ")"
 			}
 			rows = append(rows, info)
 		}
@@ -474,7 +436,6 @@ func (c *SlashCommandController) handleClearCommand(_ context.Context, _ string)
 	c.env.Conversation.Clear()
 	c.env.ResetTokens()
 	c.env.Tracker.Reset()
-	c.env.ResetCronQueue()
 	// The cleared conversation no longer contains any Read results, so the
 	// read-before-modify stamps must not survive into the next one.
 	fs.ResetFileViews()
@@ -522,17 +483,10 @@ func (c *SlashCommandController) handleResumeCommand(_ context.Context, _ string
 }
 
 // handleSettingsCommand opens the /settings popup (Appearance, Permissions
-// and General). Use /reflect for Auto Memory, Auto Skill, and Recap.
+// and General). Use /reflect for Auto Memory and Auto Skill.
 func (c *SlashCommandController) handleSettingsCommand(_ context.Context, _ string) (string, tea.Cmd, error) {
 	c.env.Input.Settings.Enter(c.env.Width, c.env.Height)
 	return "", nil, nil
-}
-
-// handleConfigCommand keeps the old /config name working while pointing at
-// its replacement.
-func (c *SlashCommandController) handleConfigCommand(ctx context.Context, args string) (string, tea.Cmd, error) {
-	_, cmd, err := c.handleSettingsCommand(ctx, args)
-	return "/config is deprecated — use /settings.", cmd, err
 }
 
 // handleHistoryCommand opens the same transcript viewer as idle Ctrl+O.
@@ -598,18 +552,16 @@ func (c *SlashCommandController) handlePlanCommand(_ context.Context, args strin
 }
 
 // handleNameCommand sets or changes the name of the current conversation
-// session; in a group it is also the member name, and --role what it owns.
-// Usage: /name [session-name] [--role TEXT]
+// session. Usage: /name [session-name]
 func (c *SlashCommandController) handleNameCommand(_ context.Context, args string) (string, tea.Cmd, error) {
-	name, role, _ := strings.Cut(args, "--role")
-	name, role = strings.TrimSpace(name), strings.Trim(strings.TrimSpace(role), `"'`)
-	if name == "" && role == "" {
-		return "Usage: /name [session-name] [--role TEXT]\n\nSets or changes the name of the current conversation. In a group it is also\nyour member name, and --role says what this session owns.", nil, nil
+	name := strings.TrimSpace(args)
+	if name == "" {
+		return "Usage: /name [session-name]\n\nSets or changes the name of the current conversation.", nil, nil
 	}
 	if c.env.RenameSession == nil {
 		return "Session renaming is not available.", nil, nil
 	}
-	note, err := c.env.RenameSession(name, role)
+	note, err := c.env.RenameSession(name)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to rename session: %w", err)
 	}
@@ -625,11 +577,6 @@ func (c *SlashCommandController) handleNameCommand(_ context.Context, args strin
 
 func (c *SlashCommandController) handleTrustCommand(context.Context, string) (string, tea.Cmd, error) {
 	return c.env.TrustWorkspace(), nil, nil
-}
-
-func (c *SlashCommandController) handleGroupCommand(_ context.Context, args string) (string, tea.Cmd, error) {
-	out, cmd := c.env.GroupCommand(args)
-	return out, cmd, nil
 }
 
 func (c *SlashCommandController) handleSearchCommand(_ context.Context, _ string) (string, tea.Cmd, error) {
@@ -653,18 +600,11 @@ func (c *SlashCommandController) handleInitCommand(_ context.Context, args strin
 	return result, nil, err
 }
 
-func (c *SlashCommandController) handleReflectionCommand(_ context.Context, args string) (string, tea.Cmd, error) {
-	if strings.TrimSpace(args) != "" {
-		return "Usage: /reflection", nil, nil
-	}
-	c.env.Input.Reflection.Enter(c.env.Width, c.env.Height)
-	return "", nil, nil
-}
-
-func (c *SlashCommandController) handleReflectCommand(ctx context.Context, args string) (string, tea.Cmd, error) {
+func (c *SlashCommandController) handleReflectCommand(_ context.Context, args string) (string, tea.Cmd, error) {
 	switch strings.TrimSpace(args) {
 	case "":
-		return c.handleReflectionCommand(ctx, "")
+		c.env.Input.Reflection.Enter(c.env.Width, c.env.Height)
+		return "", nil, nil
 	case "memory":
 		if c.env.UpdateMemory == nil {
 			return "Auto Memory update is unavailable.", nil, nil
@@ -785,110 +725,6 @@ func containsThinkingEffort(efforts []string, effort string) bool {
 	return slices.ContainsFunc(efforts, func(e string) bool { return strings.EqualFold(e, effort) })
 }
 
-func (c *SlashCommandController) handleLoopCommand(_ context.Context, args string) (string, tea.Cmd, error) {
-	args = strings.TrimSpace(args)
-	if args == "" {
-		return loopUsage(), nil, nil
-	}
-	if result, handled, err := handleLoopAdminCommand(c.env.Cron, args); handled {
-		return result, nil, err
-	}
-	if strings.HasPrefix(strings.ToLower(args), "once ") {
-		parsed, err := cron.ParseLoopOnceCommand(strings.TrimSpace(args[5:]), time.Now())
-		if err != nil {
-			return loopUsage(), nil, nil
-		}
-		job, err := c.env.Cron.CreateLoop(parsed)
-		if err != nil {
-			return "", nil, err
-		}
-		if c.env.Conversation.Messages == nil {
-			*c.env.Conversation = chat.NewConversation()
-		}
-		c.env.Conversation.AddNotice(fmt.Sprintf("Scheduled one-shot task %s (%s).%s It will fire once and auto-delete.", job.ID, parsed.Human, parsed.Note))
-		return "", nil, nil
-	}
-	parsed, err := cron.ParseLoopCommand(args, time.Now())
-	if err != nil {
-		return loopUsage(), nil, nil
-	}
-	job, err := c.env.Cron.CreateLoop(parsed)
-	if err != nil {
-		return "", nil, err
-	}
-	if c.env.Conversation.Messages == nil {
-		*c.env.Conversation = chat.NewConversation()
-	}
-	schedule := parsed.Human
-	if parsed.Cron != "" {
-		schedule += fmt.Sprintf(", cron `%s`", parsed.Cron)
-	}
-	c.env.Conversation.AddNotice(fmt.Sprintf("Scheduled recurring task %s (%s).%s Auto-expires after 7 days. Executing now.", job.ID, schedule, parsed.Note))
-	msg, _ := c.env.Conversation.Append(core.ChatMessage{Role: core.ChatUser, Content: parsed.Prompt}).ToMessage()
-	return "", c.env.SubmitToAgent(msg), nil
-}
-
-func handleLoopAdminCommand(cronSvc *cron.Scheduler, args string) (string, bool, error) {
-	fields := strings.Fields(args)
-	if len(fields) == 0 {
-		return "", false, nil
-	}
-	switch strings.ToLower(fields[0]) {
-	case "list", "ls":
-		return renderLoopJobList(cronSvc), true, nil
-	case "delete", "del", "rm", "remove", "cancel":
-		if len(fields) < 2 {
-			return "Usage: /loop delete <job-id>", true, nil
-		}
-		if strings.EqualFold(fields[1], "all") {
-			jobs := cronSvc.List()
-			for _, job := range jobs {
-				if err := cronSvc.Delete(job.ID); err != nil {
-					return "", true, err
-				}
-			}
-			return fmt.Sprintf("Cancelled %d scheduled task(s).", len(jobs)), true, nil
-		}
-		id := strings.TrimSpace(fields[1])
-		if id == "" {
-			return "Usage: /loop delete <job-id>", true, nil
-		}
-		if err := cronSvc.Delete(id); err != nil {
-			return "", true, err
-		}
-		return fmt.Sprintf("Cancelled scheduled task %s.", id), true, nil
-	default:
-		return "", false, nil
-	}
-}
-
-func renderLoopJobList(cronSvc *cron.Scheduler) string {
-	jobs := cronSvc.List()
-	if len(jobs) == 0 {
-		return "No scheduled loop tasks."
-	}
-	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("%d scheduled loop task(s):\n\n", len(jobs)))
-	for _, job := range jobs {
-		mode := "recurring"
-		if !job.Recurring {
-			mode = "one-shot"
-		}
-		if job.Durable {
-			mode += ", durable"
-		}
-		sb.WriteString(fmt.Sprintf("%s  %s (%s)\n", job.ID, cron.Describe(job.Cron), mode))
-		sb.WriteString(fmt.Sprintf("  Cron: %s\n", job.Cron))
-		sb.WriteString(fmt.Sprintf("  Prompt: %s\n", job.Prompt))
-		sb.WriteString(fmt.Sprintf("  Next: %s\n\n", job.NextFire.Format("2006-01-02 15:04")))
-	}
-	return sb.String()
-}
-
-func loopUsage() string {
-	return "Usage: /loop [interval] <prompt>\n       /loop once <interval> <prompt>\n       /loop once <prompt> in <interval>\n       /loop list\n       /loop delete <job-id>\n       /loop delete all\nExamples: /loop 5m check the deploy, /loop check the deploy every 20m, /loop once 20m check the deploy"
-}
-
 // handleContextCommand reports what is filling the model's context window,
 // broken down by category. It is the "what" to the status bar's "how much" —
 // the reading you take before deciding whether /compact is worth it.
@@ -979,7 +815,7 @@ func shouldPreserveCommandInConversation(inputText string) bool {
 	// /goal is kept for the same reason as the others: it is the instruction the
 	// rest of the run answers to, so a transcript that drops it reads as the
 	// copilot driving for no stated reason.
-	case "compact", "fork", "resume", "loop", "init", "goal":
+	case "compact", "fork", "resume", "init", "goal":
 		return true
 	}
 	return false

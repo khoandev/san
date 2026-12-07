@@ -2,7 +2,6 @@ package tui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 
@@ -12,9 +11,7 @@ import (
 	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/app/tui/widgets/suggest"
 	"github.com/genai-io/san/internal/command"
-	"github.com/genai-io/san/internal/cron"
 	"github.com/genai-io/san/internal/hook"
-	"github.com/genai-io/san/internal/infra/confdir"
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/mcp"
@@ -48,12 +45,6 @@ func initInfrastructure() error {
 	runtime.Initialize()
 	if err := task.Initialize(task.Options{}); err != nil {
 		log.Logger().Warn("task output directory unavailable; task output will not persist", zap.Error(err))
-	}
-	cron.Initialize(cron.Options{
-		StoragePath: filepath.Join(confdir.Dir(appCwd), "scheduled_tasks.json"),
-	})
-	if err := cron.Default().LoadDurable(); err != nil {
-		return fmt.Errorf("failed to load scheduled tasks: %w", err)
 	}
 	fs.SetEnvProvider(plugin.PluginEnv)
 	// Cross-goroutine fallback: when an agent goroutine spawns a hook

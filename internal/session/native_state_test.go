@@ -11,7 +11,7 @@ import (
 
 func TestNativePolicyAndTrackerStateRoundTrip(t *testing.T) {
 	store := cleanStore(t)
-	policy := AutopilotPolicy{Version: 1, Settings: setting.AutoPilotSettings{Model: "vendor/model", ThinkingEffort: "high", SystemPrompt: "custom steering", SystemPromptFile: "/tmp/steer.md", Mission: "finish migration", MaxContinuations: -1, RecapAfterMinutes: -1, Steers: setting.SteerSettings{Suggest: new(false), Permission: new(false), BashPrompt: true, Question: true, TurnEnd: true}}}
+	policy := AutopilotPolicy{Version: 1, Settings: setting.AutoPilotSettings{Model: "vendor/model", ThinkingEffort: "high", SystemPrompt: "custom steering", SystemPromptFile: "/tmp/steer.md", Mission: "finish migration", MaxContinuations: -1, Steers: setting.SteerSettings{Suggest: new(false), Permission: new(false), BashPrompt: true, Question: true, TurnEnd: true}}}
 	owner := createTyped(t, store, CreateOptions{ID: "native-state", Config: &EventConfig{AutopilotPolicy: &policy}})
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	items := []todo.Item{{ID: "first", Subject: "build", Description: "full description", ActiveForm: "building", Status: todo.StatusInProgress, Owner: "worker", Metadata: map[string]any{"scope": "session", "nested": map[string]any{"retained": true}}, Blocks: []string{"second"}, BlockedBy: []string{}, CreatedAt: now, UpdatedAt: now, StatusChangedAt: now}, {ID: "second", Subject: "deleted task", Status: todo.StatusDeleted, BlockedBy: []string{"first"}, Blocks: []string{}, CreatedAt: now, UpdatedAt: now, StatusChangedAt: now}}

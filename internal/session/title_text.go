@@ -12,7 +12,7 @@ const commandEnvelopePattern = `<command-name>.*?</command-name>\s*(?:<skill-inv
 
 // harnessInjectedRe matches any harness-injected span. The command envelope only
 // ever leads the message, so it's anchored; reminders can appear anywhere.
-var harnessInjectedRe = regexp.MustCompile(`(?s)` + reminder.Pattern + `|<group-message>.*?</group-message>|^` + commandEnvelopePattern)
+var harnessInjectedRe = regexp.MustCompile(`(?s)` + reminder.Pattern + `|^` + commandEnvelopePattern)
 
 func extractUserText(msg core.Message) (string, bool) {
 	if msg.Role != ai.RoleUser || len(msg.ToolResults()) > 0 {

@@ -191,12 +191,3 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		}
 	}
 }
-
-func TestModeDefaultForCallPermitsCronListing(t *testing.T) {
-	if d := ModeDefaultForCall("Cron", map[string]any{"action": "list"}, ModeNormal); d.Behavior != perm.Permit {
-		t.Fatalf("Cron list = %v, want Permit", d.Behavior)
-	}
-	if d := ModeDefaultForCall("Cron", map[string]any{"action": "create", "cron": "0 9 * * *", "prompt": "x"}, ModeNormal); d.Behavior == perm.Permit {
-		t.Fatal("Cron create must not auto-permit")
-	}
-}

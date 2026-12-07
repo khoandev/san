@@ -111,14 +111,14 @@ permits execution. `tool.finish` records a call that ran; denied calls do not ge
 fabricated finishes. Raw tool display details stay separate from filtered
 model-facing result content. Observer/persistence failures block later admissions.
 
-Utility scopes cover judge, hook, autopilot, group, compaction, recall, BTW, recap,
-Flow drafting and suggestion calls. Failed attempts close before retries. Accepted outputs join
+Utility scopes cover judge, hook, autopilot, compaction, recall, BTW, Flow
+drafting and suggestion calls. Failed attempts close before retries. Accepted outputs join
 their final inference finish atomically; stale or canceled work finishes accounting
 without publishing a conversation result. Queued and detached work retains its
 original owner. Child hook factories receive the actually selected provider/model;
 a same-engine fallback is rebound to that captured owner. TUI shutdown joins hook
-work before closing its writer. Grants follow successful persistence; external group operations
-are not rolled back by a later write failure.
+work before closing its writer. Grants follow successful persistence; external
+operations are not rolled back by a later write failure.
 
 ## Resume, display and application state
 
@@ -135,11 +135,6 @@ stay at their event position. Package `ChatRows(messages)` is the reusable nativ
 message conversion. Image source notes injected for the model stay persisted but
 are filtered from display; image/text order stays intact. Display never rewrites
 the persisted native messages.
-
-`state.user_turns` counts submitted user prompts that reached a normal turn
-end. Recap uses the count at the most recent displayed recap annotation as
-its baseline, so resuming does not count the same turns twice. Older sessions
-without this field start counting with the next completed user turn.
 
 `PersistToolResult` writes the complete output beneath the selected session;
 ResultLimiter's marker remains `blobs/tool-result/<sid>/<call-id>`. Forked native
@@ -163,7 +158,7 @@ against the last staged commit.
 
 `Fork` copies a validated event prefix into an independent session, retaining
 native message IDs, provenance and unfinished operation records. It changes
-creation identity, clears parent/group links, verifies referenced request blobs
+creation identity, clears parent links, verifies referenced request blobs
 and copies named display assets. Live background tasks stay with the source.
 A trailing state update hides their unfinished tracker entries in the fork,
 reserving the tracker IDs while keeping plan items and settled outcomes. Deleting

@@ -11,7 +11,6 @@ and [dependency rules](../operations/dependency-rules.md) for ownership and laye
 | [cmd](cmd.md) | CLI entrypoint and wiring |
 | [command](command.md) | Slash commands |
 | [core](core.md) | Shared agent contracts |
-| [cron](cron.md) | Scheduled and recurring tasks |
 | [hook](hook.md) | Lifecycle hooks |
 | [upgrade](upgrade.md) | Verified release checks and binary replacement |
 | [infrastructure](infrastructure.md) | Logging, secrets, files, and process helpers |

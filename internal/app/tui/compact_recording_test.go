@@ -28,7 +28,7 @@ func recordedCompactModel(t *testing.T, turn aitest.Turn) (*model, *session.Sess
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = owner.Close() })
-	m := newRecapModel(t)
+	m := newTestModel(t)
 	m.features.Reminder = reminder.NewQueue()
 	m.env.CWD = t.TempDir()
 	m.features.Session, m.features.SessionStore, m.features.sessionID = owner, store, owner.ID()

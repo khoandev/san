@@ -100,16 +100,6 @@ func TestTaskNoticeExpandedRetainsDetails(t *testing.T) {
 	}
 }
 
-func TestAGroupMessageSummarizesToItsSender(t *testing.T) {
-	msg := "<group-message>\nFrom: @api\nTo: @web\nSubject: coupon_code is live\nSent: 2026-09-29 10:15\nUnattended-Turns: 1\n\nOrders API now accepts coupon_code.\nMore detail.\n</group-message>"
-	if !IsAgentEnvelope(msg) {
-		t.Fatal("a group message is not recognised as an envelope")
-	}
-	if got := agentEnvelopeSummary(msg, 80); got != "From @api: coupon_code is live" {
-		t.Errorf("summary = %q", got)
-	}
-}
-
 func TestIncomingMessagesKeepSubjectSeparateFromBodyAndNotes(t *testing.T) {
 	for _, tc := range []struct{ name, content, heading string }{
 		{
@@ -119,14 +109,6 @@ func TestIncomingMessagesKeepSubjectSeparateFromBodyAndNotes(t *testing.T) {
 		{
 			"agent without subject", `<agent-message from="worker-1" subject="Message from reviewer (task worker-1)">Full findings</agent-message>`,
 			"● From reviewer: Full findings",
-		},
-		{
-			"group with notes", "<group-message>\nFrom: @api\nSubject: API · schema\nUnattended-Turns: 2\n\nFull findings\nMore details\n</group-message>",
-			"● From @api: API · schema · unattended 2",
-		},
-		{
-			"group without subject", "<group-message>\nFrom: @api\n\nFull findings\n</group-message>",
-			"● From @api",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -142,18 +124,6 @@ func TestIncomingMessagesKeepSubjectSeparateFromBodyAndNotes(t *testing.T) {
 				t.Fatalf("expanded message lost the body: %q", got)
 			}
 		})
-	}
-}
-
-func TestGroupBatchSummaryKeepsMetadataForLongSubjects(t *testing.T) {
-	content := "<group-messages count=\"2\">\n<group-message>\nFrom: @api\nSubject: " + strings.Repeat("接口更新 ", 20) + "\nUnattended-Turns: 2\n\nfindings\n</group-message>\n</group-messages>"
-	for _, width := range []int{40, 80} {
-		view := stripANSI(RenderSingleMessage(RenderContext{Messages: []core.ChatMessage{{Role: core.ChatUser, Content: content}}, Width: width}, 0))
-		for _, want := range []string{"From @api", "(+1 more)", "unattended 2"} {
-			if !strings.Contains(view, want) {
-				t.Fatalf("width %d: long Group subject hid %q: %q", width, want, view)
-			}
-		}
 	}
 }
 

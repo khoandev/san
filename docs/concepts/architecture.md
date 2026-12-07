@@ -45,9 +45,9 @@ events that mutate the TUI model.
 
 ```
    Source 1 (User)         Source 2 (Agents)        Source 3 (System)
-   submit                  agentDone                cronTick
-   slash command           sendMsg                  asyncHook callback
-   modal response          selfInject               file watcher
+   submit                  agentDone                asyncHook callback
+   slash command           sendMsg                  file watcher
+   modal response          selfInject
             \                    |                       /
              \___________________|______________________/
                                  |
@@ -67,13 +67,13 @@ events that mutate the TUI model.
 
 - Source 1 routes through `internal/app/tui/input/`.
 - Source 2 (agents → main) routes through `internal/runtime/mail/` (the shared message queue).
-- Source 3 is handled directly by `internal/app/tui/`, which polls cron and async hooks.
+- Source 3 is handled directly by `internal/app/tui/`, which polls async hooks.
 - Output side renders through `internal/app/tui/chat/`.
 
 The detailed walkthrough (sub-model conventions, runtime adapters, cmd
 chains, directory structure of `internal/app/`) lives in
 [`packages/app.md`](../packages/app.md). For the step-by-step trace from a
-keystroke (or cron fire, or hub event) through the agent and back to
+keystroke (or hub event) through the agent and back to
 the terminal, see [`concepts/data-flow.md`](data-flow.md).
 For how rendered output is composed (View() layout, Markdown pipeline,
 tool blocks, scrollback vs repaint zone), see
@@ -91,7 +91,7 @@ cmd  →  app  →  feature  →  core  →  infrastructure
 | --- | --- |
 | `cmd` | `cmd/*` |
 | `app` | Packages beneath `internal/app` (no root package) |
-| `feature` | Business-domain packages (runtime, hook, skill, plugin, mcp, llm, tool, task, subagent, session, command, cron, persona, search, worktree, setting, runtime/mail, runtime/reminder, aside, reflect/{memory,skill,recap}, image, upgrade) |
+| `feature` | Business-domain packages (runtime, hook, skill, plugin, mcp, llm, tool, task, subagent, session, command, persona, search, worktree, setting, runtime/mail, runtime/reminder, aside, reflect/{memory,skill}, image, upgrade) |
 | `core` | `internal/core` |
 | `infrastructure` | `internal/infra/{atomicfile,confdir,filecache,log,markdown,proc,secret}` |
 

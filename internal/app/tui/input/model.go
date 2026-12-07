@@ -65,7 +65,7 @@ type Model struct {
 	Plugin     PluginSelector
 	Tool       ToolSelector
 	Settings   PanelPopup        // /settings: appearance, optimization, permissions, general
-	Reflection PanelPopup        // /reflect: Auto Memory, Auto Skill, and Recap
+	Reflection PanelPopup        // /reflect: Auto Memory and Auto Skill
 	Autopilot  AutopilotSelector // /autopilot: the session copilot
 	Transcript TranscriptViewer  // /history and idle Ctrl+O: inspect session messages and tool results
 	Tasks      TaskViewer        // /tasks: inspect background work and review pending approvals

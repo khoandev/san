@@ -17,7 +17,6 @@ func TestMixedProseWrapsNearRightEdge(t *testing.T) {
 		Header: "Choose", Question: text, Options: []tool.QuestionOption{{Label: "One", Description: text}},
 	}}}, width)
 	for _, tt := range []struct{ name, out string }{
-		{"recap", RenderRecap("※", "", text, width)},
 		{"user", RenderUserMessage(text, "", nil, nil, width)},
 		{"side question", RenderSideAnswer(text, "OK", width, nil)},
 		{"question modal", p.Render()},

@@ -598,6 +598,9 @@ func HandleMemoryCommand(selector *MemorySelector, settings *setting.Settings, c
 	}
 
 	switch subCmd {
+	case "init":
+		result, err := HandleInitCommand(cwd, strings.TrimSpace(strings.TrimPrefix(args, parts[0])))
+		return result, "", err
 	case "list":
 		result, err := handleMemoryList(cwd, settings)
 		return result, "", err
@@ -614,7 +617,7 @@ func HandleMemoryCommand(selector *MemorySelector, settings *setting.Settings, c
 		}
 		return "", editPath, nil
 	default:
-		return "Usage: /memory [browse|on|off|list|show] | edit [global|project|local]", "", nil
+		return "Usage: /memory [browse|on|off|list|show] | edit [global|project|local] | init [local|rules]", "", nil
 	}
 }
 

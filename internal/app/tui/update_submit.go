@@ -49,10 +49,6 @@ func (m *model) handleSubmit() tea.Cmd {
 	if raw == "" && len(m.userInput.Images.Pending) == 0 {
 		return nil
 	}
-	// The person is back: the unattended count restarts, and messages this
-	// member was holding ride on this input.
-	m.grp.unattended, m.grp.userTyped = 0, true
-
 	if m.flowMainCapturing() && !m.isSlashCommand(raw) && !input.IsExitRequest(raw) {
 		return m.enqueueInput(raw)
 	}

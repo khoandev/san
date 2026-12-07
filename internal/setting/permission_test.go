@@ -1186,7 +1186,7 @@ func TestOperationModeNext(t *testing.T) {
 // that matches a destructive pattern is in that set; a shell command matching
 // none passes through ModeDefaultForCall, covered below.
 func TestReadOnlyMode_BlocksWriteTools(t *testing.T) {
-	for _, name := range []string{"Edit", "Write", "Bash", "Cron", "Agent"} {
+	for _, name := range []string{"Edit", "Write", "Bash", "Agent"} {
 		got := ModeDefault(name, ModeReadOnly)
 		if got.Behavior != perm.Reject {
 			t.Errorf("ModeDefault(%q, read-only) = %v, want reject", name, got.Behavior)

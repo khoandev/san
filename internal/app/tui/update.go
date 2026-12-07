@@ -107,25 +107,18 @@ type continueClickedMsg struct{}
 // Update wraps the dispatch below so a few things are observed across every
 // branch of it: an overlay closing, which is what restarts a held scrollback
 // print — whichever of the sixteen panels it was, and however it was
-// dismissed — and, in a group, the loop starting and this member's state.
+// dismissed.
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	// Cancellation can dismiss a modal before dispatch, so observe it first.
 	_, overlayWasActive := m.activeOverlay()
 	m.pruneUserPrompts()
 	model, cmd := m.dispatch(msg)
-	if refresh := m.syncSubscriptionUsage(); refresh != nil {
-		cmd = tea.Batch(cmd, refresh)
-	}
 	if refresh := m.syncGitBar(); refresh != nil {
 		cmd = tea.Batch(cmd, refresh)
 	}
 	if print := m.flushVisibleOverflow(); print != nil {
 		cmd = tea.Batch(cmd, print)
 	}
-	if poll := m.startGroupPolling(); poll != nil {
-		cmd = tea.Batch(cmd, poll)
-	}
-	m.syncGroupState()
 	if next := m.advanceUserPrompts(); next != nil {
 		cmd = tea.Batch(cmd, next)
 	}
@@ -155,9 +148,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return model, tea.Quit
 		}
 	}
-	if refresh := m.refreshCopilotQuota(time.Now()); refresh != nil {
-		cmd = tea.Batch(cmd, refresh)
-	}
 	return model, cmd
 }
 
@@ -171,16 +161,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		return m, m.HandlePermGate(msg.Request)
-	case copilotQuotaTick:
-		return m, copilotQuotaTicker()
-	case copilotQuotaMsg:
-		m.copilotQuota.pending = false
-		m.copilotQuota.next = time.Now().Add(copilotQuotaTTL)
-		m.copilotQuota.quota = msg.quota
-		if msg.err != nil {
-			m.copilotQuota.quota.Snapshots = nil
-		}
-		return m, nil
 	case initialPromptMsg:
 		m.userInput.Textarea.SetValue(string(msg))
 		return m, m.handleSubmit()
@@ -192,10 +172,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case updateFailedMsg:
 		m.updateFailed = msg
 		return m, nil
-	case subscriptionUsageMsg:
-		return m, m.handleSubscriptionUsage(msg)
-	case subscriptionUsageTick:
-		return m, m.handleSubscriptionUsageTick(msg)
 	case gitStatusMsg:
 		return m, m.handleGitStatus(msg)
 	case gitBarTickMsg:
@@ -313,14 +289,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if !m.features.Setting.ReviewSkillEnabled() {
 			m.teardownAutoSkill()
-		}
-		return m, nil
-	case memberMsg:
-		return m, m.handleMemberMsg(msg)
-	case groupControlMsg:
-		if text := m.handleGroupControl(msg); text != "" {
-			m.conv.AddNotice(text)
-			return m, tea.Batch(m.CommitMessages()...)
 		}
 		return m, nil
 	case input.MissionRefinedMsg:
@@ -721,13 +689,6 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onBlur()
 	case tea.FocusMsg:
 		return m, m.onFocus()
-	case recapPrepareMsg:
-		if msg.awaySince.Equal(m.unfocusedSince) {
-			return m, m.prepareRecap()
-		}
-		return m, nil
-	case recapReadyMsg:
-		return m, m.onRecapReady(msg)
 	}
 
 	if cmd, handled := m.routeToSubModel(msg); handled {
@@ -748,8 +709,6 @@ func (m *model) routeToSubModel(msg tea.Msg) (tea.Cmd, bool) {
 		return cmd, true
 	}
 	switch msg.(type) {
-	case cronTickMsg:
-		return m.handleCronTick(), true
 	case asyncHookTickMsg:
 		return m.handleAsyncHookTick(), true
 	}
@@ -767,7 +726,6 @@ func (m *model) needsSpinner() bool {
 		m.conv.Compact.Active ||
 		m.flowDraft != nil ||
 		m.btwWaiting() ||
-		m.recap.show ||
 		m.features.Task.HasRunning()
 }
 

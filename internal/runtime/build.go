@@ -106,8 +106,6 @@ type BuildParams struct {
 	// FileCache tracks the files the session touched; an automatic compaction
 	// restores the most recent ones. Nil restores none.
 	FileCache *filecache.Cache
-	// GroupRoster supplies the main session's current group reminder, if any.
-	GroupRoster func() string
 	// FileViews tracks read versions for Read-before-Edit/Write checks, not content.
 	// Hosts retain it across runtime rebuilds; nil uses the TUI's default views.
 	FileViews *fs.FileViews
@@ -289,9 +287,6 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		result.Reminders = postCompactReminders(cwdFunc(), cache, budget)
 		if p.Skills != nil {
 			result.Reminders = append(result.Reminders, reminder.WrapWithSource(p.Skills.PromptSection(), reminder.ProviderSkillsDirectory))
-		}
-		if p.GroupRoster != nil {
-			result.Reminders = append(result.Reminders, reminder.WrapWithSource(p.GroupRoster(), reminder.ProviderGroup))
 		}
 		return result, nil
 	}

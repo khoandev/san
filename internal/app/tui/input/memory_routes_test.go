@@ -32,13 +32,11 @@ func TestMemorySlashRoutes(t *testing.T) {
 		Input: m, Cwd: cwd, Setting: svc, Width: 120, Height: 40,
 		StartExternalEditor: func(path string) tea.Cmd { edited = path; return nil },
 	})
-	for _, name := range []string{"/reflect", "/reflection"} {
-		result, _, handled := c.Execute(context.Background(), name)
-		if !handled || result != "" || !m.Reflection.IsActive() || m.Memory.Selector.IsActive() {
-			t.Fatalf("%s did not open the settings popup: %q", name, result)
-		}
-		m.Reflection.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyEscape})
+	result, _, handled := c.Execute(context.Background(), "/reflect")
+	if !handled || result != "" || !m.Reflection.IsActive() || m.Memory.Selector.IsActive() {
+		t.Fatalf("/reflect did not open the settings popup: %q", result)
 	}
+	m.Reflection.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyEscape})
 	if _, _, handled := c.executeBuiltinCommand(context.Background(), "evolve", ""); handled || m.Reflection.IsActive() {
 		t.Fatal("/evolve still dispatches as a built-in")
 	}

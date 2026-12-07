@@ -51,7 +51,6 @@ const (
 var protectedTools = map[string]bool{
 	"Agent": true, "SendMessage": true,
 	"AskUserQuestion": true,
-	"Cron":            true,
 	"Edit":            true, "Write": true,
 	"Skill":      true,
 	"TaskCreate": true, "TaskGet": true, "TaskUpdate": true,
@@ -73,7 +72,7 @@ var shellTools = map[string]bool{"Bash": true, "Fish": true, "PowerShell": true}
 // exactly what should not stay in the prompt once the error is clear.
 var inputProtected = map[string]bool{
 	"Agent": true, "SendMessage": true, "AskUserQuestion": true,
-	"Skill": true, "Cron": true,
+	"Skill": true,
 }
 
 // Options tunes one Pruner. DefaultOptions carries the shipped values; a zero

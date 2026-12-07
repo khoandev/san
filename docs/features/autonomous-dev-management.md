@@ -290,8 +290,7 @@ You are an expert Go developer familiar with San's five-layer package architectu
   "model": "claude-sonnet-4-6",
   "maxSteps": 80,
   "skills": {
-    "code-review": "active",
-    "simplify": "active"
+    "code-review": "active"
   },
   "pollInterval": "30s",
   "disabledTools": {},
@@ -558,7 +557,6 @@ Task complete → Persona writes retrospective → identifies improvements
 
 ### Phase 5 — Automation and operations
 
-- Cron-triggered bug scanning → auto-write to queue
 - Auto-trigger Leader task breakdown on design doc merge
 - Progress dashboard (CLI: `san team status`)
 - Persona instance health monitoring

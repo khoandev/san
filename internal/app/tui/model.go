@@ -71,23 +71,21 @@ type model struct {
 	btw []btwAsk
 	// memoryUpdate owns one in-flight Memory Update.
 	memoryUpdate *memoryUpdate
-	// recap follows the terminal's focus for the recap shown on coming back.
-	recap          recapState
-	unfocusedSince time.Time // when the terminal lost focus; zero while it has it
+	// unfocusedSince records when the terminal lost focus; zero while it has it.
+	// It defers the input hint until the user is back.
+	unfocusedSince time.Time
 	// suggestOwed records an input hint skipped while the terminal was unfocused.
 	suggestOwed bool
 	// drainedThisStep caps OnStepEnd to one queued message per step
 	// (PostTool fires once per tool). Reset each step in OnInference (PostInfer).
-	drainedThisStep   bool
-	cronQueue         []string
-	asyncHookQueue    *asyncHookQueue
-	fileWatcher       *fileWatcher
-	conv              chat.Model           // Agent Outbox: conversation + output rendering
-	env               env                  // Shared app state: provider, session, permission, plan, config
-	features          appFeatures          // Feature handles used by the root model
-	learnedStores     *learnedStoreContext // live cwd/settings source for /memory inventories
-	subscriptionUsage subscriptionUsageState
-	gitBar            gitBarState // optional local repository snapshot and poll generation
+	drainedThisStep bool
+	asyncHookQueue  *asyncHookQueue
+	fileWatcher     *fileWatcher
+	conv            chat.Model           // Agent Outbox: conversation + output rendering
+	env             env                  // Shared app state: provider, session, permission, plan, config
+	features        appFeatures          // Feature handles used by the root model
+	learnedStores   *learnedStoreContext // live cwd/settings source for /memory inventories
+	gitBar          gitBarState          // optional local repository snapshot and poll generation
 
 	// welcomePending marks the startup splash as not yet frozen into scrollback.
 	// While set, the splash renders live above the input (visible from launch
@@ -134,8 +132,6 @@ type model struct {
 	// autopilotOfferDismissed hides the start/resume offer after esc, until the
 	// next turn ends or the panel saves.
 	autopilotOfferDismissed bool
-
-	copilotQuota copilotQuotaState
 
 	// updateInstalled / updateFailed record the background auto-update's
 	// outcome: the release now on disk (the status line asks for a restart),
@@ -211,9 +207,6 @@ type model struct {
 	// Streaming blocks render their markdown off the UI goroutine so a completed
 	// block never stalls repaint. See flushState and model_scrollback.go.
 	flush flushState
-
-	// grp is this session's group, as the main loop tracks it (group.go).
-	grp groupState
 }
 
 var _ chat.UI = (*model)(nil)
@@ -227,8 +220,6 @@ func (m *model) Init() tea.Cmd {
 	cmds := []tea.Cmd{
 		m.conv.AgentToUI.Check(),
 		m.userInput.MCP.Selector.AutoConnect(),
-		func() tea.Msg { return cronTickMsg{} },
-		startCronTicker(),
 		startAsyncHookTicker(),
 		awaitMainNotice(m.mainNotices),
 		awaitFlowMain(m.flowMain),
@@ -236,8 +227,6 @@ func (m *model) Init() tea.Cmd {
 		autoUpdate(m.env.Version, m.features.Setting.AutoUpdate()),
 		refreshModelData(),
 		m.syncGitBar(),
-		m.syncSubscriptionUsage(),
-		func() tea.Msg { return copilotQuotaTick{} },
 	}
 	if m.env.InitialPrompt != "" {
 		prompt := m.env.InitialPrompt

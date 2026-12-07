@@ -21,7 +21,7 @@ type System interface {
 
 	// Use registers or replaces a section by Name. Caller is a short tag
 	// describing what triggered the mutation (e.g. "system:init",
-	// "command:/identity") and surfaces in the trace.
+	// "command:/persona") and surfaces in the trace.
 	Use(sec Section, caller string)
 
 	// Drop removes a section by Name. No-op if absent.

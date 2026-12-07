@@ -22,9 +22,6 @@ type Info struct {
 	Description string
 	// Group places a built-in under a /help heading (see HelpGroups).
 	Group string
-	// AliasOf names the command this one dispatches to; /help lists the alias
-	// beside its target instead of as a separate row.
-	AliasOf string
 }
 
 // HelpGroups orders the /help headings that built-in commands belong to.
@@ -44,31 +41,23 @@ func builtinCommands() []Info {
 		{Name: "tools", Description: "Manage available tools (enable/disable)", Group: "Extensions"},
 		{Name: "skills", Description: "Manage skills (enable/disable/activate)", Group: "Extensions"},
 		{Name: "agents", Description: "Manage available agents (enable/disable)", Group: "Agents & automation"},
-		{Name: "identity", Description: "Switch the active persona (/identity <name>, or /identity to open the picker)", Group: "Agents & automation", AliasOf: "persona"},
 		{Name: "persona", Description: "Switch the active persona (/persona <name>, or /persona to open the picker)", Group: "Agents & automation"},
 		{Name: "context", Description: "Show what fills the context window · /context limit <window> <output> | reset to override it", Group: "Model & context"},
 		{Name: "compact", Description: "Summarize conversation to reduce context size", Group: "Model & context"},
 		{Name: "btw", Description: "Ask a side question, even mid-turn, without adding it to the conversation", Group: "Session"},
-		{Name: "recap", Description: "Recap where this session stands: the goal, now, and the next step", Group: "Session"},
-		{Name: "init", Description: "Initialize instruction files (AGENTS.md, local, rules)", Group: "Memory & instructions"},
-		{Name: "memory", Description: "Browse instruction files and repository memory (browse/list/show/edit/on/off)", Group: "Memory & instructions"},
-		{Name: "reflect", Description: "Configure Auto Memory, Auto Skill, and Recap, or run a memory update", Group: "Memory & instructions"},
+		{Name: "memory", Description: "Browse instruction files and repository memory (browse/list/show/edit/on/off/init)", Group: "Memory & instructions"},
+		{Name: "reflect", Description: "Configure Auto Memory and Auto Skill, or run a memory update", Group: "Memory & instructions"},
 		{Name: "mcp", Description: "Manage MCP servers (add/edit/remove/connect/list)", Group: "Extensions"},
-		{Name: "plugin", Description: "Manage plugins (list/install/marketplace/enable/disable/info)", Group: "Extensions"},
-		{Name: "reload-plugins", Description: "Reload plugins and refresh plugin-backed skills, agents, MCP, and hooks", Group: "Extensions"},
-		{Name: "quota", Description: "Show the current model's subscription quota", Group: "Model & context"},
+		{Name: "plugin", Description: "Manage plugins (list/install/marketplace/enable/disable/info); reload plugins and refresh plugin-backed skills, agents, MCP, and hooks", Group: "Extensions"},
 		{Name: "think", Description: "Toggle provider-native thinking effort", Group: "Model & context"},
-		{Name: "loop", Description: "Schedule recurring or one-shot prompts and manage loop jobs", Group: "Agents & automation"},
 		{Name: "flow", Description: "Describe a goal to draft a Flow; review, run and recover saved blueprints", Group: "Agents & automation"},
 		{Name: "search", Description: "Select search engine for web search", Group: "Model & context"},
 		{Name: "settings", Description: "Configure appearance, permissions and other settings", Group: "Settings"},
-		{Name: "autopilot", Description: "Configure the autopilot copilot (steers, system prompt, mission)", Group: "Agents & automation"},
-		{Name: "goal", Description: "State a goal and let autopilot drive until it's met (/goal <text>, /goal clear)", Group: "Agents & automation"},
-		{Name: "plan", Description: "Enter plan mode to research before building (/plan <task>, /plan off to leave)", Group: "Agents & automation"},
+		{Name: "autopilot", Description: "Configure the autopilot copilot (steers, system prompt, mission); /goal <text> is the one-line shortcut", Group: "Agents & automation"},
+		{Name: "plan", Description: "Toggle plan mode to research before building (/plan <task>, /plan again or /plan off to leave)", Group: "Agents & automation"},
 		{Name: "trust", Description: "Trust this folder so its own hooks, MCP servers, plugins and allow rules apply", Group: "Settings"},
-		{Name: "name", Description: "Name this session; in a group also your member name (--role TEXT: what it owns)", Group: "Session"},
-		{Name: "group", Description: "Team up with your other sessions and message them", Group: "Agents & automation"},
-		{Name: "quit", Description: "Exit the application (/exit also works)", Group: "Session"},
+		{Name: "name", Description: "Name this session", Group: "Session"},
+		{Name: "quit", Description: "Exit the application", Group: "Session"},
 	}
 }
 
@@ -101,7 +90,6 @@ const (
 	scopeUserPlugin                        // ~/.config/san/plugins/*/commands/
 	scopeProjectPlugin                     // .san/plugins/*/commands/
 	scopeProject                           // .san/commands/
-	scopeBuiltin                           // embedded in the binary (internal/command/prompts/)
 )
 
 // CustomCommand represents a user-defined slash command from
@@ -113,7 +101,6 @@ type CustomCommand struct {
 	Description string `yaml:"description"`
 	Namespace   string `yaml:"namespace"`
 	FilePath    string
-	Body        string // embedded workflow body for builtin commands (FilePath is empty)
 	Scope       commandScope
 }
 
@@ -125,12 +112,8 @@ func (cc *CustomCommand) FullName() string {
 	return cc.Name
 }
 
-// Instructions reads the markdown body (excluding frontmatter) from disk,
-// or returns the embedded body for a builtin command.
+// Instructions reads the markdown body (excluding frontmatter) from disk.
 func (cc *CustomCommand) Instructions() string {
-	if cc.FilePath == "" {
-		return cc.Body
-	}
 	_, body, _ := markdown.ParseFrontmatterFile(cc.FilePath)
 	return body
 }
@@ -305,24 +288,8 @@ func (s *Registry) loadAllCustomCommands() []CustomCommand {
 	if s.cachedCustomCommands != nil {
 		return s.cachedCustomCommands
 	}
-	s.cachedCustomCommands = appendBuiltinPromptCommands(s.loadCustomCommandsFromDisk())
+	s.cachedCustomCommands = s.loadCustomCommandsFromDisk()
 	return s.cachedCustomCommands
-}
-
-// appendBuiltinPromptCommands adds the workflows shipped inside the binary,
-// unless a disk command already claims the name — user, project, and plugin
-// commands override builtins.
-func appendBuiltinPromptCommands(cmds []CustomCommand) []CustomCommand {
-	taken := make(map[string]struct{}, len(cmds))
-	for _, c := range cmds {
-		taken[c.Name] = struct{}{}
-	}
-	for _, b := range builtinPromptCommands() {
-		if _, shadowed := taken[b.Name]; !shadowed {
-			cmds = append(cmds, b)
-		}
-	}
-	return cmds
 }
 
 // loadCustomCommandsFromDisk loads custom commands from all sources in priority order:

@@ -93,8 +93,14 @@ func TestPlanCommandEntersAndLeavesPlanMode(t *testing.T) {
 	if m.env.OperationMode != setting.ModeReadOnly || m.planReturnMode != setting.ModeNormal {
 		t.Fatalf("mode = %v return = %v, want plan from normal", m.env.OperationMode, m.planReturnMode)
 	}
-	if notice, cmd := m.planCommand(""); cmd != nil || !strings.Contains(notice, "already on") {
-		t.Fatalf("second /plan notice = %q, want already-on hint", notice)
+	if notice, cmd := m.planCommand(""); cmd != nil || !strings.Contains(notice, "Plan mode off") {
+		t.Fatalf("second /plan notice = %q, want the toggle to leave plan mode", notice)
+	}
+	if m.env.OperationMode != setting.ModeNormal {
+		t.Fatalf("second /plan mode = %v, want normal", m.env.OperationMode)
+	}
+	if notice, cmd := m.planCommand("off"); cmd != nil || !strings.Contains(notice, "already off") {
+		t.Fatalf("/plan off notice = %q, want already-off hint", notice)
 	}
 	if notice, cmd := m.planCommand("off"); cmd != nil || m.env.OperationMode != setting.ModeNormal {
 		t.Fatalf("/plan off notice = %q mode = %v, want normal", notice, m.env.OperationMode)

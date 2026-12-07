@@ -104,7 +104,7 @@ func (m *Model) reserveAgentCalls(calls []core.ToolCall) {
 			name = strings.Join(strings.Fields(args.Description), " ")
 		}
 		s.put(call.ID, AgentDisplay{ID: call.ID, Name: name, ColorKey: s.next})
-		s.next = (s.next + 1) % len(memberPalette)
+		s.next = (s.next + 1) % len(identityPalette)
 	}
 }
 

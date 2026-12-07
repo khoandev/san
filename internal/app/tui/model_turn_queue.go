@@ -45,9 +45,6 @@ func (m *model) handleStopHookResult(msg stopHookResultMsg) tea.Cmd {
 	if cmd := m.startPromptSuggestion(); cmd != nil {
 		cmds = append(cmds, cmd)
 	}
-	if cmd := m.prepareRecap(); cmd != nil {
-		cmds = append(cmds, cmd)
-	}
 	if msg.Result.StopReason != "" && msg.Result.StopReason != core.StopEndTurn {
 		m.conv.AddNotice(fmt.Sprintf("Agent stopped: %s", msg.Result.StopReason))
 		if msg.Result.StopDetail != "" {
@@ -158,12 +155,6 @@ func (m *model) drainTurnQueues() (tea.Cmd, bool) {
 		log.Logger().Sugar().Debugf("drainTurnQueues: head item under edit, holding %d queued", m.userInput.Queue.Len())
 	}
 
-	if len(m.cronQueue) > 0 {
-		prompt := m.cronQueue[0]
-		m.cronQueue = m.cronQueue[1:]
-		return tea.Batch(append(cmds, m.injectCronPrompt(prompt))...), true
-	}
-
 	if item, ok := m.asyncHookQueue.pop(); ok {
 		return tea.Batch(append(cmds, m.injectAsyncHookContinuation(item))...), true
 	}
@@ -271,14 +262,6 @@ func (m *model) deliverNotice(n mainNotice) tea.Cmd {
 		send = m.sendToAgent(n.input(message))
 	}
 	return tea.Batch(append(m.CommitMessages(), send)...)
-}
-
-// injectCronPrompt fires a scheduled cron prompt as if the user had just
-// typed it, but it does not count as a submitted user turn for Recap.
-func (m *model) injectCronPrompt(prompt string) tea.Cmd {
-	m.conv.AddNotice("Scheduled task fired")
-	msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: prompt}).ToMessage()
-	return m.submit(pendingMessage{Message: msg, FromUser: true, Synthetic: true})
 }
 
 // injectAsyncHookContinuation surfaces an async hook's follow-up: the hook

@@ -116,9 +116,10 @@ const planNudge = "Plan-mode turn ended without a required tool call. Choose exa
 	"2. Call SubmitPlan with the complete, decision-complete plan.\n\n" +
 	"Never answer in prose."
 
-// planCommand runs /plan: enter read-only planning, start planning the given
-// task, or leave plan mode with "off". Entering before submitting puts the gate
-// in place for the very first research step.
+// planCommand runs /plan: a bare /plan toggles read-only planning, "/plan off"
+// or "/plan exit" leaves it explicitly, and any other argument enters the mode
+// and starts planning that task. Entering before submitting puts the gate in
+// place for the very first research step.
 func (m *model) planCommand(args string) (string, tea.Cmd) {
 	task := strings.TrimSpace(args)
 	switch strings.ToLower(task) {
@@ -130,7 +131,8 @@ func (m *model) planCommand(args string) (string, tea.Cmd) {
 		return "Plan mode off.", nil
 	case "":
 		if m.env.OperationMode == setting.ModeReadOnly {
-			return "Plan mode is already on: research, then SubmitPlan for approval. Shift+Tab or /plan off leaves.", nil
+			m.exitPlanMode()
+			return "Plan mode off.", nil
 		}
 		m.enterPlanMode()
 		return "Plan mode on: read-only research, then SubmitPlan for approval.", nil

@@ -6,7 +6,6 @@ import (
 
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/core"
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/runtime/mail"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
@@ -30,7 +29,6 @@ func TestTemporaryPermissionsStayInOriginalSession(t *testing.T) {
 	for _, action := range []string{"clear", "resume", "fork"} {
 		t.Run(action, func(t *testing.T) {
 			m, store := resumedModel(t, parallelResultChain())
-			t.Cleanup(group.Forget)
 			policy := &setting.Data{Permissions: setting.PermissionSettings{Ask: []string{"Bash"}}}
 			args := map[string]any{"command": "make build"}
 			if got := policy.HasPermissionToUseTool("Bash", args, m.env.SessionPermissions); got.Behavior != perm.Prompt {
@@ -60,7 +58,6 @@ func TestTemporaryPermissionsStayInOriginalSession(t *testing.T) {
 }
 func TestWorkerCompletionStaysInOriginalSession(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	m.initTaskStorage(m.sessionID())
 	m.mainNotices = make(chan mainNotice, 4)
 	m.wireTaskLifecycle(nil)
@@ -88,7 +85,6 @@ func TestWorkerCompletionStaysInOriginalSession(t *testing.T) {
 
 func TestSameOrFailedResumeKeepsTemporaryPermissions(t *testing.T) {
 	m, _ := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	m.env.SessionPermissions.AllowTool("Bash")
 	for _, id := range []string{"missing", m.sessionID()} {
 		err := m.loadSessionByID(id)
@@ -102,7 +98,6 @@ func TestSameOrFailedResumeKeepsTemporaryPermissions(t *testing.T) {
 }
 func TestOldOutboxCannotRestartStreamingAfterSwitch(t *testing.T) {
 	m, store := resumedModel(t, parallelResultChain())
-	t.Cleanup(group.Forget)
 	oldOutbox := make(chan core.Event, 1)
 	oldOutbox <- sdkagent.InferenceStart{}
 	delayed := chat.DrainAgentOutbox(oldOutbox)()
@@ -118,7 +113,6 @@ func TestRecentFilesStayInOriginalSession(t *testing.T) {
 	for _, action := range []string{"clear", "resume"} {
 		t.Run(action, func(t *testing.T) {
 			m, store := resumedModel(t, parallelResultChain())
-			t.Cleanup(group.Forget)
 			m.env.FileCache.Touch("old-session.go")
 			if action == "clear" {
 				if err := m.clearSession(); err != nil {

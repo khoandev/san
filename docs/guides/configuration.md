@@ -61,9 +61,8 @@ load from `~/.config/san/AGENTS.md`, repository-to-working-directory
 
 ## Reflection settings
 
-Use `/reflect` to configure [Auto Memory](../concepts/auto-memory.md#settings-and-inspection),
-[Auto Skill](../packages/auto-skill.md#settings), and [Recap](../concepts/aside.md#recap).
-Recap settings are under `recap` in `settings.json`.
+Use `/reflect` to configure [Auto Memory](../concepts/auto-memory.md#settings-and-inspection)
+and [Auto Skill](../packages/auto-skill.md#settings).
 
 ## Overview
 
@@ -139,7 +138,7 @@ registration itself does not grant trust or restore historical authorizations.
   "hooks": { "PreToolUse": [...] },
   "env": { "MY_VAR": "value" },
   "enabledPlugins": { "my-plugin": true },
-  "disabledTools": { "WebSearch": true, "Cron": false },
+  "disabledTools": { "WebSearch": true },
   "theme": "dark",
   "contextBar": true,
   "gitBar": true,
@@ -322,10 +321,10 @@ Set it from `/settings` → Appearance → THINKING, or directly in
 ## UI Interactions
 
 - **`/tools`**: shows which tools are disabled via `disabledTools`. Some
-  tools ship disabled — `Cron` and `ReviewSkill`, for example; the full set is
-  `defaultDisabledTools` in `internal/setting/loader.go`. An explicit
-  `"Cron": false` entry — what the panel writes when you enable it —
-  overrides the factory default.
+  tools ship disabled — `ReviewSkill`, for example; the full set is
+  `defaultDisabledTools` in `internal/setting/loader.go`. An explicit `false`
+  entry for a default-disabled tool — what the panel writes when you enable
+  it — overrides the factory default.
 - **Env vars**: injected into the shell tool's environment automatically.
 - **Theme**: applied at startup; no restart needed when changed via `/models` or similar commands.
 

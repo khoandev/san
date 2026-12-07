@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"iter"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -62,7 +64,11 @@ func TestBuiltAgentRecordsAutomaticCompaction(t *testing.T) {
 				}
 				return aitest.Replies(ai.Response{Content: ai.TextContent(text), Usage: ai.Usage{Input: 17, Output: 4}, Err: callErr})(ctx, r)
 			}
-			const roster = "current group roster"
+			const roster = "current project roster"
+			cwd := t.TempDir()
+			if err := os.WriteFile(filepath.Join(cwd, "AGENTS.md"), []byte(roster), 0o644); err != nil {
+				t.Fatal(err)
+			}
 			follow := func(ctx context.Context, req *ai.Request) iter.Seq2[ai.Delta, error] {
 				if mode == "accepted" && (len(req.Messages) != 1 || strings.Count(req.Messages[0].Text(), roster) != 1) {
 					t.Error("first request after compact must carry the current context once")
@@ -72,11 +78,10 @@ func TestBuiltAgentRecordsAutomaticCompaction(t *testing.T) {
 			driver := aitest.New(first, follow)
 			boundaries := 0
 			ag, gate, err := buildAgent(BuildParams{Provider: compactRecordingProvider{driver}, ModelID: "model", MaxTokens: 64,
-				GroupRoster: func() string { return roster },
 				PermissionRules: func(string, map[string]any) PermDecisionResult {
 					return PermDecisionResult{Decision: perm.Reject, By: session.ByConfig}
 				},
-				CWD: t.TempDir(), Recording: owner, OnEvent: func(event core.Event) {
+				CWD: cwd, Recording: owner, OnEvent: func(event core.Event) {
 					if info, ok := event.(core.Compacted); ok {
 						boundaries++
 						p := owner.Snapshot()

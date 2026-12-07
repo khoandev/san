@@ -337,7 +337,6 @@ internal/app/tui/model_history_test.go       — inspectable background results 
 internal/app/tui/chat/failure_render_test.go  — collapsed/expanded diagnostics and legacy usage.
 tests/integration/agent/result_view_test.go — real result → adapter → writer → resumed UI.
 internal/flow/scheduler_test.go    — unfinished node output, identity, and parallel usage.
-internal/app/tui/group_test.go                — live and persisted batch context.
 tests/integration/agent/file_read_test.go — unattended errors stay in live task progress and log.
 ```
 

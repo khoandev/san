@@ -151,7 +151,7 @@ func TestRecorderUserTurns(t *testing.T) {
 			t.Fatalf("turn %q: result=%+v err=%v", text, result, err)
 		}
 	}
-	const prefix = "/recap "
+	const prefix = "/btw "
 	turn("an input with a tool", true)
 	turn("generated follow-up", false)
 	if got := recorderSnapshot(s).UserTurnsSinceNotice(prefix); got != 1 || ran != 1 {
@@ -177,7 +177,7 @@ func TestRecorderUserTurns(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := replayed.UserTurnsSinceNotice(prefix); got != 1 {
-		t.Fatalf("replayed session counted %d turns since last recap, want 1", got)
+		t.Fatalf("replayed session counted %d turns since last notice, want 1", got)
 	}
 }
 

@@ -6,6 +6,7 @@ package tui
 import (
 	"context"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -13,6 +14,18 @@ import (
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/session"
 )
+
+// onBlur records when the terminal lost focus, deferring the input hint.
+func (m *model) onBlur() tea.Cmd {
+	m.unfocusedSince = time.Now()
+	return nil
+}
+
+// onFocus ends an absence: the input hint skipped meanwhile is fetched.
+func (m *model) onFocus() tea.Cmd {
+	m.unfocusedSince = time.Time{}
+	return m.owedSuggestion()
+}
 
 // startPromptSuggestion fires the input hint. With Suggest off it never runs,
 // in or out of AutoPilot mode.
@@ -62,8 +75,8 @@ func (m *model) owedSuggestion() tea.Cmd {
 }
 
 // drivenMission is the live mission while AutoPilot drives, else "": what
-// Suggest proposes the next step toward and Recap states as the goal. Read
-// fresh every call, so clearing the mission takes effect immediately.
+// Suggest proposes the next step toward. Read fresh every call, so clearing
+// the mission takes effect immediately.
 func (m *model) drivenMission() string {
 	if !m.autopilotEngaged() {
 		return ""

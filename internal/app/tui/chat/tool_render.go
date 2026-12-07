@@ -1027,9 +1027,8 @@ func agentDescription(name, desc string) string {
 	return desc
 }
 
-// memberPalette tells group members apart: "To @api" and "From @api" share
-// @api's colour, so one exchange reads as a thread.
-var memberPalette = []widgets.AdaptiveColor{
+// identityPalette tells concurrent background identities apart.
+var identityPalette = []widgets.AdaptiveColor{
 	{Dark: "#93C5FD", Light: "#1D4ED8"}, // blue
 	{Dark: "#F0ABFC", Light: "#A21CAF"}, // magenta
 	{Dark: "#5EEAD4", Light: "#0F766E"}, // teal
@@ -1038,21 +1037,11 @@ var memberPalette = []widgets.AdaptiveColor{
 	{Dark: "#67E8F9", Light: "#0E7490"}, // cyan; red is reserved for errors
 }
 
-// memberColor is the slot the session gave name; a name it has not placed
-// yet (a resume before the roster is read) falls back to a hash.
-func memberColor(name string, colors map[string]int) widgets.AdaptiveColor {
-	if i, ok := colors[name]; ok {
-		return memberPalette[i%len(memberPalette)]
-	}
+// hashedIdentityColor picks a stable palette slot for an id.
+func hashedIdentityColor(name string) widgets.AdaptiveColor {
 	h := fnv.New32a()
 	h.Write([]byte(name))
-	return memberPalette[h.Sum32()%uint32(len(memberPalette))]
-}
-
-// renderMemberLine draws one message to or from a group member as a single
-// line, with the icon and @name in the member's colour.
-func renderMemberLine(icon, dir, name, subject string, width int, colors map[string]int, notes ...string) string {
-	return renderIdentityMessageLine(icon, dir, "@"+name, subject, width, memberColor(name, colors), notes...)
+	return identityPalette[h.Sum32()%uint32(len(identityPalette))]
 }
 
 func renderIdentityMessageLine(icon, dir, name, subject string, width int, tone widgets.AdaptiveColor, notes ...string) string {

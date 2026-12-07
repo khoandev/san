@@ -56,8 +56,8 @@ GIFs before replacing the checked-in assets and removes temporary frames.
 
 ## Validation and pitfalls
 
-After changes, inspect the opening, a feature scene, session groups and the
-closing scene for both variants and both README themes. Check pause/replay,
+After changes, inspect the opening, the feature scenes and the closing scene
+for both variants and both README themes. Check pause/replay,
 homepage demo tabs, and narrow-screen layout. Confirm the READMEs and homepages
 have no QR image references, and run `git diff --check`.
 

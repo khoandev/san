@@ -399,7 +399,7 @@ func (p *Projection) apply(e Event, validation EventValidationContext) error {
 
 func (p *Projection) validateInferenceStart(v InferenceStartPayload) error {
 	switch v.Purpose {
-	case PurposeTurn, PurposeFlow, PurposeBtw, PurposeRecap, PurposeSuggest, PurposeCompaction, PurposeJudge, PurposeHook, PurposeAutopilot, PurposeGroup, PurposeRecall, PurposeMemoryUpdate, PurposeAutoSkill:
+	case PurposeTurn, PurposeFlow, PurposeBtw, PurposeSuggest, PurposeCompaction, PurposeJudge, PurposeHook, PurposeAutopilot, PurposeRecall, PurposeMemoryUpdate, PurposeAutoSkill:
 	default:
 		return invalidEvent("unknown inference purpose %q", v.Purpose)
 	}
@@ -515,9 +515,6 @@ func validateEventConfig(c EventConfig) error {
 func validateEventState(s EventState) error {
 	if s.ExecutionCWD != nil && !filepath.IsAbs(*s.ExecutionCWD) {
 		return invalidEvent("execution cwd must be absolute")
-	}
-	if s.GroupHint != nil && (s.GroupHint.GroupID == "" || s.GroupHint.MemberID == "") {
-		return invalidEvent("incomplete group hint")
 	}
 	if s.AutopilotProgress != nil && s.AutopilotProgress.CompletedTurns < 0 ||
 		s.UserTurns != nil && *s.UserTurns < 0 {

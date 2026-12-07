@@ -10,8 +10,6 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/genai-io/san/internal/group"
-
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/input"
 	"github.com/genai-io/san/internal/app/tui/widgets"
@@ -28,8 +26,6 @@ func newModel(opts setting.RunOptions) (*model, error) {
 	m := &base
 
 	m.conv.OnNotice = m.recordNotice
-	id := m.sessionID()
-	group.BindSession(func() string { return id })
 	m.userInput.Autopilot.SetMissionRefiner(m.missionRefine)
 	m.userInput.Autopilot.SetConfigSource(func() setting.AutoPilotSettings { return m.env.AutoPilot })
 	m.userInput.Autopilot.SetEngagedSource(m.autopilotEngaged)
@@ -85,7 +81,6 @@ func selectorBindings(features appFeatures, learnedStores *learnedStoreContext) 
 		AgentRegistry: features.Subagent, PersonaRegistry: features.Persona, SkillRegistry: features.Skill,
 		MCPServers: features.MCP, PluginRegistry: features.Plugin, Setting: features.Setting,
 		LoadDisabled: features.Setting.DisabledToolsAt, UpdateDisabled: features.Setting.UpdateDisabledToolAt,
-		HeldOn: toolsHeldOn,
 		Reflection: input.ReflectionSources{
 			Workspace: learnedStores.Snapshot,
 			Learned:   newLearnedSkillStore(learnedStores.Snapshot),
@@ -314,7 +309,6 @@ func (f taskLifecycleFunc) TaskCompleted(info task.TaskInfo) { f.onCompleted(inf
 
 func (m *model) FireSessionEnd(reason string) {
 	m.cancelAutopilot()
-	m.cancelGroupControl()
 	m.discardPendingMessages()
 	m.closeUserPrompts()
 	// Bounded for the same reason as runPromptSubmitHook: this runs on the

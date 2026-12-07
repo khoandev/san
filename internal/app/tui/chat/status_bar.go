@@ -207,21 +207,15 @@ type OperationModeParams struct {
 	ContextBudget     int // prompt size at which auto-compaction fires; 0 = unknown
 	ModelName         string
 	StatusMessage     string
-	SubscriptionUsage string // account limits; optional, yields first on narrow screens
 	ConversationCost  llm.CostTotal
 	Compressions      int  // session compact count, drives the "compacted ×N" badge
 	ShowContextBar    bool // render the visual [██████░░░░] 71% bar (opt-in)
 	Optimization      OptimizationStatus
 	Width             int
-	JudgeApprovals    int      // judge approvals this session, shown next to the mode
-	JudgeEscalations  int      // judge escalations to the user this session
-	AutopilotThinking bool     // the copilot is mid-decision — show "thinking…" on the mode indicator
-	Group             string   // this session's group, "" outside one
-	GroupSelf         string   // this session's member name in it
-	GroupHold         bool     // this member holds the others' messages
-	ModeHint          bool     // show "(shift+tab to cycle)": briefly, after start or a switch
-	GroupWaiting      int      // member messages waiting for the person's next input
-	GroupApproval     []string // other members whose turn waits on their user's approval
+	JudgeApprovals    int  // judge approvals this session, shown next to the mode
+	JudgeEscalations  int  // judge escalations to the user this session
+	AutopilotThinking bool // the copilot is mid-decision — show "thinking…" on the mode indicator
+	ModeHint          bool // show "(shift+tab to cycle)": briefly, after start or a switch
 }
 
 // RenderModeStatus renders the combined mode status line.
@@ -236,7 +230,7 @@ func RenderModeStatus(params OperationModeParams) string {
 	case params.ModeHint:
 		mode += hint
 	}
-	left := withOptimizationStatus(withGroupStatus(mode, params), params)
+	left := withOptimizationStatus(mode, params)
 	if params.Width <= 0 {
 		return left
 	}
@@ -265,47 +259,6 @@ func withOptimizationStatus(left string, p OperationModeParams) string {
 		return "  " + savings
 	}
 	return "  " + savings + "  " + strings.TrimPrefix(left, "  ")
-}
-
-// withGroupStatus puts the group after the mode: who this session is sits
-// with how it runs, on the left; the right is what it runs on.
-func withGroupStatus(mode string, p OperationModeParams) string {
-	group := renderGroupStatus(p)
-	switch {
-	case group == "":
-		return mode
-	case mode == "":
-		return "  " + group // the indent the mode indicator would have
-	}
-	return mode + "  " + group
-}
-
-// renderGroupStatus reads "◆ shop/api", "· hold" when it holds messages, then,
-// in amber, whatever waits on the person: held messages, which scroll out of
-// sight, and members stuck on approval.
-func renderGroupStatus(p OperationModeParams) string {
-	if p.Group == "" {
-		return ""
-	}
-	parts := []string{fmt.Sprintf(widgets.ReplaceIcons("◆ %s/%s"), p.Group, p.GroupSelf)}
-	if p.GroupHold {
-		parts = append(parts, "hold")
-	}
-	quiet := len(parts) // what is said before anything waits on the person
-	if p.GroupWaiting > 0 {
-		parts = append(parts, fmt.Sprintf("%d waiting", p.GroupWaiting))
-	}
-	switch n := len(p.GroupApproval); {
-	case n == 1:
-		parts = append(parts, p.GroupApproval[0]+" needs approval")
-	case n > 1:
-		parts = append(parts, fmt.Sprintf("%s +%d need approval", p.GroupApproval[0], n-1))
-	}
-	color := widgets.CurrentTheme.Muted
-	if len(parts) > quiet {
-		color = widgets.CurrentTheme.Warning
-	}
-	return lipgloss.NewStyle().Foreground(color).Render(strings.Join(parts, " · "))
 }
 
 // renderStatusCluster composes the status line's right-hand cluster, in
@@ -355,9 +308,6 @@ func renderStatusCluster(p OperationModeParams) string {
 		segments = append(segments, statusSegment{text: muted.Render(widgets.FormatCostTotal(p.ConversationCost)), priority: 6})
 	}
 
-	if p.SubscriptionUsage != "" {
-		segments = append(segments, statusSegment{text: muted.Render(p.SubscriptionUsage), priority: 7})
-	}
 	survivors := fitStatusSegments(segments, p.Width, lipgloss.Width(sep))
 	return strings.Join(survivors, sep)
 }

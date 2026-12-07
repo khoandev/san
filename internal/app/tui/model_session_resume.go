@@ -3,7 +3,6 @@ package tui
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -181,7 +180,6 @@ func (m *model) restoreHistory(history session.Projection) error {
 		m.features.LLM.SetCurrentModel(info)
 	}
 	apphook.Bind(m.features.Hook, provider, m.features.Session, info.ModelID)
-	m.resetRecap()
 	m.conv.Messages = m.features.SessionStore.ChatRows(history)
 	m.earlyNotices = nil
 	active := history.ActiveMessages()
@@ -220,11 +218,6 @@ func (m *model) restoreHistory(history session.Projection) error {
 	if generation := config.GenerationOptions; generation != nil {
 		m.env.ThinkingEffort = string(generation.Effort)
 	}
-	membershipJSON := ""
-	if hint := state.GroupHint; hint != nil {
-		data, _ := json.Marshal(membership{Group: hint.GroupID, Name: hint.MemberID})
-		membershipJSON = string(data)
-	}
 	savedMode := ""
 	if config.Mode != nil {
 		savedMode = *config.Mode
@@ -236,7 +229,6 @@ func (m *model) restoreHistory(history session.Projection) error {
 	// The restored plan is a reminder: emit it unless the restored history still
 	// carries the approved copy.
 	m.features.Reminder.RequeueSystemReminders()
-	m.rejoinGroup(membershipJSON)
 	unfinished := history.Unfinished()
 	if len(unfinished.Inferences) > 0 {
 		m.addResumeNotice(fmt.Sprintf("Resumed with %d unfinished model call(s); no response was committed and no call was retried.", len(unfinished.Inferences)))

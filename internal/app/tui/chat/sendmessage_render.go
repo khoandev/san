@@ -14,7 +14,6 @@ import (
 
 type sendMessageInput struct {
 	to, subject, body string
-	member            bool
 }
 
 func parseSendMessage(tc core.ToolCall) sendMessageInput {
@@ -25,15 +24,11 @@ func parseSendMessage(tc core.ToolCall) sendMessageInput {
 	if json.Unmarshal([]byte(tc.Input), &p) != nil {
 		return sendMessageInput{}
 	}
-	to, member := strings.CutPrefix(strings.TrimSpace(p.To), "@")
-	return sendMessageInput{to: to, subject: strings.TrimSpace(p.Subject), body: p.Message, member: member}
+	return sendMessageInput{to: strings.TrimSpace(p.To), subject: strings.TrimSpace(p.Subject), body: p.Message}
 }
 
-func (m sendMessageInput) render(p ToolCallsParams, groupReceipt bool, notes ...string) string {
-	if m.member || groupReceipt {
-		return renderMemberLine(widgets.ReplaceIcons("●"), "To", m.to, m.subject, p.Width, p.MemberColors, notes...) + "\n"
-	}
-	return renderAgentMessageLine(widgets.ReplaceIcons("●"), "To", m.to, m.subject, p.Width, p.AgentIdentities, p.AgentColors, p.MemberColors, notes...) + "\n"
+func (m sendMessageInput) render(p ToolCallsParams, notes ...string) string {
+	return renderAgentMessageLine(widgets.ReplaceIcons("●"), "To", m.to, m.subject, p.Width, p.AgentIdentities, p.AgentColors, notes...) + "\n"
 }
 
 func (m sendMessageInput) renderInput(width int) string {
@@ -45,30 +40,17 @@ func (m sendMessageInput) renderInput(width int) string {
 }
 
 // Recognize successful SendMessage receipts, including saved results without details.
-func sendMessageReceipt(result ToolResultData) (status, timing string) {
+func sendMessageReceipt(result ToolResultData) (status string) {
 	if result.IsError {
-		return "", ""
+		return ""
 	}
 	if strings.HasPrefix(result.Content, toolresult.SendMessageQueuedPrefix) {
-		return "Queued", ""
+		return "Queued"
 	}
 	if strings.HasPrefix(result.Content, toolresult.SendMessageResumedPrefix) {
-		return "Resumed", ""
+		return "Resumed"
 	}
-	header, _, _ := strings.Cut(result.Content, "; ")
-	switch header {
-	case "Queued · offline":
-		return "Queued", "Recipient offline"
-	case "Queued · waits for its user":
-		return "Queued", "Held for user input"
-	case "Queued · waits on its user's approval":
-		return "Queued", "Recipient awaiting approval"
-	case "Queued · reads it between steps":
-		return "Queued", "Delivery between tool calls"
-	case "Queued · awaiting next turn":
-		return "Queued", "Delivery on the next turn"
-	}
-	return "", ""
+	return ""
 }
 
 func messagePreview(text string) string {

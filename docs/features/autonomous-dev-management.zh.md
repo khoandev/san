@@ -282,8 +282,7 @@ pending ──→ claimed ──→ done ──→ verified
   "model": "claude-sonnet-4-6",
   "maxSteps": 80,
   "skills": {
-    "code-review": "active",
-    "simplify": "active"
+    "code-review": "active"
   },
   "pollInterval": "30s",
   "disabledTools": {},
@@ -546,7 +545,6 @@ Task 完成 → Persona 写复盘记录 → 发现可改进项
 
 ### 阶段五：自动触发与运维
 
-- Cron 定时 Bug 扫描 → 自动写入队列
 - 设计文档合并后自动触发 Leader 拆解
 - 进度可视化（CLI：`san team status`）
 - Persona 实例健康监控

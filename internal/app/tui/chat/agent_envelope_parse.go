@@ -11,7 +11,6 @@ const (
 	envelopeTask    agentEnvelopeKind = "<task-notification"
 	envelopeMessage agentEnvelopeKind = "<agent-message"
 	envelopeBatch   agentEnvelopeKind = "<agent-messages"
-	envelopeGroup   agentEnvelopeKind = "<group-message"
 )
 
 type agentEnvelope struct {
@@ -22,7 +21,7 @@ type agentEnvelope struct {
 }
 
 func agentEnvelopeKindOf(content string) agentEnvelopeKind {
-	for _, kind := range []agentEnvelopeKind{envelopeTask, envelopeBatch, envelopeMessage, envelopeGroup} {
+	for _, kind := range []agentEnvelopeKind{envelopeTask, envelopeBatch, envelopeMessage} {
 		if strings.HasPrefix(content, string(kind)) {
 			return kind
 		}

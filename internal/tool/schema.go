@@ -24,7 +24,6 @@ const (
 	ToolTaskCreate      = "TaskCreate"
 	ToolTaskGet         = "TaskGet"
 	ToolTaskUpdate      = "TaskUpdate"
-	ToolCron            = "Cron"
 	ToolAskUserQuestion = "AskUserQuestion"
 	ToolSubmitPlan      = "SubmitPlan"
 
@@ -75,7 +74,6 @@ var builtinToolOrder = []string{
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,
 	ToolTaskCreate, ToolTaskGet, ToolTaskUpdate,
-	ToolCron,
 }
 
 // manageableExtraToolOrder is the canonical order for conditional registered

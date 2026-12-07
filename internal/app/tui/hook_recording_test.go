@@ -52,7 +52,7 @@ func TestHookRecordingMissingModel(t *testing.T) {
 func TestStopHookRecordingErrorAndStaleOwner(t *testing.T) {
 	for _, stale := range []bool{false, true} {
 		t.Run(map[bool]string{false: "current", true: "stale"}[stale], func(t *testing.T) {
-			m := newRecapModel(t)
+			m := newTestModel(t)
 			m.pendingStopHook = &pendingStopHook{session: m.features.Session, outbox: m.AgentOutbox()}
 			before := len(m.conv.Messages)
 			if stale {

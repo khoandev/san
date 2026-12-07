@@ -18,11 +18,8 @@ func draftMetadata(e Event) bool {
 	if e.Source != nil {
 		return false
 	}
-	switch p := e.Payload.(type) {
-	case *SessionUpdatePayload:
-		// Group membership needs a saved identity even before the first message.
-		return p.State == nil || p.State.GroupHint.Value == nil
-	case *AnnotationAddPayload, *InstructionsUpdatePayload, *ToolsetUpdatePayload, *SkillsUpdatePayload:
+	switch e.Payload.(type) {
+	case *SessionUpdatePayload, *AnnotationAddPayload, *InstructionsUpdatePayload, *ToolsetUpdatePayload, *SkillsUpdatePayload:
 		return true
 	default:
 		return false

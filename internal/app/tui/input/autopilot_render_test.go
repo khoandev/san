@@ -39,9 +39,6 @@ func TestAutopilotMenuGroups(t *testing.T) {
 	p.Enter(120, 40)
 
 	rendered := p.Render()
-	if strings.Contains(rendered, "Recap") {
-		t.Error("Recap settings belong in /reflect, not Autopilot")
-	}
 	for _, want := range []string{"ALWAYS", "WHILE IT DRIVES", "shift+tab to drive", "(system prompt)", "Continue", "Load preset…"} {
 		if !strings.Contains(rendered, want) {
 			t.Errorf("menu is missing %q", want)

@@ -5,7 +5,7 @@
 > Companion: [`rendering.md`](rendering.md) — how the rendered output
 > is actually composed (View() layout, Markdown pipeline, tool blocks).
 
-How a keystroke (or a cron fire, or a hub event) travels through the TUI
+How a keystroke (or a hub event) travels through the TUI
 and becomes either a slash-command result or an agent response that the
 user sees in their terminal.
 
@@ -37,12 +37,12 @@ scrollback) plus `View()` (bottom UI strip).
    ┌──────────────────────────────────────────────────────────────┐
    │  Inputs                                                      │
    │                                                              │
-   │   keyboard      slash command     cron       async hook      │
-   │     │                │             │             │           │
-   │     ▼                ▼             ▼             ▼           │
-   │  handleSubmit  → SlashController  inject*    inject*         │
-   │     │                │             │             │           │
-   │     └────────────────┼─────────────┴─────────────┘           │
+   │   keyboard      slash command        async hook              │
+   │     │                │                           │           │
+   │     ▼                ▼                           ▼           │
+   │  handleSubmit  → SlashController                 inject*     │
+   │     │                │                           │           │
+   │     └────────────────┼───────────────────────────┘           │
    │                      ▼                                       │
    │               SubmitToAgent(msg)                             │
    │                      │                                       │
@@ -211,13 +211,13 @@ A slash command's handler reads live state via `env.*` (services),
 mutates UI through callbacks (e.g. `env.PersistSession`), and returns
 a short `result` string the controller wraps as a notice.
 
-Some slash commands (`/loop`, `/init`) end up calling
+Some slash commands (`/init`) end up calling
 `env.SubmitToAgent(msg)` to hand off to the agent — they
 rejoin Path A at the SubmitToAgent step.
 
 ## Path C — Background trigger
 
-Three producers can run while no user is typing. They each park their
+Two producers can run while no user is typing. They each park their
 output in a queue/channel, then the **turn boundary** (the moment an
 agent turn ends) drains them.
 
@@ -225,8 +225,6 @@ agent turn ends) drains them.
 
 ```
 ┌─ Producer ────────────┬─ Where it lives ────┬─ Where it parks ──────────────┐
-│ Cron tick             │ TUI polls scheduler │ m.cronQueue (deferred prompts)│
-├───────────────────────┼─────────────────────┼───────────────────────────────┤
 │ Async hook follow-up  │ TUI polls the queue │ m.asyncHookQueue (notice,     │
 │                       │                     │ context, continuation prompt) │
 ├───────────────────────┼─────────────────────┼───────────────────────────────┤
@@ -255,7 +253,6 @@ OnTurnEnd                                    model_agent_events.go
         │
         ├─ user input queue?  ─── held while a turn was streaming
         │                        (handled inline; not an inject*)
-        ├─ cron queue?       ──► injectCronPrompt(prompt)
         └─ async hook queue? ──► injectAsyncHookContinuation(item)
 ```
 
@@ -313,7 +310,6 @@ actually responds. The "payload" varies by producer:
 
 | Producer | Payload sent to agent |
 | --- | --- |
-| Cron | The cron job's `Prompt` string (what the user wrote when scheduling) |
 | Async hook | Context findings plus `ContinuationPrompt`, combined into one user turn |
 | Subagent done (idle) | `Content` of the `mainNotice` — the `<task-notification>` carrying the subagent's final output |
 
@@ -324,7 +320,7 @@ each inject*
    └─ SubmitToAgent(core.Message)                  ◄── kicks off the next turn
 ```
 
-All three converge on **SubmitToAgent**. Same provider check, same
+Both converge on **SubmitToAgent**. Same provider check, same
 `ensureAgentRuntime`, same `sendToAgent` push. There is no other way
 to reach the agent from the TUI. The conversation projection and the
 agent input share the same message ID; restart preloading removes the pending
@@ -612,7 +608,7 @@ prompt cache behaviour).
 | Submit + SubmitToAgent | [`internal/app/tui/update_submit.go`](../../internal/app/tui/update_submit.go) |
 | Slash command controller | [`internal/app/tui/input/slash_command.go`](../../internal/app/tui/input/slash_command.go) |
 | Slash command env builder | [`internal/app/tui/update_command.go`](../../internal/app/tui/update_command.go) |
-| Inject paths (cron/hook/hub) | [`internal/app/tui/model_turn_queue.go`](../../internal/app/tui/model_turn_queue.go) |
+| Inject paths (hook/hub) | [`internal/app/tui/model_turn_queue.go`](../../internal/app/tui/model_turn_queue.go) |
 | Agent event callbacks | [`internal/app/tui/model_agent_events.go`](../../internal/app/tui/model_agent_events.go) |
 | Scrollback commit | [`internal/app/tui/model_scrollback.go`](../../internal/app/tui/model_scrollback.go) |
 | Conv event router | [`internal/app/tui/chat/update.go`](../../internal/app/tui/chat/update.go) |

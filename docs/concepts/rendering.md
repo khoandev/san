@@ -83,8 +83,8 @@ usage details; telemetry and persisted results are unchanged. Compact
 line. `Resumed` means another execution started in the existing child session,
 not that it finished. Expanded receipts retain the original text.
 Errors, exit codes, and test results remain actionable output, not metadata to
-suppress. Keep distinct `✢ Memory` and `※ Recap` markers and meaningful
-recap facts; do not add repeated transcript-access hints.
+suppress. Keep the distinct `✢ Memory` marker and meaningful memory facts; do not
+add repeated transcript-access hints.
 
 Asynchronous notices remain conversation content, ahead of a standalone waiting
 indicator at the live tail. This is presentation-only: actual streamed text,
@@ -244,7 +244,7 @@ behaviors are intentional and not glamour defaults:
 | Background | Auto-detects dark vs light. `rebuildIfNeeded()` rebuilds inside `Render` if the terminal flipped themes. |
 | Tables | Pulled out before glamour sees them; rendered with lipgloss table primitives for full border control. |
 | Soft line breaks | LLMs hard-wrap at ~80 cols. Soft-wrapped paragraphs get joined before glamour so it can re-wrap at the real width. |
-| Prose wrapping | CJK paragraphs, live assistant text, reasoning, list items, and quotes use Unicode line boundaries. Recaps, sent user messages, and natural-language question and Agent fields share the same wrapper. Markdown segments with reference-link definitions retain native rendering to preserve link resolution. Commands and diffs keep their own layout. |
+| Prose wrapping | CJK paragraphs, live assistant text, reasoning, list items, and quotes use Unicode line boundaries. Sent user messages and natural-language question and Agent fields share the same wrapper. Markdown segments with reference-link definitions retain native rendering to preserve link resolution. Commands and diffs keep their own layout. |
 | Inline tokens | A custom inline-markdown pass styles things glamour handles poorly (e.g. backticks inside other formatting). |
 
 Width matters: glamour computes column widths from its configured

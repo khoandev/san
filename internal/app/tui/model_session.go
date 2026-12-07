@@ -12,7 +12,6 @@ import (
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/widgets"
 	"github.com/genai-io/san/internal/core"
-	"github.com/genai-io/san/internal/group"
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
@@ -128,10 +127,8 @@ func (m *model) replaceSession(opened *session.Session) error {
 	if changed {
 		m.continueReady = false
 		m.retireFlowMain()
-		m.resetRecap()
 		m.cancelMemoryUpdate()
 		m.cancelAutopilot()
-		m.cancelGroupControl()
 		if err := m.cancelManualCompaction(); err != nil {
 			return err
 		}
@@ -161,7 +158,6 @@ func (m *model) replaceSession(opened *session.Session) error {
 	if changed {
 		m.bindMainBroker(opened)
 	}
-	group.BindSession(opened.ID)
 	apphook.Bind(m.features.Hook, m.env.LLMProvider, opened, m.env.GetModelID())
 	if changed && m.features.Hook != nil {
 		m.configureAsyncHookCallback()
@@ -210,7 +206,7 @@ func (m *model) buildSessionRecord() *session.SessionUpdatePayload {
 			AutopilotPolicy: session.SetField(session.AutopilotPolicy{Version: 1, Settings: policy}),
 		},
 		State: &session.StatePatch{
-			ExecutionCWD: session.SetField(m.env.CWD), GroupHint: session.ClearField[session.GroupHint](),
+			ExecutionCWD: session.SetField(m.env.CWD),
 			AutopilotProgress: session.SetField(session.AutopilotProgress{
 				CompletedTurns: m.autopilotContinuations, Status: string(m.env.AutoPilot.MissionState),
 			}),
@@ -218,9 +214,6 @@ func (m *model) buildSessionRecord() *session.SessionUpdatePayload {
 	}
 	if m.features.Tracker != nil {
 		update.State.Todos = session.SetField(m.features.Tracker.Export())
-	}
-	if name, self := group.Current(); name != "" {
-		update.State.GroupHint = session.SetField(session.GroupHint{GroupID: name, MemberID: self.Name})
 	}
 	if m.features.Session != nil {
 		p := m.features.Session.Snapshot()
@@ -298,7 +291,7 @@ func (m *model) forkSession() (string, error) {
 	return originalID, nil
 }
 
-func (m *model) renameSession(name, role string) (string, error) {
+func (m *model) renameSession(name string) (string, error) {
 	opened, err := m.openCurrentSession()
 	if err != nil {
 		return "", err
@@ -309,8 +302,7 @@ func (m *model) renameSession(name, role string) (string, error) {
 		}
 		m.env.SessionName = name
 	}
-	note := m.renameMember(name, role)
-	return note, m.appendSessionState()
+	return "", m.appendSessionState()
 }
 
 func (m *model) clearSession() error {
@@ -331,8 +323,6 @@ func (m *model) clearSession() error {
 	if err := m.replaceSession(opened); err != nil {
 		return err
 	}
-	group.Release()
-	m.grp = groupState{polling: m.grp.polling}
 	m.env.SessionName = ""
 	m.earlyNotices = nil
 	m.beforeGoal = nil

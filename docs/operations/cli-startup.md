@@ -22,7 +22,7 @@
 
 - **Interactive mode**: full TUI with input box, streaming output, and status bar.
 - **Print mode (`-p`)**: `san -p ""` reads a prompt from stdin. An empty or whitespace-only prompt exits with an error instead of opening the TUI.
-- **Plan mode**: the status bar shows `▤ read-only`; every writing tool is denied, so the model can only research. It ends by calling `SubmitPlan`, which draws the plan above an approval prompt: approve it to return to the previous mode and implement in the same conversation, or reject it with feedback and revise. Shift+Tab cycles normal → accept-edits → autopilot → plan (YOLO follows when enabled); the approved plan survives compaction and resume. In the TUI, `/plan` enters the mode, `/plan <task>` enters it and starts planning that task, and `/plan off` leaves it. Approval needs the TUI: a `-p` run has no review channel, so `SubmitPlan` reports the plan in its reply instead.
+- **Plan mode**: the status bar shows `▤ read-only`; every writing tool is denied, so the model can only research. It ends by calling `SubmitPlan`, which draws the plan above an approval prompt: approve it to return to the previous mode and implement in the same conversation, or reject it with feedback and revise. Shift+Tab cycles normal → accept-edits → autopilot → plan (YOLO follows when enabled); the approved plan survives compaction and resume. In the TUI, `/plan` toggles the mode (a second `/plan` leaves it), `/plan <task>` enters it and starts planning that task, and `/plan off` leaves it. Approval needs the TUI: a `-p` run has no review channel, so `SubmitPlan` reports the plan in its reply instead.
 - **Session resume (`-r`)**: a scrollable session picker is shown before the TUI starts.
 
 ## Automated Tests
