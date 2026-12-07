@@ -146,6 +146,10 @@ func (p *ModelPicker) HandleKey(msg tea.KeyMsg) (done, canceled bool) {
 // Filtering reports the model stage, where typed text narrows the list.
 func (p *ModelPicker) Filtering() bool { return p.pickVendor != "" && p.pickModel == "" }
 
+// AtRoot reports the provider list, where esc leaves the picker instead of
+// stepping back a stage.
+func (p *ModelPicker) AtRoot() bool { return p.pickVendor == "" && p.pickModel == "" }
+
 // setModel stores the pick. The rung label "default" stores nothing so the
 // model's own default applies.
 func (p *ModelPicker) setModel(ref, effort string) {

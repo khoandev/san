@@ -106,9 +106,9 @@ func ResetDefaultSettings()              // test-only
   `{"tinyModel":{"model":"deepseek/deepseek-v4","thinkingEffort":"low"}}`. A
   bare id stays on the session provider, a `vendor/model` ref routes to that
   connected provider, and an unresolvable ref falls back to the session model.
-  An empty effort uses the model's lightest rung. `/tiny` edits the same block
-  at user scope; auxiliary calls read it live, so a saved choice reaches the
-  next call.
+  An empty effort uses the model's lightest rung. `/tiny`, or `/settings` →
+  Models, edits the same block at user scope; auxiliary calls read it live, so a
+  saved choice reaches the next call.
 
 ## Workspace trust
 

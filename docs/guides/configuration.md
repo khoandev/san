@@ -135,6 +135,7 @@ registration itself does not grant trust or restore historical authorizations.
     "ask":   ["Write(**)"]
   },
   "model": "claude-sonnet-4-6",
+  "tinyModel": { "model": "deepseek/deepseek-v4", "thinkingEffort": "low" },
   "hooks": { "PreToolUse": [...] },
   "env": { "MY_VAR": "value" },
   "enabledPlugins": { "my-plugin": true },
@@ -152,6 +153,24 @@ registration itself does not grant trust or restore historical authorizations.
   "agentPreviewLines": 3
 }
 ```
+
+### `tinyModel`
+
+One connected model for the simple auxiliary calls: memory recall, memory
+update, and the input suggestion. Set it in `/tiny`, or in `/settings` → Models;
+both save to `~/.config/san/settings.json`. Unset keeps the session model.
+
+```json
+"tinyModel": { "model": "deepseek/deepseek-v4", "thinkingEffort": "low" }
+```
+
+- A `vendor/model` ref routes to that connected provider; a bare id stays on the
+  session provider. An empty ref, or a vendor that is not connected, falls back
+  to the session model.
+- `thinkingEffort` picks the model's reasoning rung; empty uses its lightest.
+- Auxiliary requests stand apart from the main conversation: no main system
+  prompt, tool schemas, or cache prefix. The picker lists cached models, so open
+  `/models` once if it reports none.
 
 ### `gitBar`
 

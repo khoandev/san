@@ -21,6 +21,7 @@ type TinyModelSelector struct {
 	configSource func() setting.TinyModelSettings
 
 	model  ModelPicker
+	saved  setting.TinyModelSettings
 	active bool
 	width  int
 	height int
@@ -52,6 +53,7 @@ func (p *TinyModelSelector) Enter(width, height int) {
 	if p.modelSource != nil {
 		models = p.modelSource()
 	}
+	p.saved = cfg
 	p.model.Begin(models, cfg.Model, cfg.ThinkingEffort)
 }
 
@@ -77,8 +79,9 @@ func (p *TinyModelSelector) HandleKeypress(msg tea.KeyMsg) tea.Cmd {
 		return nil
 	}
 	ref, effort := p.model.Ref()
+	p.saved = setting.TinyModelSettings{Model: ref, ThinkingEffort: effort}
 	return func() tea.Msg {
-		return TinyModelSavedMsg{Config: setting.TinyModelSettings{Model: ref, ThinkingEffort: effort}}
+		return TinyModelSavedMsg{Config: p.saved}
 	}
 }
 
@@ -94,6 +97,8 @@ func (p *TinyModelSelector) header() string {
 	left := apTitleGlyphStyle.Render(widgets.ReplaceIcons("✦ ")) + apTitleStyle.Render("Tiny Model")
 	if crumb := strings.TrimPrefix(p.model.Crumb(), "Model"); crumb != "" {
 		left += apBreadcrumbDimStyle.Render(widgets.ReplaceIcons("  ›  ")) + apBreadcrumbSubStyle.Render(strings.TrimPrefix(crumb, widgets.ReplaceIcons(" › ")))
+		return left
 	}
-	return left
+	// At the provider list, name the choice in effect instead of a stage.
+	return left + apBreadcrumbDimStyle.Render(widgets.ReplaceIcons("  ·  ")) + apValueStyle.Render(modelChoiceLabel(p.saved.Model, p.saved.ThinkingEffort))
 }

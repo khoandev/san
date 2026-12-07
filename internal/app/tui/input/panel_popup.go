@@ -58,6 +58,9 @@ type PanelPopup struct {
 	panels  []Panel
 	index   int
 	entered []bool // initialized during this opening; tab changes preserve drafts
+	// modelSource/effortSource feed the Models tab; nil until the app wires them.
+	modelSource  func() []string
+	effortSource func(ref string) []string
 	// bodyFloor is the tallest body shown since Enter; shorter tabs pad to it
 	// so switching tabs does not move the centered card.
 	bodyFloor int
@@ -74,17 +77,33 @@ func newPanelPopup(glyph, title, tagline string, panels ...Panel) PanelPopup {
 }
 
 // NewSettingsSelector builds the /settings popup: Appearance, Optimization,
-// Permissions and General.
+// Permissions, General and Models.
 func NewSettingsSelector(settings *setting.Settings) PanelPopup {
-	return newPanelPopup("", "Settings", "appearance, optimization, permissions & general",
-		newAppearancePanel(settings), newOptimizationPanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings))
+	return newPanelPopup("", "Settings", "appearance, optimization, permissions, general & models",
+		newAppearancePanel(settings), newOptimizationPanel(settings), newPermissionsPanel(settings), newGeneralPanel(settings), newModelsPanel(settings))
 }
 
 // SetSettings rebinds the Settings panels while keeping the active tab and popup state.
 func (c *PanelPopup) SetSettings(settings *setting.Settings) {
 	c.panels = NewSettingsSelector(settings).panels
+	c.wireModelSources()
 	if c.active {
 		c.Enter(c.width, c.height)
+	}
+}
+
+// SetModelSources wires the Models tab to the connected-model refs and the
+// per-ref reasoning rungs. The popup keeps them, so a rebind keeps working.
+func (c *PanelPopup) SetModelSources(models func() []string, efforts func(ref string) []string) {
+	c.modelSource, c.effortSource = models, efforts
+	c.wireModelSources()
+}
+
+func (c *PanelPopup) wireModelSources() {
+	for _, p := range c.panels {
+		if panel, ok := p.(*modelsPanel); ok {
+			panel.SetSources(c.modelSource, c.effortSource)
+		}
 	}
 }
 
