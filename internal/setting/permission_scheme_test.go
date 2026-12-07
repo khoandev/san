@@ -140,6 +140,12 @@ func TestPlanURIPermittedInReadOnlyMode(t *testing.T) {
 	if got.Behavior != perm.Permit || got.Reason != "mode: read-only plan artifact" {
 		t.Errorf("plan write = %+v, want the plan artifact permit", got)
 	}
+	// The resource parser accepts an upper-case scheme, so the gate must resolve
+	// the same target instead of reading it as an unknown path.
+	upper := settings.HasPermissionToUseTool("Write", map[string]any{"file_path": "Plan://ship"}, session)
+	if upper.Behavior != perm.Permit || upper.Reason != "mode: read-only plan artifact" {
+		t.Errorf("Plan:// write = %+v, want the plan artifact permit", upper)
+	}
 	outside := settings.HasPermissionToUseTool("Write", map[string]any{"file_path": "plan://../escape"}, session)
 	if outside.Behavior != perm.Reject {
 		t.Errorf("escaping plan write = %+v, want a rejection", outside)

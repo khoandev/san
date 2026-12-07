@@ -30,6 +30,7 @@ func Permission(check perm.PermissionFunc) core.Gate {
 	}
 	return func(ctx context.Context, c sdkagent.PreToolContext) (sdkagent.Decision, error) {
 		input, _ := core.ParseToolInput(c.Call.Input)
+		normalizeWireArgNames(c.Call.Name, input)
 		if allow, reason := check(ctx, c.Call.Name, input); !allow {
 			return sdkagent.Decision{Block: true, Reason: reason}, nil
 		}
@@ -103,6 +104,10 @@ func HookedPermission(hooks hook.Handler, check HookAwareChecker, record ...perm
 			err = finish(context.WithoutCancel(ctx), resolved)
 		}()
 		input, _ := core.ParseToolInput(c.Call.Input)
+		// The call input is still on the wire here, so it may carry OpenCode's
+		// spelling of a file argument. Restore it before a hook or the permission
+		// gate reads the path — the plan-mode gate matches the exact target.
+		normalizeWireArgNames(c.Call.Name, input)
 		edited := false
 		allowByHook, forceAsk, permissionReason := false, false, ""
 

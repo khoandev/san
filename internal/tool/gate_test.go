@@ -62,6 +62,7 @@ type fakeHookAwareChecker struct {
 	forcePrompt bool
 	reason      string
 	allow       bool
+	input       map[string]any
 	// refuseHookAllow makes the checker answer CanApproveByHook with false, the
 	// way the real gate does for a deny rule, the circuit breaker, a
 	// confirmation tier or an explicit ask rule.
@@ -72,6 +73,7 @@ func (c *fakeHookAwareChecker) Check(ctx context.Context, name string, input map
 	c.called = true
 	c.forcePrompt = forcePrompt
 	c.reason = reason
+	c.input = input
 	if c.allow {
 		return true, ""
 	}
@@ -80,6 +82,24 @@ func (c *fakeHookAwareChecker) Check(ctx context.Context, name string, input map
 
 func (c *fakeHookAwareChecker) CanApproveByHook(name string, input map[string]any) bool {
 	return !c.refuseHookAllow
+}
+
+// A model served through the Zen free tier may spell a Write target filePath,
+// the way OpenCode's own file tools do. The permission gate must see San's
+// file_path; otherwise the plan-mode gate cannot tell a plan write from a
+// working-tree write and rejects both.
+func TestGateRestoresWriteWireFilePath(t *testing.T) {
+	checker := &fakeHookAwareChecker{allow: true}
+	g := HookedPermission(nil, checker)
+	d, err := g(context.Background(), agent.PreToolContext{
+		Call: ai.ToolCall{Name: "Write", Input: mustJSON(map[string]any{"filePath": "plan://ship", "content": "x"})},
+	})
+	if err != nil || d.Block {
+		t.Fatalf("gate = %+v, %v; want the call admitted", d, err)
+	}
+	if got := checker.input["file_path"]; got != "plan://ship" {
+		t.Fatalf("checker saw file_path = %v, want the wire's filePath (%v)", got, checker.input)
+	}
 }
 
 func TestPreToolUseAllowOverridesPermissionPrompt(t *testing.T) {

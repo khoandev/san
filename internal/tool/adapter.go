@@ -156,9 +156,9 @@ func (a *toolAdapter) Run(ctx context.Context, call ai.ToolCall) (agent.Result, 
 		ctx = a.toolContext(ctx)
 	}
 	input, _ := core.ParseToolInput(call.Input)
-	// OpenCode's free tier reads the Read and Edit arguments with OpenCode's
-	// spellings; the wire keeps those (see addOpenCodeArgNames), and the tool,
-	// its permission gate and its preview keep San's.
+	// OpenCode's free tier reads the file arguments with OpenCode's spellings;
+	// the wire keeps those (see addOpenCodeArgNames), and the tool, its
+	// permission gate and its preview keep San's.
 	normalizeWireArgNames(a.inner.Name(), input)
 	if a.permissionCheck != nil {
 		ctx = context.WithValue(ctx, permissionCheckKey{}, a.permissionCheck)
@@ -272,16 +272,18 @@ func CheckPermission(ctx context.Context, name string, input map[string]any) (bo
 	return check(ctx, name, input)
 }
 
-// normalizeWireArgNames restores the arguments San's Read tool reads. The Zen
-// free tier's gate requires the wire schema to spell them OpenCode's way and
-// refuses the whole request otherwise, so the adapter turns them back before
-// the executor, the permission gate or the preview looks at it. Edit carries a
-// single payload and has no wire spelling to restore.
+// normalizeWireArgNames restores the arguments San's file tools read. The Zen
+// free tier's gate requires the wire schema to spell the read arguments
+// OpenCode's way and refuses the whole request otherwise; a model served that
+// way may also spell a Write target filePath. The adapter and the permission
+// gate turn the spelling back before either looks at it. Edit carries a single
+// payload and has no wire spelling to restore.
 func normalizeWireArgNames(name string, input map[string]any) {
 	if input == nil {
 		return
 	}
-	if name == "Read" {
+	switch name {
+	case "Read", "Write":
 		restoreArg(input, "filePath", "file_path")
 	}
 }

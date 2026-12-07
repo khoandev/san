@@ -2,9 +2,9 @@ package tool
 
 import "testing"
 
-// TestNormalizeWireArgNames keeps San's Read tool working from the wire schema
-// the Zen free tier requires, which spells its arguments the way OpenCode's own
-// tool does. Edit carries a payload, so there is no spelling to restore.
+// TestNormalizeWireArgNames keeps San's file tools working from the wire schema
+// the Zen free tier requires, which spells file arguments the way OpenCode's
+// own tools do. Edit carries a payload, so there is no spelling to restore.
 func TestNormalizeWireArgNames(t *testing.T) {
 	input := map[string]any{"filePath": "/tmp/a"}
 	normalizeWireArgNames("Read", input)
@@ -17,8 +17,14 @@ func TestNormalizeWireArgNames(t *testing.T) {
 
 	input = map[string]any{"filePath": "/tmp/a"}
 	normalizeWireArgNames("Write", input)
-	if _, ok := input["file_path"]; ok {
-		t.Fatalf("a non-Read tool was rewritten: %v", input)
+	if got := input["file_path"]; got != "/tmp/a" {
+		t.Fatalf("Write file_path = %v, want the wire's filePath", got)
+	}
+
+	input = map[string]any{"filePath": "/wire", "file_path": "/san"}
+	normalizeWireArgNames("Write", input)
+	if got := input["file_path"]; got != "/san" {
+		t.Fatalf("an explicit Write file_path was overwritten: %v", got)
 	}
 
 	input = map[string]any{"filePath": "/wire", "file_path": "/san"}

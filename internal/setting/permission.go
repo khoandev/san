@@ -532,11 +532,14 @@ func modeDefaultDecision(toolName string, args map[string]any, session *SessionP
 // planPath resolves a plan://<slug> target to its backing file, so permission
 // checks see the same path the write resolves. Other targets pass through.
 func planPath(dir, path string) string {
-	slug, ok := strings.CutPrefix(path, "plan://")
-	if !ok || dir == "" {
+	if dir == "" {
 		return path
 	}
-	s, err := planfs.Slug(slug)
+	t := resource.Parse(path)
+	if t.Scheme != "plan" {
+		return path
+	}
+	s, err := planfs.Slug(t.Path)
 	if err != nil {
 		return path
 	}
