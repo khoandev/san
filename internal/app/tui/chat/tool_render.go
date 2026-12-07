@@ -1248,7 +1248,7 @@ func formatToolResultSize(toolName, content string) string {
 			return summary
 		}
 		return formatLineCount(content)
-	case tool.ToolWebFetch:
+	case legacyWebFetch:
 		return toolresult.FormatSize(int64(len(content)))
 	case "Write", "Edit":
 		return extractTrailingParenContent(content, "completed")

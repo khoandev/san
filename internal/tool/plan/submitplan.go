@@ -13,6 +13,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/planfs"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
 )
@@ -139,7 +140,7 @@ func (t *SubmitPlanTool) PrepareInteraction(ctx context.Context, params map[stri
 	if err != nil {
 		return nil, err
 	}
-	body, err := readPlan(dir, slug)
+	body, err := readPlan(ctx, dir, slug)
 	if err != nil {
 		return nil, err
 	}
@@ -160,15 +161,15 @@ func (t *SubmitPlanTool) PrepareInteraction(ctx context.Context, params map[stri
 	}, nil
 }
 
-func readPlan(dir, slug string) (string, error) {
-	body, err := planfs.Read(dir, slug)
+func readPlan(ctx context.Context, dir, slug string) (string, error) {
+	doc, err := resource.Default().Read(ctx, "plan://"+slug, resource.ReadOptions{})
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
 			return "", fmt.Errorf("plan file %s does not exist; write it with Write before submitting", planfs.Path(dir, slug))
 		}
 		return "", fmt.Errorf("read plan file %s: %w", planfs.Path(dir, slug), err)
 	}
-	body = strings.TrimSpace(body)
+	body := strings.TrimSpace(doc.Text)
 	if body == "" {
 		return "", fmt.Errorf("plan must not be empty")
 	}
@@ -212,7 +213,7 @@ func (t *SubmitPlanTool) ExecuteWithResponse(ctx context.Context, params map[str
 	if dir == "" || err != nil {
 		return toolresult.NewErrorResult(tool.ToolSubmitPlan, "plan file not found: SubmitPlan needs a valid slug and a session plan directory")
 	}
-	body, err := readPlan(dir, slug)
+	body, err := readPlan(ctx, dir, slug)
 	if err != nil {
 		return toolresult.NewErrorResult(tool.ToolSubmitPlan, err.Error())
 	}

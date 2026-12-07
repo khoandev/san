@@ -32,6 +32,9 @@ type webFetchTransport struct {
 	proxied *http.Transport
 }
 
+// fetchTransport returns the proxy-aware transport one fetch uses.
+func fetchTransport() *webFetchTransport { return newWebFetchTransport() }
+
 func newWebFetchTransport() *webFetchTransport {
 	return &webFetchTransport{
 		direct: &http.Transport{DialContext: publicDialer.DialContext},

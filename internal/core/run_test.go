@@ -443,7 +443,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 // back as it went in.
 func TestToolParallelEligibility(t *testing.T) {
 	tools := []Tool{
-		namedTool("Read"), namedTool("WebFetch"), namedTool("WebSearch"), namedTool("LSP"),
+		namedTool("Read"), namedTool("WebSearch"), namedTool("LSP"),
 		namedTool("Agent"), namedTool("SendMessage"),
 		namedTool("Edit"), namedTool("Bash"), namedTool("Write"),
 	}
@@ -460,7 +460,7 @@ func TestToolParallelEligibility(t *testing.T) {
 		unmarked[t.Schema().Name] = plain
 	}
 
-	for _, name := range []string{"Read", "WebFetch", "WebSearch", "LSP", "Agent", "SendMessage"} {
+	for _, name := range []string{"Read", "WebSearch", "LSP", "Agent", "SendMessage"} {
 		if !unmarked[name] {
 			t.Errorf("%s was marked sequential; want parallel eligible", name)
 		}

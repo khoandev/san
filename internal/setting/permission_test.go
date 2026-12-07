@@ -1040,7 +1040,7 @@ func TestSafeToolAllowlist(t *testing.T) {
 	// All safe tools, including read-only ones. The canonical allowlist lives
 	// in perm.IsSafeTool (tool/perm); this asserts the gate honors it.
 	allSafeTools := []string{
-		"Read", "WebFetch", "WebSearch", "LSP",
+		"Read", "WebSearch", "LSP",
 		"TaskCreate", "TaskGet", "TaskUpdate",
 		"AskUserQuestion",
 	}
@@ -1203,7 +1203,7 @@ func TestReadOnlyMode_BlocksWriteTools(t *testing.T) {
 // fail-open and a deny rule is how to fence one.
 func TestReadOnlyMode_AllowsReadTools(t *testing.T) {
 	for _, name := range []string{
-		"Read", "WebFetch", "WebSearch", "LSP", "AskUserQuestion", "SubmitPlan", "TaskCreate",
+		"Read", "WebSearch", "LSP", "AskUserQuestion", "SubmitPlan", "TaskCreate",
 		"mcp__codegraph__codegraph_explore", "mcp__grep__searchGitHub",
 	} {
 		if got := ModeDefault(name, ModeReadOnly); got.Behavior != perm.Permit {

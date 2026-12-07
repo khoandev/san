@@ -240,7 +240,7 @@ func TestConfig_DisabledTools_HiddenFromModel(t *testing.T) {
 		return result
 	}
 
-	allTools := []string{"Read", "Edit", "Glob", "Bash", "WebSearch", "WebFetch"}
+	allTools := []string{"Read", "Edit", "Glob", "Bash", "WebSearch", "Agent"}
 	filtered := filterFn(allTools, settings.DisabledTools)
 
 	// WebSearch and Bash should be absent
@@ -253,7 +253,7 @@ func TestConfig_DisabledTools_HiddenFromModel(t *testing.T) {
 		}
 	}
 
-	// Read, Edit, Glob, WebFetch should still be present
+	// Read, Edit, and Glob should still be present
 	foundRead, foundEdit := false, false
 	for _, name := range filtered {
 		if name == "Read" {

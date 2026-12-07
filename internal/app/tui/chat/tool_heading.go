@@ -12,6 +12,11 @@ import (
 	"github.com/genai-io/san/internal/tool/toolresult"
 )
 
+// legacyWebFetch is the retired WebFetch tool's name. Historical transcripts
+// still render it, and a Read of an http(s) target keeps its old permission
+// rules; new calls reach the web through Read.
+const legacyWebFetch = "WebFetch"
+
 // settledToolHeading folds compact results into their call header. Judged and
 // expanded calls retain the separate result so the evidence stays in order.
 func settledToolHeading(tc core.ToolCall, data ToolResultData, width int) (row string, ok bool) {
@@ -42,7 +47,7 @@ func settledToolHeading(tc core.ToolCall, data ToolResultData, width int) (row s
 		return renderCompactToolHeading(label, detail, width), true
 	case tool.ToolWebSearch:
 		summary = webSearchSummary(data.Content)
-	case tool.ToolWebFetch:
+	case legacyWebFetch:
 		summary = formatToolResultSize(tc.Name, withoutRecall(data.Content))
 	case tool.ToolSkill:
 		summary = skillLoadStatus(data.Content)
@@ -114,7 +119,7 @@ func diagnosticLine(line string) string {
 // shows its full input instead.
 func hasCompactReceipt(name string) bool {
 	switch name {
-	case tool.ToolWebSearch, tool.ToolWebFetch, tool.ToolSkill:
+	case tool.ToolWebSearch, legacyWebFetch, tool.ToolSkill:
 		return true
 	}
 	return false
@@ -130,13 +135,19 @@ func skillLoadStatus(content string) string {
 
 func compactToolLabel(tc core.ToolCall) string {
 	if args := extractToolArgs(tc.Input); args != "" {
-		if tc.Name == tool.ToolWebFetch {
+		if tc.Name == legacyWebFetch || tc.Name == tool.ToolRead && hasURLScheme(args) {
 			args = strings.TrimPrefix(strings.TrimPrefix(args, "https://"), "http://")
 		}
 		args = strings.NewReplacer("\n", "␊", "\r", "␍", "\t", "␉").Replace(xansi.Strip(args))
 		return widgets.ToolDisplayName(tc.Name) + " " + args
 	}
 	return widgets.ToolDisplayName(tc.Name)
+}
+
+// hasURLScheme reports whether a Read target is an http(s) URL rather than a
+// path, so the label drops the scheme the way WebFetch's always did.
+func hasURLScheme(raw string) bool {
+	return strings.HasPrefix(raw, "https://") || strings.HasPrefix(raw, "http://")
 }
 
 func renderCompactToolHeading(label, detail string, width int) string {

@@ -128,7 +128,7 @@ func (m *model) planModeReminder() string {
 const planContract = "Plan mode is on: read-only research that ends with a plan file and SubmitPlan.\n\n" +
 	"## Ground rules\n\n" +
 	"- The working tree and the system are read-only: never create, edit, delete, or rename a working-tree file, and never run a state-changing command. Read, Grep, Glob, and inspection commands (`ls`, `cat`, `rg`, `git status`, `git log`, `git diff`) are allowed.\n" +
-	"- The only writable location is the session plans directory `%s`. The canonical plan is `<plans dir>/<slug>-plan.md`; `plan.md` is the default alias. Write it with Write or Edit. Never delete or rename a plan file.\n" +
+	"- The only writable location is the session plans directory `%s`. The canonical plan is `<plans dir>/<slug>-plan.md`, also readable and writable as `plan://<slug>`; `plan.md` is the default alias. Write it with Write or Edit. Never delete or rename a plan file.\n" +
 	"- Submit with SubmitPlan and the slug; the slug must match the file name. Never ask for approval in prose or through AskUserQuestion.\n\n" +
 	"## Ground every claim\n\n" +
 	"- Discoverable facts — paths, symbols, signatures, behavior, config — come from Read, Grep, Glob, or read-only shell commands, read this session. Mark anything left unconfirmed as `unverified — confirm first`; never state a guess as settled.\n" +

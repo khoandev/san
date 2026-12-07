@@ -44,8 +44,10 @@ func (p *Pruner) Apply(msgs []core.Message, budget int) []core.Message
 ## Internals
 
 - Duplicate detection pairs each tool result with its call, keeps only
-  idempotent calls (`Read`, `WebFetch`, `WebSearch`, read-only shell calls, and
+  idempotent calls (`Read`, `WebSearch`, read-only shell calls, and
   all-read-only macros), and canonicalizes JSON arguments before comparison.
+  `WebFetch` stays on the idempotent list so historical transcripts replay; the
+  tool itself is retired.
   The latest occurrence always survives. A shell signature ignores `description`
   and `timeout_ms`, and a fish command stays read-only when it only adds pipes
   or quoting.

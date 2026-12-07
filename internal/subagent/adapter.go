@@ -92,6 +92,17 @@ func (a *ExecutorAdapter) AgentConfig(name string) (tool.AgentConfigInfo, bool) 
 	return info, ok
 }
 
+// LookupInfo returns the discovery projection for an enabled agent. Unknown
+// and disabled definitions both report false so agent:// never exposes a
+// definition the Agent tool would refuse.
+func (r *Registry) LookupInfo(name string) (tool.AgentConfigInfo, bool) {
+	config, exists, enabled := r.LookupAgent(name)
+	if !exists || !enabled {
+		return tool.AgentConfigInfo{}, false
+	}
+	return ToAgentConfigInfo(config), true
+}
+
 // ToAgentConfigInfo projects an agent definition into the display info shared by
 // the Agent tool and the TUI agent selector.
 func ToAgentConfigInfo(c *AgentConfig) tool.AgentConfigInfo {

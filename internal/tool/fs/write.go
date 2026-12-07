@@ -3,11 +3,10 @@ package fs
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strconv"
 	"time"
 
-	"github.com/genai-io/san/internal/infra/atomicfile"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -17,7 +16,9 @@ const (
 	IconWrite = "📝"
 )
 
-// WriteTool writes content to files
+// WriteTool writes content to a writable resource: a plain path, file://, or
+// plan://<slug>. The freshness gate and the diff stay here; the bytes are
+// written by the scheme's handler.
 type WriteTool struct{}
 
 func (t *WriteTool) Name() string        { return "Write" }
@@ -29,10 +30,24 @@ func (t *WriteTool) RequiresPermission() bool {
 	return true
 }
 
+// resolveWriteTarget resolves the model's file_path through the router. A
+// scheme that cannot name a backing file is not writable.
+func resolveWriteTarget(ctx context.Context, params map[string]any) (raw, path string, err error) {
+	raw, err = tool.RequireString(params, "file_path")
+	if err != nil {
+		return "", "", err
+	}
+	path, ok := resource.Default().Locate(ctx, raw)
+	if !ok {
+		return "", "", &tool.ToolError{Message: raw + " is not a writable resource"}
+	}
+	return raw, path, nil
+}
+
 // PreparePermission prepares a permission request with diff information
 func (t *WriteTool) PreparePermission(ctx context.Context, params map[string]any, cwd string) (*perm.PermissionRequest, error) {
-	// Get parameters
-	filePath, err := tool.RequireString(params, "file_path")
+	ctx = resource.WithCWD(ctx, cwd)
+	_, filePath, err := resolveWriteTarget(ctx, params)
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +55,6 @@ func (t *WriteTool) PreparePermission(ctx context.Context, params map[string]any
 	content, ok := params["content"].(string)
 	if !ok {
 		return nil, &tool.ToolError{Message: "content is required"}
-	}
-
-	// Resolve relative path
-	if !filepath.IsAbs(filePath) {
-		filePath = filepath.Join(cwd, filePath)
 	}
 
 	// Check if file exists
@@ -87,22 +97,18 @@ func (t *WriteTool) PreparePermission(ctx context.Context, params map[string]any
 	}, nil
 }
 
-// ExecuteApproved performs the file write after user approval
+// ExecuteApproved performs the resource write after user approval
 func (t *WriteTool) ExecuteApproved(ctx context.Context, params map[string]any, cwd string) toolresult.ToolResult {
 	start := time.Now()
 
-	// Get parameters — validate file_path even after approval, since params
-	// could differ from what PreparePermission validated.
-	filePath, err := tool.RequireString(params, "file_path")
+	// Validate file_path even after approval, since params could differ from
+	// what PreparePermission validated.
+	ctx = resource.WithCWD(ctx, cwd)
+	raw, filePath, err := resolveWriteTarget(ctx, params)
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
 	content, _ := params["content"].(string)
-
-	// Resolve relative path
-	if !filepath.IsAbs(filePath) {
-		filePath = filepath.Join(cwd, filePath)
-	}
 
 	// Check if file exists (for status message)
 	_, statErr := os.Stat(filePath)
@@ -122,9 +128,8 @@ func (t *WriteTool) ExecuteApproved(ctx context.Context, params map[string]any, 
 		oldContent = string(old)
 	}
 
-	// A new file gets 0644 less the umask; an existing one keeps its mode.
-	if err := atomicfile.WriteFile(filePath, []byte(content), 0o644); err != nil {
-		return toolresult.NewErrorResult(t.Name(), "failed to write file: "+err.Error())
+	if _, err := resource.Default().Write(ctx, raw, content); err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
 	RecordFileWritten(filePath, ctx)
 

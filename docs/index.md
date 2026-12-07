@@ -8,7 +8,7 @@ New to San? Follow [Getting started](guides/getting-started.md) to install it an
 | See a feature in use | [Feature stories in English and Chinese](blogs/index.md) |
 | Plan a change before building | [Plan mode](features/plan-mode.md) |
 | Configure or extend San | [Guides](guides/index.md), including [configuration](guides/configuration.md) and [slash commands](guides/slash-commands.md) |
-| Understand how San works | [Concepts](concepts/index.md), including [context management](concepts/context-management.md) and [permissions](concepts/permission-model.md) |
+| Understand how San works | [Concepts](concepts/index.md), including [context management](concepts/context-management.md), [permissions](concepts/permission-model.md), and [resources](concepts/resources.md) |
 | Find the implementation | [Package map](packages/package-map.md) and [package documentation](packages/index.md) |
 | Build, test, or release | [Development setup](operations/development.md) and [operations](operations/index.md) |
 

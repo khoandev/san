@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool/fs/sloppy"
 )
 
@@ -13,7 +14,7 @@ func PermissionPaths(name string, args map[string]any, cwd string) map[string]an
 	switch name {
 	case "Read", "Write":
 		path, _ := args["file_path"].(string)
-		if path == "" || filepath.IsAbs(path) || cwd == "" {
+		if path == "" || filepath.IsAbs(path) || cwd == "" || resource.Parse(path).Scheme != resource.FileScheme {
 			return args
 		}
 		resolved := maps.Clone(args)
@@ -31,7 +32,7 @@ func PermissionPaths(name string, args map[string]any, cwd string) map[string]an
 		changed := false
 		for i, path := range paths {
 			resolved[i] = path
-			if !filepath.IsAbs(path) {
+			if !filepath.IsAbs(path) && resource.Parse(path).Scheme == resource.FileScheme {
 				resolved[i] = filepath.Join(cwd, path)
 				changed = true
 			}

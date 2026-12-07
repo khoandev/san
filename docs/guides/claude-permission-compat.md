@@ -74,7 +74,8 @@ Spacing matters: `Bash(ls *)` matches `ls -la` but NOT `lsof`. Use `Bash(ls*)` t
 
 **Other tools**:
 
-- `WebFetch(domain:example.com)` — domain-scoped fetch
+- `WebFetch(domain:example.com)` — domain-scoped web read; the rule also matches
+  `Read` of an `http(s)` URL now that Read owns HTTP
 - `MCP(mcp__puppeteer)` — MCP server tools
 - `Agent(Explore)` — specific agent name
 
@@ -165,7 +166,7 @@ allow_tools:
   - Bash(git diff*)
   - Bash(git log*)
   - Bash(git show*)
-  - WebFetch
+  - Read
 deny_tools:
   - Agent
   - Write

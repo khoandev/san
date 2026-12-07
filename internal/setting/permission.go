@@ -9,6 +9,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/planfs"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/perm"
 )
@@ -77,7 +78,86 @@ func matchAnyForm(toolName string, args map[string]any, patterns []string) strin
 			}
 		}
 	}
+	// Rules written for the retired WebFetch keep matching now that Read owns
+	// HTTP: the URL is the same call under a new tool name.
+	for _, legacy := range legacyForms(toolName, args) {
+		rule := BuildRule(legacy.name, legacy.args)
+		for _, pattern := range patterns {
+			if MatchesToolPattern(legacy.name, legacy.args, rule, pattern) {
+				return pattern
+			}
+		}
+	}
 	return ""
+}
+
+// legacyForm is one call under a retired tool name.
+type legacyForm struct {
+	name string
+	args map[string]any
+}
+
+// legacyForms maps a Read of an http(s) URL to the WebFetch call it replaced.
+// Stored deny, ask, and allow rules name WebFetch(domain:host), so a rule
+// crosses the rename unchanged.
+func legacyForms(toolName string, args map[string]any) []legacyForm {
+	if toolName != "Read" {
+		return nil
+	}
+	raw, ok := args["file_path"].(string)
+	if !ok || raw == "" {
+		return nil
+	}
+	switch resource.Parse(raw).Scheme {
+	case "http", "https":
+		return []legacyForm{{name: "WebFetch", args: map[string]any{"url": raw}}}
+	}
+	return nil
+}
+
+// schemeAccess reports the per-scheme authorization a call needs. Read and
+// Write name one resource; Edit names every payload target and takes the write
+// policy of the first non-file scheme. Plain file paths carry no scheme policy.
+func schemeAccess(toolName string, args map[string]any) (resource.Access, string) {
+	if toolName == "Edit" {
+		for _, raw := range sloppy.TargetPaths(editPayloadString(args)) {
+			t := resource.Parse(raw)
+			if t.Scheme == resource.FileScheme {
+				continue
+			}
+			return resource.Default().Policy(t.Scheme).Write, t.Scheme
+		}
+		return resource.AccessAllow, ""
+	}
+	if toolName != "Read" && toolName != "Write" {
+		return resource.AccessAllow, ""
+	}
+	raw, ok := args["file_path"].(string)
+	if !ok || raw == "" {
+		return resource.AccessAllow, ""
+	}
+	t := resource.Parse(raw)
+	if t.Scheme == resource.FileScheme {
+		return resource.AccessAllow, ""
+	}
+	policy := resource.Default().Policy(t.Scheme)
+	access := policy.Read
+	if toolName == "Write" {
+		access = policy.Write
+	}
+	return access, t.Scheme
+}
+
+// schemeOperation names the operation for a scheme refusal.
+func schemeOperation(toolName string) string {
+	switch toolName {
+	case "Write":
+		return "writable"
+	case "Edit":
+		return "editable"
+	default:
+		return "readable"
+	}
 }
 
 // editPathsKey carries the resolved target list of an Edit payload through the
@@ -115,6 +195,11 @@ func pathForms(toolName string, args map[string]any) []map[string]any {
 	}
 	for _, raw := range paths {
 		add(raw)
+		// A scheme target is matched as written: cleaning a URL would rewrite
+		// its request, and a scheme path is not an OS path.
+		if resource.Parse(raw).Scheme != resource.FileScheme {
+			continue
+		}
 		add(filepath.Clean(raw))
 		if filepath.IsAbs(raw) {
 			add(resolvePath(raw))
@@ -243,7 +328,10 @@ func shellCommandForms(toolName string, args map[string]any) []map[string]any {
 // cleanPathArgs normalizes the file path before matching an allow rule.
 func cleanPathArgs(toolName string, args map[string]any) map[string]any {
 	path := ruleFilePath(toolName, args)
-	if path != "" && filepath.Clean(path) != path && args["file_path"] != nil {
+	if path == "" || resource.Parse(path).Scheme != resource.FileScheme {
+		return args
+	}
+	if filepath.Clean(path) != path && args["file_path"] != nil {
 		args = maps.Clone(args)
 		args["file_path"] = filepath.Clean(path)
 	}
@@ -263,6 +351,15 @@ func (s *Data) HasPermissionToUseTool(toolName string, args map[string]any, sess
 	// ── Step 1: Deny rules ──
 	if pattern := s.DenyRule(toolName, args); pattern != "" {
 		return decide(perm.Reject, "config", "deny rule: "+pattern)
+	}
+
+	// ── Step 1b: Scheme policy ──
+	// A handler can refuse or gate its scheme outright. Deny holds before any
+	// mode or rule can grant access; a prompt waits until grants and allow
+	// rules have had their say (step 7b).
+	scheme, schemeName := schemeAccess(toolName, args)
+	if scheme == resource.AccessDeny {
+		return decide(perm.Reject, "config", "scheme: "+schemeName+":// is not "+schemeOperation(toolName))
 	}
 
 	// ── Step 2: Circuit breaker ──
@@ -309,6 +406,13 @@ func (s *Data) HasPermissionToUseTool(toolName string, args map[string]any, sess
 		return decide(perm.Permit, "config", "allow rule: "+pattern)
 	}
 
+	// ── Step 7b: Scheme prompt ──
+	// A scheme that needs confirmation still yields to a session grant or an
+	// allow rule, but not to the mode default.
+	if scheme == resource.AccessPrompt {
+		return coerceAsk(decide(perm.Prompt, "config", "scheme: "+schemeName+":// requires confirmation"), session)
+	}
+
 	// ── Step 8/9: Mode default + headless coercion ──
 	return coerceAsk(modeDefaultDecision(toolName, args, session), session)
 }
@@ -323,6 +427,10 @@ func (s *Data) confirmationPromptReason(toolName string, args map[string]any, se
 	if session != nil && len(session.WorkingDirectories) > 0 {
 		if toolName == "Edit" || toolName == "Write" {
 			for _, path := range ruleFilePaths(toolName, args) {
+				path = planPath(session.PlansDir, path)
+				if planfs.Contains(session.PlansDir, path) {
+					continue // session-owned plan files need no directory grant
+				}
 				if !isInWorkingDirectory(path, session.WorkingDirectories) {
 					return "outside working directory", false
 				}
@@ -408,7 +516,7 @@ func modeDefaultDecision(toolName string, args map[string]any, session *SessionP
 		if paths := ruleFilePaths(toolName, args); len(paths) > 0 {
 			inside := true
 			for _, path := range paths {
-				if !planfs.Contains(session.PlansDir, path) {
+				if !planfs.Contains(session.PlansDir, planPath(session.PlansDir, path)) {
 					inside = false
 					break
 				}
@@ -419,6 +527,20 @@ func modeDefaultDecision(toolName string, args map[string]any, session *SessionP
 		}
 	}
 	return ModeDefaultForCall(toolName, args, mode)
+}
+
+// planPath resolves a plan://<slug> target to its backing file, so permission
+// checks see the same path the write resolves. Other targets pass through.
+func planPath(dir, path string) string {
+	slug, ok := strings.CutPrefix(path, "plan://")
+	if !ok || dir == "" {
+		return path
+	}
+	s, err := planfs.Slug(slug)
+	if err != nil {
+		return path
+	}
+	return planfs.Path(dir, s)
 }
 
 func coerceAsk(decision PermissionDecision, session *SessionPermissions) PermissionDecision {
@@ -452,6 +574,11 @@ func (s *Data) CanApproveByHook(toolName string, args map[string]any, session *S
 		return false
 	}
 	if reason, _ := s.confirmationPromptReason(toolName, args, session); reason != "" {
+		return false
+	}
+	// A scheme-level prompt or deny is the handler's own policy; a hook cannot
+	// vouch for either.
+	if access, _ := schemeAccess(toolName, args); access != resource.AccessAllow {
 		return false
 	}
 	return matchAnyForm(toolName, args, s.Permissions.Ask) == ""
@@ -788,6 +915,14 @@ func MatchAllowList(toolName string, args map[string]any, patterns []string) (st
 		for _, pattern := range patterns {
 			if MatchesToolPattern(toolName, args, rule, pattern) {
 				return pattern, true
+			}
+		}
+		for _, legacy := range legacyForms(toolName, args) {
+			rule := BuildRule(legacy.name, legacy.args)
+			for _, pattern := range patterns {
+				if MatchesToolPattern(legacy.name, legacy.args, rule, pattern) {
+					return pattern, true
+				}
 			}
 		}
 		return "", false

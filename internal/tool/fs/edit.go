@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/genai-io/san/internal/infra/atomicfile"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/fs/sloppyedit"
@@ -35,9 +36,11 @@ const maxEditWorkers = 8
 // read. Each file is read, matched, and written once per call.
 type EditTool struct{}
 
-func (t *EditTool) Name() string        { return "Edit" }
-func (t *EditTool) Description() string { return "Edit files with an anchored sloppy patch" }
-func (t *EditTool) Icon() string        { return IconEdit }
+func (t *EditTool) Name() string { return "Edit" }
+func (t *EditTool) Description() string {
+	return "Edit files or writable resources with an anchored sloppy patch"
+}
+func (t *EditTool) Icon() string { return IconEdit }
 
 func (t *EditTool) RequiresPermission() bool { return true }
 
@@ -181,21 +184,25 @@ func parseEditSections(payload string) ([]sloppy.Section, error) {
 // run in parallel across files; errors are reported in payload order so a
 // retry always sees the same first failure.
 func planEdit(ctx context.Context, sections []sloppy.Section, cwd string) ([]*editTarget, error) {
+	ctx = resource.WithCWD(ctx, cwd)
 	targets := make([]*editTarget, 0, len(sections))
 	seen := make(map[string]string, len(sections))
 	for _, section := range sections {
-		path := resolveEditPath(section.Path, cwd)
+		path, display, err := resolveEditTarget(ctx, section.Path, cwd)
+		if err != nil {
+			return nil, err
+		}
 		key := filepath.Clean(path)
 		if previous, exists := seen[key]; exists {
 			return nil, &tool.ToolError{Message: fmt.Sprintf(
 				"%s is targeted twice (%q and %q); put every operation for a file under one *** SM:EDIT header",
-				path, previous, section.Path)}
+				display, previous, section.Path)}
 		}
 		seen[key] = section.Path
 		targets = append(targets, &editTarget{
 			section: section,
 			path:    path,
-			display: displayPath(path, cwd),
+			display: display,
 		})
 	}
 
@@ -416,6 +423,35 @@ func hookResponse(payload string, targets []*editTarget) map[string]any {
 		"structuredPatch": []any{},
 		"userModified":    false,
 	}
+}
+
+// resolveEditTarget resolves a payload target. Plain paths and file:// keep
+// their old joining behavior; another scheme must name a backing file through
+// a writable handler. display is the submitted spelling for a scheme target
+// and the cwd-relative path for a file.
+func resolveEditTarget(ctx context.Context, raw, cwd string) (path, display string, err error) {
+	t := resource.Parse(raw)
+	if t.Scheme == resource.FileScheme {
+		path = resolveEditPath(t.Path, cwd)
+		return path, displayPath(path, cwd), nil
+	}
+	notEditable := &tool.ToolError{Message: raw + " is not an editable resource"}
+	router := resource.Default()
+	handler, ok := router.Handler(t.Scheme)
+	if !ok {
+		return "", "", notEditable
+	}
+	if _, ok := handler.(resource.Writer); !ok {
+		return "", "", notEditable
+	}
+	if router.Policy(t.Scheme).Write == resource.AccessDeny {
+		return "", "", notEditable
+	}
+	path, ok = router.Locate(ctx, raw)
+	if !ok || path == "" {
+		return "", "", notEditable
+	}
+	return path, raw, nil
 }
 
 func resolveEditPath(filePath, cwd string) string {

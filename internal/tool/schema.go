@@ -8,7 +8,6 @@ import (
 // Tool name constants used in runtime comparisons across the codebase.
 const (
 	ToolRead      = "Read"
-	ToolWebFetch  = "WebFetch"
 	ToolWebSearch = "WebSearch"
 	ToolEdit      = "Edit"
 	ToolWrite     = "Write"
@@ -69,7 +68,7 @@ type SchemaOptions struct {
 // the reverse: a registered tool must not be missing from this order. Bash,
 // Fish, and PowerShell share a slot; whichever the platform lacks is skipped.
 var builtinToolOrder = []string{
-	ToolRead, ToolWebFetch, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolFish, ToolPowerShell, ToolAskUserQuestion,
+	ToolRead, ToolWebSearch, ToolEdit, ToolWrite, ToolBash, ToolFish, ToolPowerShell, ToolAskUserQuestion,
 	ToolSubmitPlan,
 	ToolSkill,
 	ToolAgent, ToolAgentStop, ToolSendMessage,

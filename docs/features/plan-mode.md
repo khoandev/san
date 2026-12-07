@@ -11,8 +11,9 @@ While plan mode is on:
 - The working tree and the system are read-only. Writing tools are denied and
   state-changing shell commands fail the read-only classifier.
 - The only writable location is the session's plans directory. The canonical
-  plan is `<plans dir>/<slug>-plan.md`; `plan.md` is the default alias. A plan
-  file is never deleted or renamed.
+  plan is `<plans dir>/<slug>-plan.md`, also readable and writable as
+  `plan://<slug>`; `plan.md` is the default alias. A plan file is never deleted
+  or renamed.
 - The model writes the plan with `Write` or `Edit`, then calls
   `SubmitPlan` with the slug. The slug must match the file name. There is no
   inline plan: a submission without a plan file fails.

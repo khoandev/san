@@ -2,16 +2,15 @@ package fs
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"fmt"
 	"io"
-	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
 )
@@ -32,7 +31,10 @@ const (
 	lineTruncationMarker = "… [line truncated]"
 )
 
-// ReadTool reads file contents
+// ReadTool reads a resource: a plain file path, file://, or any registered
+// scheme such as https:// or plan://. The file paging rules live in the file
+// handler; this tool only adapts the document to the transcript and hook
+// contracts.
 type ReadTool struct{}
 
 func (t *ReadTool) Name() string        { return "Read" }
@@ -42,179 +44,161 @@ func (t *ReadTool) Icon() string        { return toolresult.IconRead }
 func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd string) toolresult.ToolResult {
 	start := time.Now()
 
-	filePath, err := tool.RequireString(params, "file_path")
+	raw, err := tool.RequireString(params, "file_path")
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
-	}
-
-	// Resolve relative path
-	if !filepath.IsAbs(filePath) {
-		filePath = filepath.Join(cwd, filePath)
 	}
 
 	offset := tool.GetInt(params, "offset", 0)
 	limit := tool.GetInt(params, "limit", maxReadLines)
 
-	// Get file info
-	info, err := os.Stat(filePath)
+	ctx = resource.WithCWD(ctx, cwd)
+	doc, err := resource.Default().Read(ctx, raw, resource.ReadOptions{Offset: offset, Limit: limit})
 	if err != nil {
-		if os.IsNotExist(err) {
-			return toolresult.NewErrorResult(t.Name(), "file not found: "+filePath)
-		}
-		return toolresult.NewErrorResult(t.Name(), "failed to stat file: "+err.Error())
+		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
 
-	if info.IsDir() {
-		return toolresult.NewErrorResult(t.Name(), "path is a directory: "+filePath)
-	}
-	// Opening a FIFO or device can block forever.
-	if !info.Mode().IsRegular() {
-		return toolresult.NewErrorResult(t.Name(), "not a regular file: "+filePath)
+	// Any handler-backed file participating in the read-before-write contract
+	// feeds FileViews, so an Edit or a Write after Read sees a current view.
+	if doc.Observed && doc.FilePath != "" {
+		recordFileObserved(doc.FilePath, ctx)
 	}
 
-	// Open file
-	file, err := os.Open(filePath)
-	if err != nil {
-		return toolresult.NewErrorResult(t.Name(), "failed to open file: "+err.Error())
-	}
-	defer file.Close()
+	// A virtual scheme returns text, not lines. Apply the same window, line
+	// and byte caps the file reader uses so offset/limit work for every scheme.
+	paginateText(doc, offset, limit)
 
-	// Check for binary file by reading first 512 bytes
-	header := make([]byte, 512)
-	n, _ := file.Read(header)
-	if n > 0 {
-		if bytes.IndexByte(header[:n], 0) >= 0 {
-			recordFileRead(filePath, info, ctx)
-			binaryNote := "Binary file detected: " + filePath
-			if isImagePath(filePath) {
-				// Tool results are text-only for now, so be honest about the
-				// gap instead of a bare "binary" that reads like failure.
-				binaryNote = fmt.Sprintf("image file: %s (%s). Read cannot display images yet — ask the user to attach the image to a message instead", filePath, toolresult.FormatSize(info.Size()))
+	lines := make([]toolresult.ContentLine, len(doc.Lines))
+	for i, line := range doc.Lines {
+		lines[i] = toolresult.ContentLine{LineNo: line.Number, Text: line.Text, Type: toolresult.LineNormal}
+	}
+
+	output := doc.Note
+	if doc.Lines == nil {
+		output = doc.Text
+		if doc.Note != "" {
+			if output != "" && !strings.HasSuffix(output, "\n") {
+				output += "\n"
 			}
-			return toolresult.ToolResult{
-				Success: true,
-				Output:  binaryNote,
-				Metadata: toolresult.ResultMetadata{
-					Title:    t.Name(),
-					Icon:     t.Icon(),
-					Subtitle: filePath + " (binary)",
-					Size:     info.Size(),
-				},
-			}
+			output += doc.Note
 		}
 	}
-	// Reset file position to beginning
-	if _, err := file.Seek(0, 0); err != nil {
-		return toolresult.NewErrorResult(t.Name(), "failed to seek file: "+err.Error())
-	}
 
-	// Read lines without a length limit: a line longer than any buffer (a
-	// minified bundle) is cut to maxLineLen, never an error for the whole file.
-	var lines []toolresult.ContentLine
-	reader := bufio.NewReader(file)
-	lineNo := 0
-	readCount := 0
-	emittedBytes := 0
-	truncated := false
-
-	for {
-		text, cut, err := readCappedLine(reader, maxLineLen*utf8.UTFMax)
-		if err == io.EOF {
-			break
-		}
-		if err != nil {
-			return toolresult.NewErrorResult(t.Name(), "error reading file: "+err.Error())
-		}
-		lineNo++
-
-		// Skip lines before offset
-		if offset > 0 && lineNo < offset {
-			continue
-		}
-
-		// Check limit
-		if readCount >= limit || emittedBytes >= maxReadBytes {
-			truncated = true
-			break
-		}
-
-		// Truncate long lines (rune-aware to avoid splitting multi-byte characters)
-		if cut || utf8.RuneCountInString(text) > maxLineLen {
-			runes := []rune(text)
-			text = string(runes[:min(len(runes), maxLineLen)]) + lineTruncationMarker
-		}
-
-		lines = append(lines, toolresult.ContentLine{
-			LineNo: lineNo,
-			Text:   text,
-			Type:   toolresult.LineNormal,
-		})
-		readCount++
-		emittedBytes += len(text) + 8 // content plus the line-number prefix
-	}
-
-	recordFileRead(filePath, info, ctx)
-
-	duration := time.Since(start)
-
-	// resultNote makes states the line dump alone can't convey visible to
-	// the model: an empty result would render as nothing, and a truncated
-	// read must say where to continue.
-	resultNote := ""
-	switch {
-	case len(lines) == 0 && lineNo > 0:
-		unit := "lines"
-		if lineNo == 1 {
-			unit = "line"
-		}
-		resultNote = fmt.Sprintf("no lines at offset %d: %s has %d %s", offset, filePath, lineNo, unit)
-	case len(lines) == 0:
-		resultNote = "file exists but is empty: " + filePath
-	case truncated:
-		lastLine := lines[len(lines)-1].LineNo
-		resultNote = fmt.Sprintf("(output truncated at line %d; continue with offset=%d)", lastLine, lastLine+1)
-	}
-
-	// Build content string for hook response
-	var hookBuf strings.Builder
-	for _, l := range lines {
-		hookBuf.WriteString(l.Text)
-		hookBuf.WriteByte('\n')
-	}
-	contentForHook := hookBuf.String()
-
-	startLine := 1
-	if offset > 0 {
-		startLine = offset
-	}
-
-	// Build result
 	result := toolresult.ToolResult{
 		Success: true,
-		Output:  resultNote,
+		Output:  output,
 		Lines:   lines,
-		HookResponse: map[string]any{
+		Metadata: toolresult.ResultMetadata{
+			Title:      t.Name(),
+			Icon:       t.Icon(),
+			Subtitle:   doc.Path,
+			Size:       doc.Size,
+			LineCount:  len(lines),
+			Duration:   time.Since(start),
+			Truncated:  doc.Truncated,
+			StatusCode: doc.StatusCode,
+		},
+	}
+
+	// A URL or an internal namespace has no backing file the hook contract can
+	// name, so only an observed file emits the file payload. A URL read must
+	// not touch the file cache.
+	if doc.FilePath != "" && doc.Observed {
+		startLine := 1
+		if offset > 0 {
+			startLine = offset
+		}
+		// A short text document keeps its Text; its lines are never split.
+		content := hookContent(doc.Lines)
+		if doc.Lines == nil {
+			content = doc.Text
+		}
+		result.HookResponse = map[string]any{
 			"type": "text",
 			"file": map[string]any{
-				"filePath":   filePath,
-				"content":    contentForHook,
-				"numLines":   len(lines),
+				"filePath":   doc.FilePath,
+				"content":    content,
+				"numLines":   len(doc.Lines),
 				"startLine":  startLine,
-				"totalLines": lineNo,
+				"totalLines": doc.TotalLines,
 			},
-		},
-		Metadata: toolresult.ResultMetadata{
-			Title:     t.Name(),
-			Icon:      t.Icon(),
-			Subtitle:  filePath,
-			Size:      info.Size(),
-			LineCount: len(lines),
-			Duration:  duration,
-			Truncated: truncated,
-		},
+		}
 	}
 
 	return result
+}
+
+// paginateText applies the file paging rules to a handler document that
+// returned text instead of lines. A short document keeps its Text untouched so
+// its output stays byte-identical; a paged document carries numbered lines,
+// TotalLines, and a continuation note.
+func paginateText(doc *resource.Document, offset, limit int) {
+	if doc.Text == "" {
+		return
+	}
+	if limit <= 0 {
+		limit = maxReadLines
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	raw := splitTextLines(doc.Text)
+	paged := offset > 1 || len(raw) > limit || len(doc.Text) > maxReadBytes
+	if !paged {
+		for _, line := range raw {
+			if utf8.RuneCountInString(line) > maxLineLen {
+				paged = true
+				break
+			}
+		}
+	}
+	if !paged {
+		return
+	}
+
+	start := offset - 1
+	if start < 0 {
+		start = 0
+	}
+	lines := make([]resource.Line, 0, min(limit, len(raw)))
+	emitted := 0
+	truncated := false
+	for i := start; i < len(raw); i++ {
+		if len(lines) >= limit || emitted >= maxReadBytes {
+			truncated = true
+			break
+		}
+		text := raw[i]
+		if utf8.RuneCountInString(text) > maxLineLen {
+			runes := []rune(text)
+			text = string(runes[:maxLineLen]) + lineTruncationMarker
+		}
+		lines = append(lines, resource.Line{Number: i + 1, Text: text})
+		emitted += len(text) + 8 // content plus the line-number prefix
+	}
+
+	doc.Lines = lines
+	doc.TotalLines = len(raw)
+	doc.Truncated = doc.Truncated || truncated
+	switch {
+	case len(lines) == 0 && offset > len(raw):
+		unit := "lines"
+		if len(raw) == 1 {
+			unit = "line"
+		}
+		doc.Note = fmt.Sprintf("no lines at offset %d: document has %d %s", offset, len(raw), unit)
+	case truncated:
+		last := lines[len(lines)-1].Number
+		doc.Note = fmt.Sprintf("(output truncated at line %d; continue with offset=%d)", last, last+1)
+	}
+	doc.Text = ""
+}
+
+// splitTextLines splits handler text into the lines a reader counts: a
+// trailing newline terminates the last line rather than starting an empty one.
+func splitTextLines(text string) []string {
+	text = strings.TrimSuffix(text, "\n")
+	return strings.Split(text, "\n")
 }
 
 // readCappedLine reads one line without its line ending, keeping at most
@@ -253,4 +237,5 @@ func isImagePath(filePath string) bool {
 
 func init() {
 	tool.Register(&ReadTool{})
+	resource.Register(&fileHandler{})
 }

@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/genai-io/san/internal/resource"
 )
 
 func TestPublicDialerBlocksInternalAddresses(t *testing.T) {
@@ -43,17 +45,20 @@ func TestWebFetchEnvironmentProxy(t *testing.T) {
 			{"http://fetch.invalid/redirect", "blocked: request to private/internal address 10.0.0.1", false},
 			{"https://device.local/", "blocked: request to private/internal address device.local", false},
 		} {
-			result := (&WebFetchTool{}).Execute(t.Context(), map[string]any{"url": tc.url}, "")
-			text := result.Output
-			if !tc.success {
-				text = result.Error
+			doc, err := resource.Default().Read(t.Context(), tc.url, resource.ReadOptions{})
+			text := ""
+			if err != nil {
+				text = err.Error()
 			}
-			if result.Success != tc.success || !strings.Contains(text, tc.want) {
-				t.Errorf("fetch %s: got success=%v, text=%q; want success=%v and %q", tc.url, result.Success, text, tc.success, tc.want)
+			if doc != nil {
+				text = doc.Text
+			}
+			if (err == nil) != tc.success || !strings.Contains(text, tc.want) {
+				t.Errorf("fetch %s: got err=%v, text=%q; want success=%v and %q", tc.url, err, text, tc.success, tc.want)
 			}
 		}
 
-		transport := newWebFetchTransport()
+		transport := fetchTransport()
 		defer transport.CloseIdleConnections()
 		direct := errors.New("direct route")
 		transport.direct.DialContext = func(_ context.Context, _, addr string) (net.Conn, error) {

@@ -5,6 +5,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 )
 
@@ -14,20 +15,22 @@ import (
 func (t *ReadTool) Schema() core.ToolSchema {
 	return core.ToolSchema{
 		Name: "Read",
-		Description: fmt.Sprintf(`Reads a file from the local filesystem.
+		Description: fmt.Sprintf(`Reads a file or resource from the local filesystem.
 
 - Prefer relative paths for files inside the session working directory; absolute for targets outside it
 - Reads up to %d lines from the start by default; when you already know which part of a large file you need, read just that part with offset/limit
 - Read output has a line-number and tab prefix; strip it for an Edit FIND body and preserve the rest exactly
 - Lines over %d characters end with “%s” and cannot be copied into an Edit
 - Do not re-read a file to verify your own Edit/Write — a failed change errors, and successful results keep your view current
-- Image files are recognized but cannot be displayed yet; ask the user to attach the image to a message instead`, maxReadLines, maxLineLen, lineTruncationMarker),
+- Image files are recognized but cannot be displayed yet; ask the user to attach the image to a message instead
+- file_path accepts a plain path, file://, or a resource URI:
+%s`, maxReadLines, maxLineLen, lineTruncationMarker, resource.Default().Describe()),
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"file_path": map[string]any{
 					"type":        "string",
-					"description": "Path to the file to read. Relative paths are resolved from the current session working directory.",
+					"description": "Path or resource URI to read. Relative paths are resolved from the current session working directory.",
 				},
 				"offset": map[string]any{
 					"type":        "integer",
@@ -152,13 +155,14 @@ func (t *WriteTool) Schema() core.ToolSchema {
 
 - To overwrite, Read the file first unless successful Write/Edit already observed it this session; re-read after external changes.
 - Use Edit for every existing-file change; reserve Write for new files or wholesale regeneration.
-- Create documentation only when requested or required by the task or repository instructions.`,
+- Create documentation only when requested or required by the task or repository instructions.
+- file_path accepts a plain path, file://, or plan://<slug> for the session plan file; other schemes are read-only.`,
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{
 				"file_path": map[string]any{
 					"type":        "string",
-					"description": "Path to the file to write. Relative paths are resolved from the current session working directory.",
+					"description": "Path or writable resource URI. Relative paths are resolved from the current session working directory.",
 				},
 				"content": map[string]any{
 					"type":        "string",

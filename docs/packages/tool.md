@@ -98,11 +98,11 @@ must not be replaced with a generic approval prompt. This cleanup does
 not change `Agent.run_in_background` or task lifecycle metadata. See
 [task](task.md#shell-jobs-and-services) for service and session ownership rules.
 
-## WebFetch proxy
+## Read URL proxy
 
-`WebFetch` uses `HTTPS_PROXY` for HTTPS URLs, `HTTP_PROXY` for HTTP URLs,
-and `NO_PROXY` for direct connections to matching hosts. Set these in the
-terminal before starting San. For example, if the proxy listens on port 7890
+`Read` of an `http(s)` URL uses `HTTPS_PROXY` for HTTPS URLs, `HTTP_PROXY` for
+HTTP URLs, and `NO_PROXY` for direct connections to matching hosts. Set these in
+the terminal before starting San. For example, if the proxy listens on port 7890
 and is reachable from the terminal at `127.0.0.1`:
 
 ```sh
@@ -126,7 +126,7 @@ proxy that restricts outbound requests to public destinations.
 - Side-effect store — `Execute` may return a token; the consumer calls
   `PopSideEffect(token)` to retrieve a queued action (e.g. a pending
   file write).
-- Subpackages own their tools: `fs/` for filesystem, `web/` for fetch,
+- Subpackages own their tools: `fs/` for filesystem, `web/` for HTTP reads,
   `agent/` for the Agent tool, `task/` for task tools, `skill/` for skill
   invocation, etc.
 

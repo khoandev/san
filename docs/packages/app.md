@@ -178,8 +178,9 @@ and TaskOutput/TaskStop, subject to disabled tools and native permission rules.
   without a form: masked input and out-of-band credential flows are unsupported.
   Never enter secrets in ordinary forms.
 
-Non-text prompts, session listing/resume-without-replay, WebFetch/WebSearch,
-Workflow and ReviewSkill are not offered. The planning tracker tools
+Non-text prompts, session listing/resume-without-replay, HTTP(S) URL reads
+(`Read`)/WebSearch, Workflow and ReviewSkill are not offered. The planning
+tracker tools
 (`TaskCreate`/`TaskGet`/`TaskUpdate`) follow `disabledTools` as in the TUI: each
 session owns its tracker, stored under `~/.cache/san/tasks/<session-id>/`. ACP is not a
 replacement for the TUI.

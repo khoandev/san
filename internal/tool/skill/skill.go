@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/genai-io/san/internal/skill"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/perm"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -45,23 +44,9 @@ func (t *SkillTool) PreparePermission(ctx context.Context, params map[string]any
 
 	args := tool.GetString(params, "args")
 
-	// Find skill in registry
-	if skill.FromContext(ctx) == nil {
-		return nil, fmt.Errorf("skill registry not initialized")
-	}
-
-	sk, ok := skill.FromContext(ctx).Get(skillName)
-	if !ok {
-		// Try to find by partial match
-		sk = skill.FromContext(ctx).FindByPartialName(skillName)
-		if sk == nil {
-			return nil, fmt.Errorf("skill not found: %s", skillName)
-		}
-	}
-
-	// Check if skill is enabled
-	if !sk.IsEnabled() {
-		return nil, fmt.Errorf("skill is disabled: %s", sk.FullName())
+	sk, err := resolve(ctx, skillName)
+	if err != nil {
+		return nil, err
 	}
 
 	// Build description
@@ -107,31 +92,16 @@ func (t *SkillTool) execute(ctx context.Context, params map[string]any, cwd stri
 
 	args := tool.GetString(params, "args")
 
-	// Find skill in registry
-	if skill.FromContext(ctx) == nil {
-		return toolresult.NewErrorResult(t.Name(), "skill registry not initialized")
-	}
-
-	sk, ok := skill.FromContext(ctx).Get(skillName)
-	if !ok {
-		// Try to find by partial match
-		sk = skill.FromContext(ctx).FindByPartialName(skillName)
-		if sk == nil {
-			return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("skill not found: %s", skillName))
-		}
-	}
-
-	// Check if skill is enabled
-	if !sk.IsEnabled() {
-		return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("skill is disabled: %s", sk.FullName()))
+	sk, err := resolve(ctx, skillName)
+	if err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}
 
 	if alreadyInlined(ctx, sk.FullName()) {
 		duration := time.Since(start)
 		return toolresult.ToolResult{
 			Success: true,
-			Output: fmt.Sprintf("<skill-already-loaded name=%q>\nThis skill's body is already inlined in the current user message under <skill-invocation name=%q>. Follow those instructions directly.\n</skill-already-loaded>",
-				sk.FullName(), sk.FullName()),
+			Output:  alreadyLoadedBody(sk.FullName()),
 			Metadata: toolresult.ResultMetadata{
 				Title:    t.Name(),
 				Icon:     t.Icon(),
@@ -143,41 +113,9 @@ func (t *SkillTool) execute(ctx context.Context, params map[string]any, cwd stri
 	}
 
 	// Load full instructions
-	instructions := sk.Instructions()
-	if instructions == "" {
+	if sk.Instructions() == "" {
 		return toolresult.NewErrorResult(t.Name(), fmt.Sprintf("skill has no instructions: %s", sk.FullName()))
 	}
-
-	// Build skill invocation context
-	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("<skill-invocation name=\"%s\">\n", sk.FullName()))
-
-	// Include arguments if provided
-	if args != "" {
-		sb.WriteString(fmt.Sprintf("User arguments: %s\n\n", args))
-	}
-
-	// Include skill directory info for scripts/references/assets
-	if sk.SkillDir != "" {
-		if len(sk.Scripts) > 0 {
-			sb.WriteString("Available scripts (use the shell tool to execute):\n")
-			for _, script := range sk.Scripts {
-				sb.WriteString(fmt.Sprintf("  - %s/scripts/%s\n", sk.SkillDir, script))
-			}
-			sb.WriteString("\n")
-		}
-		if len(sk.References) > 0 {
-			sb.WriteString("Reference files (use Read when needed):\n")
-			for _, ref := range sk.References {
-				sb.WriteString(fmt.Sprintf("  - %s/references/%s\n", sk.SkillDir, ref))
-			}
-			sb.WriteString("\n")
-		}
-	}
-
-	// Add instructions
-	sb.WriteString(instructions)
-	sb.WriteString("\n</skill-invocation>")
 
 	duration := time.Since(start)
 
@@ -187,7 +125,7 @@ func (t *SkillTool) execute(ctx context.Context, params map[string]any, cwd stri
 
 	return toolresult.ToolResult{
 		Success: true,
-		Output:  sb.String(),
+		Output:  invocationBody(sk, args),
 		Metadata: toolresult.ResultMetadata{
 			Title:     t.Name(),
 			Icon:      t.Icon(),

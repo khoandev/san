@@ -136,6 +136,44 @@ func TestPlanFileReadsSurvivePruning(t *testing.T) {
 	}
 }
 
+// TestPlanURIReadsSurvivePruning guards the plan:// spelling: the runtime
+// resolves the slug before checking containment, so a scheme read stays in
+// view exactly like its <plans dir>/<slug>-plan.md path.
+func TestPlanURIReadsSurvivePruning(t *testing.T) {
+	opts := testOptions()
+	opts.ProtectReadPath = func(path string) bool {
+		if slug, ok := strings.CutPrefix(path, "plan://"); ok {
+			path = "/plans/" + slug + "-plan.md"
+		}
+		return strings.HasPrefix(path, "/plans/")
+	}
+	msgs := []core.Message{
+		userMsg("u1", "first"),
+		assistantMsg("a1", ai.ToolCall{ID: "p1", Name: "Read", Input: `{"file_path":"plan://ship"}`}),
+		resultMsg("r1", "p1", "Read", bigText(16), false),
+		assistantMsg("a2", ai.ToolCall{ID: "p2", Name: "Read", Input: `{"file_path":"plan://ship"}`}),
+		resultMsg("r2", "p2", "Read", bigText(16), false),
+		userMsg("u2", "second"),
+		assistantMsg("a3", ai.ToolCall{ID: "w1", Name: "Read", Input: `{"file_path":"main.go"}`}),
+		resultMsg("r3", "w1", "Read", bigText(16), false),
+		assistantMsg("a4", ai.ToolCall{ID: "w2", Name: "Read", Input: `{"file_path":"main.go"}`}),
+		resultMsg("r4", "w2", "Read", bigText(16), false),
+	}
+
+	out := New(opts).Apply(msgs, 1_000_000)
+	for _, i := range []int{2, 4} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(16) {
+			t.Errorf("plan:// result %d was pruned: %q", i, got)
+		}
+	}
+	if got := out[7].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Errorf("non-plan duplicate was not pruned: %q", got)
+	}
+	if got := out[9].ToolResults()[0].Text(); got != bigText(16) {
+		t.Errorf("latest non-plan result changed: %q", got)
+	}
+}
+
 func TestDecisionsStayStableAcrossRequests(t *testing.T) {
 	msgs := duplicateConversation()
 	pruner := New(testOptions())

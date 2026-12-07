@@ -2,31 +2,6 @@ package web
 
 import "github.com/genai-io/san/internal/core"
 
-// Schema returns the model-facing tool definition for WebFetch.
-func (t *WebFetchTool) Schema() core.ToolSchema {
-	return core.ToolSchema{
-		Name: "WebFetch",
-		Description: `Fetches a URL and returns its content as markdown.
-
-- HTTP is upgraded to HTTPS; very large content may be truncated.
-- For GitHub URLs prefer the gh CLI via the shell tool (gh pr view, gh issue view, gh api).`,
-		Definition: map[string]any{
-			"type": "object",
-			"properties": map[string]any{
-				"url": map[string]any{
-					"type":        "string",
-					"description": "The URL to fetch content from",
-				},
-				"format": map[string]any{
-					"type":        "string",
-					"description": "Output format: 'markdown' (default) or 'raw'",
-				},
-			},
-			"required": []string{"url"},
-		},
-	}
-}
-
 // Schema returns the model-facing tool definition for WebSearch.
 func (t *WebSearchTool) Schema() core.ToolSchema {
 	return core.ToolSchema{

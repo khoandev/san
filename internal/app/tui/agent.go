@@ -110,6 +110,12 @@ func (m *model) promptParams() agentruntime.BuildParams {
 			}
 			return m.features.Subagent.AgentCatalog()
 		},
+		AgentLookup: func(name string) (tool.AgentConfigInfo, bool) {
+			if m.features.Subagent == nil {
+				return tool.AgentConfigInfo{}, false
+			}
+			return m.features.Subagent.LookupInfo(name)
+		},
 		DisabledTools: m.disabledTools(),
 		MCPTools:      mcp.AsCoreTools(m.features.MCP.ToolSchemas(), m.features.MCP),
 

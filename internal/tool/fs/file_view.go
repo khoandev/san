@@ -58,6 +58,17 @@ func recordFileRead(filePath string, info os.FileInfo, contexts ...context.Conte
 	store.views[fileViewKey(filePath)] = fileStamp{modTime: info.ModTime(), size: info.Size()}
 }
 
+// recordFileObserved stamps the on-disk state of a file the model just read
+// through any handler. A stat failure leaves the view untouched: the read that
+// produced it already failed, and a stale stamp is never invented.
+func recordFileObserved(path string, contexts ...context.Context) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return
+	}
+	recordFileRead(path, info, contexts...)
+}
+
 // RecordFileWritten refreshes the view right after Edit, Write or the app
 // changed the file, so that change doesn't read as an external modification.
 func RecordFileWritten(filePath string, contexts ...context.Context) {

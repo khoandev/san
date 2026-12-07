@@ -11,9 +11,10 @@ Brave.
 
 ## Purpose
 
-The agent's WebFetch / WebSearch tools call into here. Backends are
-swappable via the `/search` slash command and `settings.json`'s
-`searchProvider` field.
+The agent's WebSearch tool calls into here. Backends are swappable via the
+`/search` slash command and `settings.json`'s `searchProvider` field. Web page
+reads no longer use this package: `Read` of an `http(s)` URL is a resource
+handler in `internal/tool/web`.
 
 ## Contract
 

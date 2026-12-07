@@ -18,4 +18,5 @@ for task how-tos see [`../guides/index.md`](../guides/index.md).
 | [`aside`](aside.md) | Aside triggers, tools, prompts, outputs, and cache reuse. |
 | [`auto-memory`](auto-memory.md) | The agent's own memory: stores, recall, saving, what the screen shows. |
 | [`permission-model`](permission-model.md) | How tool-call permissions are decided and gated. |
+| [`resources`](resources.md) | Scheme registry, capability rules, and per-scheme permission policy. |
 | [`persona`](persona.md) | Switchable system prompt + skills + config bundles. |

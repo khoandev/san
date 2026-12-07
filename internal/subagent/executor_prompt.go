@@ -84,7 +84,6 @@ var toolActivityParams = map[string]string{
 	"Bash":       "command",
 	"Fish":       "command",
 	"PowerShell": "command",
-	"WebFetch":   "url",
 	"WebSearch":  "query",
 	"TaskCreate": "subject",
 	"TaskUpdate": "taskId",

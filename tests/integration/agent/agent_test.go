@@ -253,7 +253,7 @@ func TestAgent_ExploreMode_BlocksWrites(t *testing.T) {
 		}
 	}
 
-	readTools := []string{"Read", "WebFetch", "WebSearch"}
+	readTools := []string{"Read", "WebSearch"}
 	for _, tool := range readTools {
 		decision := setting.ModeDefault(tool, setting.ModeReadOnly).Behavior
 		if decision != perm.Permit {

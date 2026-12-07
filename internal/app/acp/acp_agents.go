@@ -96,5 +96,6 @@ func (s *acpSession) configureAgents() error {
 	// Only foreground workers inherit the prompt responder; RunBackground starts a fresh context.
 	s.runtimeBuildParams.NativeTools = append(s.runtimeBuildParams.Tasks.Tools(), tool.AdaptTool(worker, schema, func() string { return s.runtimeBuildParams.CWD }, tool.WithSideEffectHandler(s.runtimeBuildParams.ToolResponse), tool.WithAskUser(s.runtimeBuildParams.AskUser), tool.WithBashPromptResponderProvider(s.runtimeBuildParams.BashPromptResponder)))
 	s.runtimeBuildParams.AgentCatalog = s.agents.AgentCatalog
+	s.runtimeBuildParams.AgentLookup = s.agents.LookupInfo
 	return nil
 }

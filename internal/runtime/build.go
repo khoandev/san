@@ -14,6 +14,7 @@ import (
 	"github.com/genai-io/san/internal/llm"
 	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/plugin"
+	resourcememory "github.com/genai-io/san/internal/resource/memory"
 	"github.com/genai-io/san/internal/runtime/contextprune"
 	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
@@ -22,6 +23,7 @@ import (
 	"github.com/genai-io/san/internal/task"
 	"github.com/genai-io/san/internal/todo"
 	"github.com/genai-io/san/internal/tool"
+	agenttool "github.com/genai-io/san/internal/tool/agent"
 	"github.com/genai-io/san/internal/tool/fs"
 	sdkagent "github.com/genai-io/sdk-go/pkg/agent"
 )
@@ -49,6 +51,9 @@ type BuildParams struct {
 	// AgentCatalog provides discovery summaries of enabled predefined agents.
 	// Full agent prompts stay in the worker's own context.
 	AgentCatalog func() string
+	// AgentLookup resolves one enabled agent to its discovery metadata, so
+	// agent://<name> exposes exactly what the Agent tool would accept.
+	AgentLookup func(string) (tool.AgentConfigInfo, bool)
 
 	// Persona overrides the system-prompt parts (identity / behavior / rules)
 	// from the active persona. Empty fields keep San's built-in defaults.
@@ -237,6 +242,9 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		if p.PlansDir != "" {
 			ctx = planfs.WithDir(ctx, p.PlansDir)
 		}
+		ctx = resourcememory.WithStore(ctx, p.AutoMemory.Store)
+		ctx = agenttool.WithCatalog(ctx, p.AgentCatalog)
+		ctx = agenttool.WithLookup(ctx, p.AgentLookup)
 		if p.FileViews != nil {
 			return fs.WithFileViews(ctx, p.FileViews)
 		}
@@ -322,8 +330,16 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	if p.PlansDir != "" {
 		plansDir := p.PlansDir
 		// A plan-file read is the plan the executor must keep in view; pruning
-		// it would force a re-read at the worst moment.
-		pruneOpts.ProtectReadPath = func(path string) bool { return planfs.Contains(plansDir, path) }
+		// it would force a re-read at the worst moment. A plan:// read is
+		// resolved to the backing file so both spellings stay protected.
+		pruneOpts.ProtectReadPath = func(path string) bool {
+			if slug, ok := strings.CutPrefix(path, "plan://"); ok {
+				if s, err := planfs.Slug(slug); err == nil {
+					path = planfs.Path(plansDir, s)
+				}
+			}
+			return planfs.Contains(plansDir, path)
+		}
 	}
 	pruner := contextprune.New(pruneOpts)
 	cfg := core.Config{
