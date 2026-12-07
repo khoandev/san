@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/perm"
 )
@@ -358,8 +359,14 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 		return d
 	case ModeReadOnly:
 		// Shell commands that match no destructive pattern already passed in
-		// ModeDefaultForCall; everything else is denied. This is also the
-		// plan-mode gate, so the reason names the way forward.
+		// ModeDefaultForCall. MCP tools are read-tier here: the SDK exposes no
+		// readOnlyHint to classify them, so, like the shell classifier, this is
+		// fail-open — a deny rule on mcp__<server>__<tool> is how to block one.
+		// Everything else is denied. This is also the plan-mode gate, so the
+		// reason names the way forward.
+		if core.IsMCPToolName(toolName) {
+			return decide(perm.Permit, "mode", "mode: read-only MCP tool")
+		}
 		return decide(perm.Reject, "mode", "mode: read-only; no writes (plan mode ends with SubmitPlan)")
 	case ModeDontAsk:
 		return decide(perm.Reject, "mode", "mode: don't ask (auto-deny)")

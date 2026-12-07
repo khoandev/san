@@ -29,7 +29,7 @@ For the Claude-Code-compatible rule syntax see
 | `ModeAutoPilot` | `autopilot` | Edits auto-allow; other gated calls go to the judge unless policy requires a human. |
 | `ModeBypassPermissions` | `YOLO` | Allow everything except deny rules and the circuit breaker. |
 | `ModeDontAsk` | `don't ask` | Coerce `ask` → `deny`; never prompt. |
-| `ModeReadOnly` | `read-only` | Read-only tools and shell commands that match no oh-my-pi destructive pattern (fail-open); write tools denied. |
+| `ModeReadOnly` | `read-only` | Read-only tools, MCP tools, and shell commands that match no oh-my-pi destructive pattern (fail-open); write tools denied. |
 
 The cycle steps through normal / accept-edits / autopilot / read-only, and
 `cycleModesWithBypass` adds YOLO mode last. `ModeDontAsk` is entered
@@ -96,11 +96,13 @@ Hooks sit on either side of this gate rather than inside it:
 
 The pipeline lives in `internal/setting/permission.go`. The Unix shells share
 one analysis: `bash_ast.go` parses the command and matches per-argv patterns
-(`Bash(git status:*)` allows `git status -uall` but not `git push`). Fish has
-its own grammar and no parser here, so only plain commands — literal words and
-blanks, with no quoting, expansion, substitution, redirection or operators —
-reuse that analysis; anything else requires review. Zsh keeps Bash's tool
-identity, and native zsh syntax requires review. Allow rules match the
+(`Bash(git status:*)` allows `git status -uall` but not `git push`). Fish
+shares Bash's read-only classifier (both are fail-open), but it has its own
+grammar and no parser here, so only plain commands — literal words and blanks,
+with no quoting, expansion, substitution, redirection or operators — are used
+to derive an exact allow rule; anything else yields no rule and is reviewed
+against the session's rules instead. Zsh keeps Bash's tool identity, and
+native zsh syntax requires review. Allow rules match the
 executable as written, so `Bash(git:*)` does not cover `./x/git`, and a command
 that expands at run time (`$VAR`, `$(...)`, `<(...)`, `$((...))`) matches no
 narrow allow rule. Deny rules and the safety checks match by basename and look
@@ -114,12 +116,18 @@ oh-my-pi's `isSafeCommand`, ported verbatim from
 `rmdir`, `mv`, `cp`, `mkdir`, `touch`, `chmod`, `chown`, `chgrp`, `ln`, `tee`,
 `truncate`, `dd`, `shred`), output redirection (`>` unless it is `<>`, and
 `>>`), package mutations, the destructive git verbs, privilege and process
-control, service managers, and editors. It is fail-open, so a command the list
-does not name — a compiler, a build tool, an interpreter, an infrastructure
-CLI, an env-prefixed command — is treated as a read and runs unprompted, in
-every mode. Fish qualifies only for the plain subset it shares with Bash.
+control, service managers, and editors. Redirects that write nothing — output
+to `/dev/null` and file-descriptor duplication such as `2>&1` or `2>&-` — are
+stripped before the list is matched, so silencing or merging output stays a
+read. The classifier is fail-open, so a command the list does not name — a
+compiler, a build tool, an interpreter, an infrastructure CLI, an
+env-prefixed command — is treated as a read and runs unprompted, in every
+mode. Bash and Fish share it.
 This replaces the retired Grep/Glob tools — search runs through the shell tool
-without approval prompts, in every mode including explore. Deny/ask rules
+without approval prompts, in every mode including explore. MCP tools
+(`mcp__<server>__<tool>`) are read-tier in read-only and explore for the same
+reason: the SDK exposes no `readOnlyHint` to classify them, so the tier is
+fail-open and `permissions.deny` is how to fence one. Deny/ask rules
 and the safety checks still run first and override it, and they are what catches
 what the fail-open classifier lets through. The safety checks
 are layered: the circuit breaker (a recursive removal of the filesystem

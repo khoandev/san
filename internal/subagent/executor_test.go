@@ -577,14 +577,31 @@ func TestExploreModeBlocksCompoundOutputRedirects(t *testing.T) {
 			{"(cat example.go) >> review-copy.go", false},
 			{"{ (cat example.go); } > review-copy.go", false},
 			{"{ cat example.go; }", true},
-			// oh-my-pi exempts no output target, /dev/null included.
-			{"{ cat example.go; } > /dev/null", false},
+			// A redirect to /dev/null writes nothing, so it stays a read.
+			{"{ cat example.go; } > /dev/null", true},
 		} {
 			got, reason := check(context.Background(), tool.ToolBash, map[string]any{"command": tc.command})
 			if got != tc.allowed {
 				t.Fatalf("explore Bash(%q), allow_tools=%v: allowed=%v, want %v (reason=%q)", tc.command, allowTools, got, tc.allowed, reason)
 			}
 		}
+	}
+}
+
+// Explore is read-tier for MCP tools, as it is for the shell classifier, so a
+// worker can call its code index; deny_tools is how to fence one.
+func TestExploreModeAllowsMCPTools(t *testing.T) {
+	const name = "mcp__codegraph__codegraph_explore"
+	check := subagentPermissionFunc(PermissionExplore, nil, nil)
+	if allow, reason := check(context.Background(), name, map[string]any{}); !allow {
+		t.Fatalf("explore blocked an MCP read: %s", reason)
+	}
+	denied := subagentPermissionFunc(PermissionExplore, nil, ToolNames(name))
+	if allow, _ := denied(context.Background(), name, map[string]any{}); allow {
+		t.Fatal("deny_tools did not fence the MCP tool")
+	}
+	if !modeAllowsSchema(PermissionExplore, name) {
+		t.Fatal("explore worker cannot see the MCP schema")
 	}
 }
 

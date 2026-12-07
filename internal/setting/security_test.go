@@ -120,6 +120,9 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		"eval ls",
 		"cat `which rg`",
 		"rg $(cat cmds.txt)",
+		// Redirects that write nothing stay reads.
+		"echo hi 2>&1",
+		"cat x 2>/dev/null",
 	}
 	for _, cmd := range readOnly {
 		if !IsReadOnlyBashCommand(cmd) {
@@ -142,11 +145,10 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		"truncate -s 0 f",
 		"dd if=/dev/zero of=/dev/sda",
 		"shred f",
-		// Any ">" that is not "<>" or ">>", so /dev/null is not exempt.
+		// Any ">" that is not "<>" or ">>" and targets a real file.
 		"ls > files.txt",
 		"cat foo 2>errors.log",
 		"echo hi >> log",
-		"echo hi 2>&1",
 		"npm install",
 		"npm ci",
 		"yarn add left-pad",

@@ -1198,10 +1198,53 @@ func TestReadOnlyMode_BlocksWriteTools(t *testing.T) {
 }
 
 // Reading and plan submission stay open, which is the whole point of the mode.
+// MCP tools count as reads: the SDK exposes no readOnlyHint, so the tier is
+// fail-open and a deny rule is how to fence one.
 func TestReadOnlyMode_AllowsReadTools(t *testing.T) {
-	for _, name := range []string{"Read", "WebFetch", "WebSearch", "LSP", "AskUserQuestion", "SubmitPlan", "TaskCreate"} {
+	for _, name := range []string{
+		"Read", "WebFetch", "WebSearch", "LSP", "AskUserQuestion", "SubmitPlan", "TaskCreate",
+		"mcp__codegraph__codegraph_explore", "mcp__grep__searchGitHub",
+	} {
 		if got := ModeDefault(name, ModeReadOnly); got.Behavior != perm.Permit {
 			t.Errorf("ModeDefault(%q, read-only) = %v, want permit", name, got.Behavior)
+		}
+	}
+	if got := ModeDefault("mcp__codegraph__codegraph_explore", ModeReadOnly); !strings.Contains(got.Reason, "MCP") {
+		t.Errorf("read-only MCP reason = %q, want it to name MCP", got.Reason)
+	}
+}
+
+// The deny rule outranks the mode's MCP permit.
+func TestReadOnlyMode_MCPHonorsDenyRule(t *testing.T) {
+	data := &Data{Permissions: PermissionSettings{Deny: []string{"mcp__codegraph__codegraph_explore"}}}
+	args := map[string]any{}
+	if got := data.HasPermissionToUseTool("mcp__codegraph__codegraph_explore", args, &SessionPermissions{Mode: ModeReadOnly}); got.Behavior != perm.Reject {
+		t.Errorf("denied MCP tool = %v (%s), want reject", got.Behavior, got.Reason)
+	}
+	if got := data.HasPermissionToUseTool("mcp__grep__searchGitHub", args, &SessionPermissions{Mode: ModeReadOnly}); got.Behavior != perm.Permit {
+		t.Errorf("other MCP tool = %v (%s), want permit", got.Behavior, got.Reason)
+	}
+}
+
+// Fish is classified exactly as Bash: fail-open, so quoting and pipes are no
+// obstacle, while a writing command still falls through to the denial.
+func TestReadOnlyMode_FishCommands(t *testing.T) {
+	for _, command := range []string{
+		"ls", "ls -la", `ls $HOME`, `rg -n "x|y" internal | head`, "git status 2>&1",
+		"echo hi > /dev/null", `cat "go.mod" | head`,
+	} {
+		got := ModeDefaultForCall("Fish", map[string]any{"command": command}, ModeReadOnly)
+		if got.Behavior != perm.Permit {
+			t.Errorf("read-only fish %q = %v (%s), want permit", command, got.Behavior, got.Reason)
+		}
+	}
+	for _, command := range []string{
+		"cat x > y", "echo hi > out", "rm -rf build", "mv a b", "cp a b", "touch x",
+		"ls and rm -rf /tmp/x",
+	} {
+		got := ModeDefaultForCall("Fish", map[string]any{"command": command}, ModeReadOnly)
+		if got.Behavior == perm.Permit {
+			t.Errorf("read-only fish %q = permit, want denial", command)
 		}
 	}
 }
@@ -1222,6 +1265,8 @@ func TestReadOnlyMode_ShellCommands(t *testing.T) {
 		"go build ./...", "make", "docker ps", "gh pr list", "python -c 'print(1)'",
 		"git worktree add ../x", "git log --pager=less", "git log --output=out.txt",
 		"go list -export ./...", "gofmt -w x.go", "git branch new-feature",
+		// Benign redirects write nothing, so they stay reads.
+		"cat x 2>/dev/null", `rg -n "x|y" . | head`, "git status 2>&1",
 	}
 	for _, command := range allowed {
 		if got := ModeDefaultForCall("Bash", map[string]any{"command": command}, ModeReadOnly); got.Behavior != perm.Permit {

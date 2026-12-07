@@ -1011,7 +1011,7 @@ func subagentPermissionFuncWithPrompt(mode PermissionMode, allowRules, denyRules
 		// may narrow its tools but cannot elevate it to workspace mutation.
 		if mode == PermissionExplore {
 			switch {
-			case perm.IsSafeTool(name), name == tool.ToolSendMessage, name == tool.ToolSkill:
+			case perm.IsSafeTool(name), core.IsMCPToolName(name), name == tool.ToolSendMessage, name == tool.ToolSkill:
 				return true, ""
 			case tool.IsShellTool(name):
 				commands := setting.ShellCommands(name, input)
@@ -1113,8 +1113,9 @@ func modeAllowsSchema(mode PermissionMode, name string) bool {
 	// Read-only Bash invocations are permitted in every mode, so the Bash
 	// schema stays visible even to explore/read-only agents — it is their
 	// search tool. Skill stays visible for the same reason the gate permits
-	// it: the worker's prompt already lists available skills.
-	return tool.IsShellTool(name) || name == tool.ToolSkill
+	// it: the worker's prompt already lists available skills. MCP tools are
+	// read-tier in explore, as in read-only mode.
+	return tool.IsShellTool(name) || name == tool.ToolSkill || core.IsMCPToolName(name)
 }
 
 // newAgentToolSet creates a tool.Set for subagents with global and per-agent

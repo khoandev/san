@@ -58,7 +58,7 @@ var gitDiscardingCommands = []string{
 // isDestructiveCommand checks if a bash command matches any destructive pattern.
 // Returns true if the command should always require user confirmation.
 func isDestructiveCommand(cmd string) bool {
-	return matchesBashPatterns(cmd, destructiveCommands)
+	return matchesBashPatterns(stripBenignRedirects(cmd), destructiveCommands)
 }
 
 // isRootOrHomeRemoval reports whether the command contains a recursive rm
@@ -294,11 +294,25 @@ var readOnlyDestructivePatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\b(vim?|nano|emacs|code|subl)\b`),
 }
 
+// benignRedirect is a redirect that writes nothing: output going to /dev/null,
+// or a file descriptor duplicated onto another. oh-my-pi's patterns call any
+// ">" a write; these two forms are stripped first so a read-only command that
+// silences or merges its output stays a read. "> file" and ">> file" are
+// untouched.
+var benignRedirect = regexp.MustCompile(`(?:[0-9]|&)?>>?&?\s*/dev/null\b|(?:[0-9]|&)?>>?&\s*[0-9-]+`)
+
+// stripBenignRedirects removes the harmless redirects in cmd, leaving the rest
+// exactly as written.
+func stripBenignRedirects(cmd string) string {
+	return benignRedirect.ReplaceAllString(cmd, " ")
+}
+
 // IsReadOnlyBashCommand reports whether a shell invocation runs without asking:
 // it matches no readOnlyDestructivePatterns. The classifier is a prompt guard,
 // not a sandbox. oh-my-pi treats an unlisted command as a read, so any command
 // not named above runs unprompted, in every mode.
 func IsReadOnlyBashCommand(cmd string) bool {
+	cmd = stripBenignRedirects(cmd)
 	for _, pattern := range readOnlyDestructivePatterns {
 		if pattern.MatchString(cmd) {
 			return false

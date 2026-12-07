@@ -52,25 +52,45 @@ func TestCompoundStatementRedirects(t *testing.T) {
 	}
 }
 
-func TestStandardOutputStreamsAreNotReadOnly(t *testing.T) {
-	// Unlike San's retired floor, oh-my-pi exempts nothing: writing to
-	// /dev/null or duplicating a descriptor still matches ">".
+// A redirect to /dev/null or a file-descriptor duplication writes nothing, so
+// it stays a read even under oh-my-pi's ">" pattern. A real file target does not.
+func TestNullAndDuplicateOutputStreamsAreReadOnly(t *testing.T) {
 	for _, command := range []string{
 		"{ cat example.go; } > /dev/null",
 		"(cat example.go) >> /dev/null",
 		"{ (cat example.go); } 2> /dev/null",
 		"{ { cat example.go; } >> /dev/null; } > /dev/null",
-		"{ cat example.go; } >| /dev/null",
 		"{ cat example.go; } >& /dev/null",
 		"{ cat example.go; } 2>&1",
 		"(cat example.go) 2>&1-",
 		"cat example.go 2>&-",
 	} {
 		t.Run(command, func(t *testing.T) {
-			if IsReadOnlyBashCommand(command) {
-				t.Fatal("output stream treated as read-only")
+			if !IsReadOnlyBashCommand(command) {
+				t.Fatal("harmless output redirect treated as a write")
 			}
 		})
+	}
+
+	// The forced-clobber form is not in the benign set for oh-my-pi's ">" rule;
+	// a real file target stays a write.
+	for _, command := range []string{
+		"{ cat example.go; } >| /dev/null",
+		"cat example.go > review-copy.go",
+		"cat example.go >> review-copy.go",
+	} {
+		t.Run(command, func(t *testing.T) {
+			if IsReadOnlyBashCommand(command) {
+				t.Fatal("output redirect treated as read-only")
+			}
+		})
+	}
+
+	if isDestructiveCommand("cat x > /dev/null") {
+		t.Error("redirect to /dev/null counted as destructive")
+	}
+	if IsReadOnlyBashCommand("echo x > /dev/sda") {
+		t.Error("device write classified read-only")
 	}
 
 	for _, command := range []string{

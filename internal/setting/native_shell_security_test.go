@@ -163,9 +163,8 @@ func TestNativeZshPermissionPolicy(t *testing.T) {
 	}
 }
 
-// Fish has its own grammar, so only plain commands — the subset both shells
-// read the same way — skip review. Everything else is a guess the Bash parser
-// must not make.
+// TestFishReviewReason covers the exact-allow-rule fence. Read-only
+// classification does not go through it.
 func TestFishReviewReason(t *testing.T) {
 	for _, cmd := range []string{`git status`, `ls -la`, `rg pattern .`, `cd repo`, `pwd`, "git log --oneline -5"} {
 		if reason := shellReviewReason("Fish", cmd); reason != "" {
@@ -212,20 +211,24 @@ func TestFishPermissionPolicy(t *testing.T) {
 	if rules := ExactAllowRules("Fish", map[string]any{"command": `echo $HOME`}); rules != nil {
 		t.Fatalf("invented exact rules: %v", rules)
 	}
-	if !IsReadOnlyShellCommand("Fish", "ls -la") {
-		t.Fatal("plain read-only command rejected")
+	// Read-only is the shared fail-open classifier: fish syntax is no obstacle.
+	for _, cmd := range []string{
+		"ls -la", `ls $HOME`, `rg -n "x|y" internal | head`, "echo hi > /dev/null",
+	} {
+		if !IsReadOnlyShellCommand("Fish", cmd) {
+			t.Errorf("read-only fish command rejected: %s", cmd)
+		}
 	}
-	if IsReadOnlyShellCommand("Fish", `ls $HOME`) {
-		t.Fatal("fish expansion classified read-only")
-	}
-	if IsReadOnlyShellCommand("Fish", "ls and rm -rf /tmp/x") {
-		t.Fatal("fish word operator classified read-only")
+	for _, cmd := range []string{"cat x > y", "ls and rm -rf /tmp/x", "cp a b", "mv a b"} {
+		if IsReadOnlyShellCommand("Fish", cmd) {
+			t.Errorf("writing fish command classified read-only: %s", cmd)
+		}
 	}
 	if reason := UnrecoverableReason("Fish", map[string]any{"command": "rm -rf /tmp/x"}); reason != "destructive command" {
 		t.Fatalf("destructive fish command = %q", reason)
 	}
 
-	d := (&Data{}).HasPermissionToUseTool("Fish", map[string]any{"command": `echo $HOME`}, &SessionPermissions{Mode: ModeAutoPilot})
+	d := (&Data{}).HasPermissionToUseTool("Fish", map[string]any{"command": `echo hi > out`}, &SessionPermissions{Mode: ModeAutoPilot})
 	if d.Behavior != perm.Prompt || !d.Judgeable {
 		t.Fatalf("expected Autopilot review, got %+v", d)
 	}

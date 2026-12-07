@@ -18,10 +18,12 @@ func nativeZshReviewReason(cmd string) string {
 	return zshReviewReason(cmd, shell.Kind)
 }
 
-// shellReviewReason reports why a call to the shell tool toolName needs review,
-// or "" when the Bash parser's answer is safe to use. Fish has a grammar of its
-// own and no parser here, so only plain commands are trusted; zsh is fenced by
-// the selected interpreter because it shares Bash's tool identity.
+// shellReviewReason reports why a call to the shell tool toolName needs review
+// before the Bash parser's answer is used to derive an exact allow rule, or ""
+// when it is safe to use. Fish has a grammar of its own and no parser here, so
+// only plain commands are trusted; zsh is fenced by the selected interpreter
+// because it shares Bash's tool identity. This does not classify read-only
+// calls: that is fail-open for both shells (see IsReadOnlyBashCommand).
 func shellReviewReason(toolName, cmd string) string {
 	if toolName == "Fish" {
 		return fishReviewReason(cmd)
@@ -29,10 +31,12 @@ func shellReviewReason(toolName, cmd string) string {
 	return nativeZshReviewReason(cmd)
 }
 
-// fishReviewReason reports why a fish command needs review. Fish has its own
-// grammar, so only the plain subset — literal words and blanks, no expansion,
-// substitution, quoting, redirection or operators — is read the same way by
-// both shells and can be checked by the Bash machinery.
+// fishReviewReason reports why a fish command needs review before the Bash
+// parser's answer becomes an exact allow rule. Fish has its own grammar, so only
+// the plain subset — literal words and blanks, no expansion, substitution,
+// quoting, redirection or operators — is read the same way by both shells and
+// can be checked by the Bash machinery. Read-only classification does not use
+// this: it shares Bash's fail-open classifier.
 func fishReviewReason(cmd string) string {
 	if fishPlainCommand(cmd) {
 		return ""

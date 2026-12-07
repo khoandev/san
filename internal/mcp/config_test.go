@@ -218,6 +218,22 @@ func Test_parseMCPToolName(t *testing.T) {
 	}
 }
 
+// IsMCPTool is the shared core predicate, so the permission gate and this
+// package agree on what an MCP tool name looks like.
+func TestIsMCPTool(t *testing.T) {
+	for name, want := range map[string]bool{
+		"mcp__codegraph__codegraph_explore": true,
+		"mcp__grep__searchGitHub":           true,
+		"Bash":                              false,
+		"mcp__server":                       false,
+		"mcp_server__tool":                  false,
+	} {
+		if got := IsMCPTool(name); got != want {
+			t.Errorf("IsMCPTool(%q) = %v, want %v", name, got, want)
+		}
+	}
+}
+
 // What a server offers to read is shown beside its tools in /mcp, so it has to
 // survive connecting and be gone again after disconnecting.
 func TestMCP_ResourceListing(t *testing.T) {

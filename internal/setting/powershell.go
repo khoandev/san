@@ -70,8 +70,10 @@ func IsReadOnlyShellCommand(toolName, cmd string) bool {
 	case "Bash":
 		return IsReadOnlyBashCommand(cmd)
 	case "Fish":
-		// Only the plain subset is read the same way by both shells.
-		return fishReviewReason(cmd) == "" && IsReadOnlyBashCommand(cmd)
+		// Read-only is classified exactly as for Bash: fail-open, on the shared
+		// destructive-pattern list. Fish's differing syntax only fences the
+		// derivation of exact allow rules (see fishReviewReason).
+		return IsReadOnlyBashCommand(cmd)
 	case "PowerShell":
 		return IsReadOnlyPowerShellCommand(cmd)
 	}

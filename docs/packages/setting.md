@@ -72,8 +72,9 @@ func ResetDefaultSettings()              // test-only
   to a `service/permission/` package per the split above.
 - `bash_ast.go` — bash command parsing for the granular Unix-shell permission
   rules (read-only matchers like `git status` allowed but `git push` asked).
-  Fish reuses it only for plain commands; zsh and fish native syntax is fenced
-  by `native_shell_security.go`.
+  Fish reuses it only for plain commands when deriving exact allow rules; zsh
+  and fish native syntax is fenced by `native_shell_security.go`. Read-only
+  classification is `security.go`'s fail-open list for both shells.
 - `workdir.go` — cwd resolution and git-root detection.
 - `security.go` — env var sanitization for hook/MCP subprocess execution.
 

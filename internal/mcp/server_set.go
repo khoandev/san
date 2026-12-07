@@ -497,8 +497,7 @@ func parseMCPToolName(name string) (serverName, toolName string, ok bool) {
 
 // IsMCPTool returns true if the tool name is an MCP tool
 func IsMCPTool(name string) bool {
-	_, _, ok := parseMCPToolName(name)
-	return ok
+	return core.IsMCPToolName(name)
 }
 
 // SetConnecting marks or unmarks a server as currently connecting.
