@@ -630,7 +630,7 @@ func TestMDRendererCachesRenders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Render(): %v", err)
 	}
-	if _, ok := r.cache[src]; !ok {
+	if _, ok := r.cache[renderCacheKey(src)]; !ok {
 		t.Fatal("expected render output to be cached under its raw input")
 	}
 

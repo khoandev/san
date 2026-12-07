@@ -156,7 +156,7 @@ func (t *WriteTool) Schema() core.ToolSchema {
 - To overwrite, Read the file first unless successful Write/Edit already observed it this session; re-read after external changes.
 - Use Edit for every existing-file change; reserve Write for new files or wholesale regeneration.
 - Create documentation only when requested or required by the task or repository instructions.
-- file_path accepts a plain path, file://, or plan://<slug> for the session plan file; other schemes are read-only.`,
+- file_path accepts a plain path, file://, plan://<slug> for the session plan file, or local://<path> for the session scratch space; other schemes are read-only.`,
 		Definition: map[string]any{
 			"type": "object",
 			"properties": map[string]any{

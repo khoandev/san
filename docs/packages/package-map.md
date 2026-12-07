@@ -76,8 +76,10 @@ Configuration and supporting capabilities:
 | `internal/setting/trust` | `feature` | Collects cross-feature trust findings for entrypoints; asks settings to trust clean workspaces for the session. |
 | `internal/persona` | `feature` | Persona registry (system-prompt parts, skills, settings overlay), template, paths. |
 | `internal/search` | `feature` | Search provider implementations and factory. |
-| `internal/resource` | `feature` | Scheme registry and handlers for file, http(s), skill, plan, memory, and agent resources. |
+| `internal/resource` | `feature` | Scheme registry and handlers for file, http(s), skill, plan, memory, agent, proc, history, local, help, and conflict resources. |
 | `internal/planfs` | `feature` | Session-local plan file layout: slugs, listing, canonical paths, and containment. |
+| `internal/localfs` | `feature` | Session-local scratch directory: canonical path, containment, and recursive listing. |
+| `internal/conflict` | `feature` | Merge-conflict marker scanning and the session-scoped registry of blocks a read observed. |
 | `internal/autopilot/judge` | `feature` | Tool-free model review of gray-zone permissions and interactive shell prompts. |
 | `internal/image` | `feature` | Image handling + `core.Image` adapter; provisional — see note in `../operations/dependency-rules.md`. |
 | `internal/upgrade` | `feature` | Replaces the running binary with a newer GitHub release by download-beside-and-rename; shared by `san update` and the TUI's background check. |

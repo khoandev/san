@@ -158,10 +158,12 @@ func (r *MDRenderer) Render(content string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.rebuildIfNeeded()
-	if cached, ok := r.cache[content]; ok {
+	// The resolved link targets depend on the installed resolver, so a resolver
+	// change must miss the cache even when the source is byte-identical.
+	key := renderCacheKey(content)
+	if cached, ok := r.cache[key]; ok {
 		return cached, nil
 	}
-	key := content
 	// Normalize paragraph line breaks: LLMs often hard-wrap at ~80 columns,
 	// producing softbreaks that glamour preserves as newlines. Joining them
 	// lets glamour re-wrap at the actual terminal width.
@@ -195,7 +197,7 @@ func (r *MDRenderer) Render(content string) (string, error) {
 	if len(parts) > 1 {
 		result = collapseBlankLines(result)
 	}
-	out := strings.Trim(trimLinePadding(result), "\n")
+	out := resolveLinkTargets(strings.Trim(trimLinePadding(result), "\n"))
 	if len(r.cache) >= mdCacheMax {
 		clear(r.cache)
 	}
@@ -720,6 +722,11 @@ func parseTableRow(line string) []string {
 	return cells
 }
 
+// hyperlink wraps visible text in an OSC 8 target the terminal opens.
+func hyperlink(target, text string) string {
+	return "\x1b]8;;" + target + "\x1b\\" + text + "\x1b]8;;\x1b\\"
+}
+
 // renderInlineMarkdown renders inline markdown elements: `code`, **bold**, *italic*, [text](url).
 func renderInlineMarkdown(text string) string {
 	var result strings.Builder
@@ -748,8 +755,7 @@ func renderInlineMarkdown(text string) string {
 					linkStyle := lipgloss.NewStyle().
 						Foreground(widgets.CurrentTheme.Primary).
 						Underline(true)
-					styled := linkStyle.Render(linkText)
-					result.WriteString("\x1b]8;;" + url + "\x1b\\" + styled + "\x1b]8;;\x1b\\")
+					result.WriteString(hyperlink(url, linkStyle.Render(linkText)))
 					i = urlStart + closeParen + 1
 					continue
 				}

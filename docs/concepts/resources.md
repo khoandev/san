@@ -2,8 +2,8 @@
 
 One router resolves every address the agent reads or writes: a plain file path,
 `file://`, `http(s)://`, and the internal `skill`, `plan`, `memory`, `agent`,
-`proc`, and `history` namespaces. `internal/resource` owns the scheme registry;
-each capability owns its handler.
+`proc`, `history`, `local`, `help`, and `conflict` namespaces.
+`internal/resource` owns the scheme registry; each capability owns its handler.
 
 ## Schemes
 
@@ -17,6 +17,9 @@ each capability owns its handler.
 | `agent://` | Predefined-agent discovery metadata | yes | no |
 | `proc://` | Background task list, status, output, and result | yes | no |
 | `history://<id>` | Persisted project session transcripts | yes, prompts | no |
+| `local://<path>` | Session scratch space | yes | yes |
+| `help://` | Tool reference | yes | no |
+| `conflict://` | Merge-conflict blocks seen by a read | yes | no |
 
 A string without `://` is a file path, so existing tool calls keep their old
 spelling. `Read` and `Write` share one model-facing parameter: `file_path`
@@ -33,6 +36,24 @@ and title; `history://<id>` renders the persisted transcript. A transcript can
 carry sensitive data from other sessions, so reads require confirmation unless
 a session grant or allow rule covers them.
 
+`local://` is the session scratch space. Bare `local://` lists the tree; a
+directory path lists it; a file path reads or writes it. Writes create parent
+directories, replace the file atomically, and refuse paths that escape the
+scratch directory. A host without a session reports that `local://` requires
+one.
+
+`help://` is the model-facing tool reference built from the offered tool
+schemas. Bare `help://` lists every tool with the first line of its
+description; `help://<tool>` prints that tool's full description.
+
+`conflict://` exposes merge-conflict blocks a `Read` observed, so the model can
+inspect both sides without re-reading the file. Bare `conflict://` lists blocks
+as `#<id> <path>:<start>-<end>`; `conflict://<id>` prints the `ours`, `theirs`,
+and `base` sections with file line numbers; `conflict://<id>/ours` (or
+`/theirs`, `/base`) prints one side. It is read-only: write the change back
+through `Edit` on the backing file. A read whose file has conflict markers
+appends `conflicts: N block(s) — conflict://<id>` to its output.
+
 ## Paging
 
 `offset` and `limit` paginate every handler that returns text, not just files.
@@ -43,11 +64,12 @@ text document is returned unchanged.
 ## Editing
 
 `Edit` accepts a plain path, `file://`, and any scheme with a writable backing
-file (today `plan://<slug>`). A scheme target must resolve through its handler's
-locator, and the handler must implement writing and allow the scheme's write
-policy; a read-only scheme is refused. Duplicate detection and atomic batch
-behavior key on the resolved backing file, so `plan://ship` and its file cannot
-be edited twice in one payload. Plain path behavior is unchanged.
+file (today `plan://<slug>` and `local://<path>`). A scheme target must resolve
+through its handler's locator, and the handler must implement writing and allow
+the scheme's write policy; a read-only scheme is refused. Duplicate detection
+and atomic batch behavior key on the resolved backing file, so `plan://ship`
+and its file cannot be edited twice in one payload. Plain path behavior is
+unchanged.
 
 ## Capability and policy
 
@@ -59,15 +81,16 @@ operations it supports:
 - `Locator` names the backing file so Write can stat and diff before it writes.
 
 A missing capability is the first refusal: Write to `http://`, `skill://`,
-`memory://`, `agent://`, `proc://`, or `history://` reports `not writable`, and
-Edit to a scheme without a locator or writer reports `not editable`. A handler
+`memory://`, `agent://`, `proc://`, `history://`, `help://`, or `conflict://`
+reports `not writable`, and Edit to a scheme without a locator or writer reports
+`not editable`. A handler
 may also declare a read and write `Access` policy. `AccessDeny` refuses the
 operation; `AccessPrompt` requires confirmation unless a session grant or allow
 rule covers the call.
 
 Handlers are stateless. They read on demand from the context the tool supplies
-(working directory, plans directory, memory store, agent registry), so the
-router never caches content.
+(working directory, plans directory, scratch directory, tool catalogue, memory
+store, agent registry, conflict registry), so the router never caches content.
 
 ## Permissions
 

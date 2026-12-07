@@ -5,11 +5,42 @@
 package tui
 
 import (
+	"context"
+
+	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/proc"
+	"github.com/genai-io/san/internal/localfs"
 	"github.com/genai-io/san/internal/persona"
+	"github.com/genai-io/san/internal/planfs"
+	"github.com/genai-io/san/internal/resource"
 )
+
+// installLinkResolver points Markdown link resolution at one workspace and
+// session. The session directories let plan:// and local:// links locate their
+// backing files; an empty directory simply leaves those targets unchanged.
+func installLinkResolver(cwd, plansDir, localDir string) {
+	ctx := resource.WithCWD(context.Background(), cwd)
+	if plansDir != "" {
+		ctx = planfs.WithDir(ctx, plansDir)
+	}
+	if localDir != "" {
+		ctx = localfs.WithDir(ctx, localDir)
+	}
+	chat.SetLinkResolver(func(href string) string { return chat.ResolveHref(ctx, href) })
+}
+
+// refreshLinkResolver re-points link resolution at the current workspace and
+// session. Call it whenever either changes.
+func (m *model) refreshLinkResolver() {
+	var plansDir, localDir string
+	if m.features.SessionStore != nil && m.sessionID() != "" {
+		plansDir = m.features.SessionStore.PlansDir(m.sessionID())
+		localDir = m.features.SessionStore.LocalDir(m.sessionID())
+	}
+	installLinkResolver(m.env.CWD, plansDir, localDir)
+}
 
 func (m *model) changeCwd(newCwd string) {
 	if newCwd == "" || newCwd == m.env.CWD {
@@ -18,6 +49,7 @@ func (m *model) changeCwd(newCwd string) {
 	oldCwd := m.env.CWD
 	m.env.CWD = newCwd
 	m.env.IsGit = m.features.Setting.IsGitRepo(newCwd)
+	m.refreshLinkResolver()
 	// Publish only after both facts are resolved. The running agent's tools
 	// and reviewer must see the new workspace without waiting for a rebuild.
 	m.refreshAutopilotSnapshot()

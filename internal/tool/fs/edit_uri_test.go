@@ -3,11 +3,14 @@ package fs
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/genai-io/san/internal/localfs"
 	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/resource"
+	"github.com/genai-io/san/internal/resource/local"
 	"github.com/genai-io/san/internal/tool/plan"
 )
 
@@ -60,6 +63,33 @@ func TestEditPlanURI(t *testing.T) {
 	}
 	if result.Metadata.Subtitle != "plan://ship" {
 		t.Errorf("Subtitle = %q, want the submitted URI", result.Metadata.Subtitle)
+	}
+}
+
+func TestEditLocalURI(t *testing.T) {
+	dir := t.TempDir()
+	resource.Register(&local.Handler{})
+	ctx := localfs.WithDir(t.Context(), dir)
+
+	if write := (&WriteTool{}).Execute(ctx, map[string]any{"file_path": "local://note.md", "content": "old\n"}, ""); !write.Success {
+		t.Fatalf("Write(local://note.md) failed: %s", write.Error)
+	}
+	if read := (&ReadTool{}).Execute(ctx, map[string]any{"file_path": "local://note.md"}, ""); !read.Success {
+		t.Fatalf("Read(local://note.md) failed: %s", read.Error)
+	}
+
+	result := (&EditTool{}).Execute(ctx, map[string]any{
+		"payload": "*** SM:EDIT local://note.md\n*** SM:FIND\nold\n*** SM:PUT\nnew",
+	}, "")
+	if !result.Success {
+		t.Fatalf("Edit(local://note.md) failed: %s", result.Error)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "note.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "new\n" {
+		t.Errorf("scratch file = %q, want the edit applied", data)
 	}
 }
 

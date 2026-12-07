@@ -13,6 +13,7 @@ import (
 	"github.com/genai-io/san/internal/app/ext"
 	apphook "github.com/genai-io/san/internal/app/hook"
 	"github.com/genai-io/san/internal/command"
+	"github.com/genai-io/san/internal/conflict"
 	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/filecache"
@@ -222,6 +223,8 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 			return protocol.NewSessionResponse{}, err
 		}
 	}
+	// Conflict ids are session-scoped: a newly opened session starts with none.
+	conflict.Default().Reset()
 	s.nativeSession = agentruntime.MainSession{Session: opened, Store: store}
 	tasks := task.NewRunSet()
 	s.tracker = todo.NewStoreWithTasks(tasks)
@@ -254,6 +257,7 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 	s.runtimeBuildParams = agentruntime.BuildParams{SessionID: opened.ID(), CWD: req.CWD, Provider: h.provider, ModelID: modelID,
 		MaxTokens: setting.DefaultMaxTokens, Skills: skills, Plugins: plugins, PluginRoot: s.runtime.PluginRoot,
 		PlansDir:  store.PlansDir(opened.ID()),
+		LocalDir:  store.LocalDir(opened.ID()),
 		MCPTools:  mcp.AsCoreTools(servers.ToolSchemas(), servers),
 		FileViews: fs.NewFileViews(), ShellDirHelp: acpShellDirHelp,
 		ToolResponse: func(callID string, response any) { s.toolResponses.Store(callID, response) },

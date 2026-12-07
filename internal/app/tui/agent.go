@@ -168,6 +168,7 @@ func (m *model) buildAgentParams() (agentruntime.BuildParams, error) {
 	params.Recording = rec
 	params.SessionID = rec.ID()
 	params.PlansDir = m.features.SessionStore.PlansDir(rec.ID())
+	params.LocalDir = m.features.SessionStore.LocalDir(rec.ID())
 	params.ModelID = m.env.GetModelID()
 	params.MaxTokens = m.sessionMaxOutput()
 	params.ThinkingEffort = m.env.EffectiveThinkingEffort()

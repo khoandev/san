@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/genai-io/san/internal/conflict"
 	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
@@ -67,6 +68,14 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 	// A virtual scheme returns text, not lines. Apply the same window, line
 	// and byte caps the file reader uses so offset/limit work for every scheme.
 	paginateText(doc, offset, limit)
+
+	// A file read is the moment the session sees a merge conflict; register the
+	// blocks so conflict:// can address them without a second read.
+	if doc.Observed && doc.FilePath != "" && len(doc.Lines) > 0 {
+		if note := registerConflicts(ctx, doc); note != "" {
+			doc.Note = joinNote(doc.Note, note)
+		}
+	}
 
 	lines := make([]toolresult.ContentLine, len(doc.Lines))
 	for i, line := range doc.Lines {
@@ -126,6 +135,34 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 	}
 
 	return result
+}
+
+// registerConflicts scans the lines a file read observed and records the
+// conflicts the registry can then address. It returns the note that points the
+// model at them, or "" when the window holds none.
+func registerConflicts(ctx context.Context, doc *resource.Document) string {
+	texts := make([]string, len(doc.Lines))
+	for i, line := range doc.Lines {
+		texts[i] = line.Text
+	}
+	blocks := conflict.Scan(doc.FilePath, texts)
+	// Scan numbers the window from line 1; shift the blocks onto the file.
+	if base := doc.Lines[0].Number - 1; base > 0 {
+		for i := range blocks {
+			blocks[i].StartLine += base
+			blocks[i].SeparatorLine += base
+			blocks[i].EndLine += base
+		}
+	}
+	return conflict.Summary(conflict.FromContext(ctx).Register(doc.FilePath, blocks))
+}
+
+// joinNote appends a second note line without disturbing the first.
+func joinNote(note, extra string) string {
+	if note == "" {
+		return extra
+	}
+	return note + "\n" + extra
 }
 
 // paginateText applies the file paging rules to a handler document that

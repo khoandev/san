@@ -6,14 +6,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/genai-io/san/internal/conflict"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/core/system"
 	"github.com/genai-io/san/internal/hook"
 	"github.com/genai-io/san/internal/infra/filecache"
 	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
+	"github.com/genai-io/san/internal/localfs"
 	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/plugin"
+	resourcehelp "github.com/genai-io/san/internal/resource/help"
 	resourcememory "github.com/genai-io/san/internal/resource/memory"
 	"github.com/genai-io/san/internal/runtime/contextprune"
 	"github.com/genai-io/san/internal/runtime/reminder"
@@ -42,6 +45,12 @@ type BuildParams struct {
 	// PlansDir is the session-local plan artifact directory. Tools receive it
 	// through the tool context so SubmitPlan can read a slug-addressed file.
 	PlansDir string
+	// LocalDir is the session scratch directory. Tools receive it through the
+	// tool context so local:// reads and writes stay inside the session.
+	LocalDir string
+	// Conflicts holds the merge-conflict blocks Read registered for this
+	// session. Nil falls back to the process-wide registry.
+	Conflicts *conflict.Registry
 
 	// Stream timeout tuning. Zero values (default) use the core defaults:
 	// FirstChunkTimeout = 5m, IdleTimeout = 3m.
@@ -214,6 +223,15 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	client.SetWorkingDir(cwdFunc)
 
 	schemas := p.Schemas()
+	// help:// reads the same slice AdaptToolRegistry is given, so the tool
+	// reference can never list a tool the agent was not offered.
+	helpCatalog := func() []resourcehelp.Entry {
+		entries := make([]resourcehelp.Entry, 0, len(schemas))
+		for _, schema := range schemas {
+			entries = append(entries, resourcehelp.Entry{Name: schema.Name, Description: schema.Description})
+		}
+		return entries
+	}
 	var adaptOpts []tool.AdaptOption
 	toolContext := func(ctx context.Context) context.Context {
 		ctx = tool.WithMessageSource(ctx, "", 0)
@@ -242,7 +260,14 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		if p.PlansDir != "" {
 			ctx = planfs.WithDir(ctx, p.PlansDir)
 		}
+		if p.LocalDir != "" {
+			ctx = localfs.WithDir(ctx, p.LocalDir)
+		}
 		ctx = resourcememory.WithStore(ctx, p.AutoMemory.Store)
+		ctx = resourcehelp.WithCatalog(ctx, helpCatalog)
+		if p.Conflicts != nil {
+			ctx = conflict.WithRegistry(ctx, p.Conflicts)
+		}
 		ctx = agenttool.WithCatalog(ctx, p.AgentCatalog)
 		ctx = agenttool.WithLookup(ctx, p.AgentLookup)
 		if p.FileViews != nil {

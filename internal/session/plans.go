@@ -3,6 +3,7 @@ package session
 import (
 	"context"
 
+	"github.com/genai-io/san/internal/localfs"
 	"github.com/genai-io/san/internal/planfs"
 )
 
@@ -22,4 +23,13 @@ func (s *Store) PlansDir(id string) string {
 		return ""
 	}
 	return planfs.Dir(s.sessionDir(id))
+}
+
+// LocalDir holds the session scratch space alongside the session's other
+// assets. Invalid identifiers return no path.
+func (s *Store) LocalDir(id string) string {
+	if ValidateStorageID(id) != nil {
+		return ""
+	}
+	return localfs.Dir(s.sessionDir(id))
 }

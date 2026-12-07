@@ -11,6 +11,7 @@ import (
 	apphook "github.com/genai-io/san/internal/app/hook"
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/app/tui/widgets"
+	"github.com/genai-io/san/internal/conflict"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/session"
@@ -160,6 +161,10 @@ func (m *model) replaceSession(opened *session.Session) error {
 		// permission gate have it whether or not plan mode was entered first.
 		m.env.SessionPermissions.SetPlansDir(m.features.SessionStore.PlansDir(opened.ID()))
 	}
+	// Conflict ids are session-scoped: a newly opened session starts with none.
+	conflict.Default().Reset()
+	// Link targets locate plan:// and local:// against this session's dirs.
+	m.refreshLinkResolver()
 	if changed {
 		m.bindMainBroker(opened)
 	}

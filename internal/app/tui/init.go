@@ -33,6 +33,7 @@ var appSessionID string
 
 func initInfrastructure() error {
 	appCwd, _ = os.Getwd()
+	installLinkResolver(appCwd, "", "")
 
 	// Phase 1: foundation — no cross-service deps
 	setting.Initialize(setting.Options{CWD: appCwd})
