@@ -349,6 +349,33 @@ func TestRestartFromPlanStartsANewSession(t *testing.T) {
 	}
 }
 
+func TestApproveAndExecuteKeepsTheReturnMode(t *testing.T) {
+	m, _ := resumedModel(t, nil)
+	// YOLO is the launch default in these settings; approving with fresh
+	// execution must leave plan mode back in it, not in normal mode.
+	m.env.OperationMode = setting.ModeReadOnly
+	m.planReturnMode = setting.ModeBypassPermissions
+	req := &tool.QuestionRequest{
+		Kind:      tool.QuestionKindPlan,
+		Detail:    "## Context\n\nbody",
+		Questions: []tool.Question{{Header: "Ship it"}},
+	}
+	response := &tool.QuestionResponse{
+		RequestID: req.ID,
+		Answers:   map[int][]string{0: {plantool.ApproveFreshLabel}},
+	}
+
+	verdict := m.handlePlanResponse(req, response)
+	if verdict != plantool.VerdictFresh {
+		t.Fatalf("verdict = %v, want fresh execution", verdict)
+	}
+	m.applyPlanApproval(req, verdict)
+
+	if got := m.env.OperationMode; got != setting.ModeBypassPermissions {
+		t.Fatalf("mode after approve-and-execute = %v, want YOLO", got)
+	}
+}
+
 func TestAdjustPlanOptionsWithholdsKeepNearFullContext(t *testing.T) {
 	hasKeep := func(req *tool.QuestionRequest) bool {
 		for _, option := range req.Questions[0].Options {

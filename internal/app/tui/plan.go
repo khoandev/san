@@ -408,8 +408,14 @@ func (m *model) preparePlansDir() {
 	}
 }
 
-// exitPlanMode returns to the mode the user planned from.
+// exitPlanMode returns to the mode the user planned from. It is a no-op when
+// plan mode is already off: an approval leaves the mode before its execution
+// handoff, so a second call must not overwrite the restored mode with the
+// reset return mode.
 func (m *model) exitPlanMode() {
+	if m.env.OperationMode != setting.ModeReadOnly {
+		return
+	}
 	mode := m.planReturnMode
 	if mode == setting.ModeReadOnly {
 		mode = setting.ModeNormal
