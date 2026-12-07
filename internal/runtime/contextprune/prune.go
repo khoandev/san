@@ -18,6 +18,7 @@ import (
 
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/optimization"
+	"github.com/genai-io/san/internal/resource"
 	"github.com/genai-io/san/internal/setting"
 )
 
@@ -345,7 +346,7 @@ func protectedRead(meta callMeta, protect func(string) bool) bool {
 	if protect == nil || meta.call.Name != "Read" {
 		return false
 	}
-	return protect(readPath(meta.call.Input))
+	return protect(resource.StripSelectors(readPath(meta.call.Input)))
 }
 
 // readPath extracts a Read call's file_path. A malformed input protects

@@ -140,6 +140,10 @@ func TestPlanURIPermittedInReadOnlyMode(t *testing.T) {
 	if got.Behavior != perm.Permit || got.Reason != "mode: read-only plan artifact" {
 		t.Errorf("plan write = %+v, want the plan artifact permit", got)
 	}
+	selected := settings.HasPermissionToUseTool("Write", map[string]any{"file_path": "plan://ship?ifVersion=1-2"}, session)
+	if selected.Behavior != perm.Permit || selected.Reason != "mode: read-only plan artifact" {
+		t.Errorf("plan write with selector = %+v, want the plan artifact permit", selected)
+	}
 	// The resource parser accepts an upper-case scheme, so the gate must resolve
 	// the same target instead of reading it as an unknown path.
 	upper := settings.HasPermissionToUseTool("Write", map[string]any{"file_path": "Plan://ship"}, session)

@@ -186,7 +186,7 @@ func TestMainSessionPagingKeepsOwner(t *testing.T) {
 	if err != nil || out == nil {
 		t.Fatalf("filter: %v, %v", out, err)
 	}
-	if !strings.Contains(out.Content.Text(), "blobs/tool-result/"+owner+"/call-paged") {
+	if !strings.Contains(out.Content.Text(), "artifact://call-paged") {
 		t.Fatal("paged result lost its original owner")
 	}
 	out, err = params.ResultFilter(context.Background(), sdkagent.PostToolContext{Result: sdkagent.TextResult("small")})

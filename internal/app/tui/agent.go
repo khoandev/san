@@ -596,7 +596,11 @@ func (m *model) StopAgentRuntime() error {
 func (m *model) ResetAgentRuntime() error {
 	m.continueReady = false
 	m.setPlan(session.PlanState{})
-	m.planReturnMode = setting.ModeNormal
+	// A reset can happen mid-planning (/clear); plan mode is still on, so its
+	// return mode must survive or an approval would land in normal mode.
+	if m.env.OperationMode != setting.ModeReadOnly {
+		m.planReturnMode = setting.ModeNormal
+	}
 	m.planNudgeCount = 0
 	m.planReview = nil
 	m.planExec = nil

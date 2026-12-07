@@ -48,7 +48,7 @@ func TestResultLimiterPersistsUnderNativeOwner(t *testing.T) {
 	if out.Details != "raw details" || original.Content.Text() != full || !utf8.ValidString(out.Content.Text()) {
 		t.Fatal("preview changed original result or details")
 	}
-	marker := "[Full output persisted to blobs/tool-result/" + fixture.Session.ID() + "/native-call]"
+	marker := "[Full output persisted: artifact://native-call]"
 	if !strings.HasSuffix(out.Content.Text(), marker) {
 		t.Fatalf("marker changed: %q", out.Content.Text()[len(out.Content.Text())-len(marker):])
 	}

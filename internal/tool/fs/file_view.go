@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"sync"
 	"time"
+
+	"github.com/genai-io/san/internal/resource"
 )
 
 // fileStamp is the on-disk state (mtime + size) a file had the last time the
@@ -26,13 +28,27 @@ type fileStamp struct {
 type FileViews struct {
 	mu    sync.Mutex
 	views map[string]fileStamp
+	cache *resource.Cache
 }
 
 var defaultFileViews = NewFileViews()
 
 type fileViewsKey struct{}
 
-func NewFileViews() *FileViews { return &FileViews{views: make(map[string]fileStamp)} }
+func NewFileViews() *FileViews {
+	return &FileViews{views: make(map[string]fileStamp), cache: resource.NewCache()}
+}
+
+// Cache returns the conversation's content cache, creating it for a FileViews
+// built as a zero value.
+func (f *FileViews) Cache() *resource.Cache {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.cache == nil {
+		f.cache = resource.NewCache()
+	}
+	return f.cache
+}
 
 // WithFileViews binds observations to a conversation, without resetting other owners.
 func WithFileViews(ctx context.Context, views *FileViews) context.Context {
@@ -85,8 +101,10 @@ func RecordFileWritten(filePath string, contexts ...context.Context) {
 // conversation rather than the process lifetime.
 func ResetFileViews() {
 	defaultFileViews.mu.Lock()
-	defer defaultFileViews.mu.Unlock()
 	clear(defaultFileViews.views)
+	cache := defaultFileViews.cache
+	defaultFileViews.mu.Unlock()
+	cache.Clear()
 }
 
 // fileView classifies how current the model's view of a file is.

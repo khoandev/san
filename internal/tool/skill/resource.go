@@ -74,7 +74,7 @@ func (h *Handler) Read(ctx context.Context, t resource.Target, _ resource.ReadOp
 	if err != nil {
 		return nil, fmt.Errorf("open skill directory: %w", err)
 	}
-	defer root.Close()
+	defer func() { _ = root.Close() }()
 
 	file, err := root.Open(filepath.FromSlash(rel))
 	if err != nil {

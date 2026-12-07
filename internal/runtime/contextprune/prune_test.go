@@ -174,6 +174,32 @@ func TestPlanURIReadsSurvivePruning(t *testing.T) {
 	}
 }
 
+// TestPlanURISelectorReadsSurvivePruning keeps a protected plan read that
+// carries a selector: the protector sees the selector-free spelling.
+func TestPlanURISelectorReadsSurvivePruning(t *testing.T) {
+	opts := testOptions()
+	opts.ProtectReadPath = func(path string) bool {
+		if slug, ok := strings.CutPrefix(path, "plan://"); ok {
+			path = "/plans/" + slug + "-plan.md"
+		}
+		return strings.HasPrefix(path, "/plans/")
+	}
+	msgs := []core.Message{
+		userMsg("u1", "first"),
+		assistantMsg("a1", ai.ToolCall{ID: "p1", Name: "Read", Input: `{"file_path":"plan://ship?ifVersion=1-2"}`}),
+		resultMsg("r1", "p1", "Read", bigText(16), false),
+		assistantMsg("a2", ai.ToolCall{ID: "p2", Name: "Read", Input: `{"file_path":"plan://ship?ifVersion=1-2"}`}),
+		resultMsg("r2", "p2", "Read", bigText(16), false),
+	}
+
+	out := New(opts).Apply(msgs, 1_000_000)
+	for _, i := range []int{2, 4} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(16) {
+			t.Errorf("plan://?ifVersion result %d was pruned: %q", i, got)
+		}
+	}
+}
+
 func TestDecisionsStayStableAcrossRequests(t *testing.T) {
 	msgs := duplicateConversation()
 	pruner := New(testOptions())

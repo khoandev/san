@@ -3,6 +3,8 @@ package resource
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -184,5 +186,175 @@ func TestHandlerErrorPassesThrough(t *testing.T) {
 	r.Register(&stubHandler{schemes: []string{"fail"}, readErr: want})
 	if _, err := r.Read(context.Background(), "fail://x", ReadOptions{}); !errors.Is(err, want) {
 		t.Fatalf("error = %v, want %v", err, want)
+	}
+}
+
+func TestParseSelectors(t *testing.T) {
+	tests := []struct {
+		raw       string
+		path      string
+		fragment  string
+		lineStart int
+		lineEnd   int
+		meta      bool
+		version   string
+	}{
+		{"notes.txt#L2-L4", "notes.txt", "L2-L4", 2, 4, false, ""},
+		{"./notes.txt#L5", "./notes.txt", "L5", 5, 5, false, ""},
+		{"https://host/a?x=1", "host/a?x=1", "", 0, 0, false, ""},
+		{"https://host/a?meta", "host/a", "", 0, 0, true, ""},
+		{"plan://ship?ifVersion=12-34#L2-L3", "ship", "L2-L3", 2, 3, false, "12-34"},
+		{"plan://ship?ifVersion=1&ifVersion=2", "ship?ifVersion=1&ifVersion=2", "", 0, 0, false, ""},
+		{"plan://ship?meta&x=1", "ship?meta&x=1", "", 0, 0, false, ""},
+		{"notes.txt#section", "notes.txt#section", "", 0, 0, false, ""},
+		{"notes.txt#L0", "notes.txt", "L0", 1, 1, false, ""},
+		{"notes.txt#L5-L3", "notes.txt", "L5-L3", 5, 3, false, ""},
+	}
+	for _, tt := range tests {
+		got := Parse(tt.raw)
+		if got.Raw != tt.raw || got.Path != tt.path || got.Fragment != tt.fragment ||
+			got.LineStart != tt.lineStart || got.LineEnd != tt.lineEnd {
+			t.Errorf("Parse(%q) = %+v, want path %q fragment %q range %d-%d", tt.raw, got, tt.path, tt.fragment, tt.lineStart, tt.lineEnd)
+		}
+		if _, ok := got.Query["meta"]; ok != tt.meta {
+			t.Errorf("Parse(%q) meta = %v, want %v", tt.raw, ok, tt.meta)
+		}
+		if version := got.Query.Get("ifVersion"); version != tt.version {
+			t.Errorf("Parse(%q) ifVersion = %q, want %q", tt.raw, version, tt.version)
+		}
+	}
+}
+
+func TestSelectorHelpers(t *testing.T) {
+	if err := (Target{Fragment: "L5-L3", LineStart: 5, LineEnd: 3}).SelectorError(); err == nil || err.Error() != "invalid line range: #L5-L3" {
+		t.Errorf("SelectorError = %v", err)
+	}
+	if err := (Target{}).SelectorError(); err != nil {
+		t.Errorf("SelectorError(no selector) = %v", err)
+	}
+	got := Target{LineStart: 2, LineEnd: 4}.ApplyOptions(ReadOptions{Offset: 9, Limit: 9})
+	if got != (ReadOptions{Offset: 2, Limit: 3}) {
+		t.Errorf("ApplyOptions = %+v", got)
+	}
+	if got := (Target{}).ApplyOptions(ReadOptions{Offset: 9, Limit: 9}); got != (ReadOptions{Offset: 9, Limit: 9}) {
+		t.Errorf("ApplyOptions(no selector) = %+v", got)
+	}
+	for raw, want := range map[string]string{
+		"plan://ship?ifVersion=x#L2-L3": "plan://ship",
+		"notes.txt?meta":                "notes.txt",
+		"https://host/a?x=1":            "https://host/a?x=1",
+		"notes.txt#section":             "notes.txt#section",
+	} {
+		if got := StripSelectors(raw); got != want {
+			t.Errorf("StripSelectors(%q) = %q, want %q", raw, got, want)
+		}
+	}
+	if (Target{Query: map[string][]string{"meta": {""}}}).HasSelector() != true {
+		t.Error("HasSelector(query) = false")
+	}
+}
+
+type locatedHandler struct {
+	schemes []string
+	path    string
+	desc    string
+	reads   int
+	doc     *Document
+}
+
+func (h *locatedHandler) Schemes() []string { return h.schemes }
+func (h *locatedHandler) Describe() string  { return h.desc }
+func (h *locatedHandler) Read(context.Context, Target, ReadOptions) (*Document, error) {
+	h.reads++
+	return h.doc, nil
+}
+func (h *locatedHandler) Locate(context.Context, Target) (string, bool) { return h.path, true }
+
+func locatedFixture(t *testing.T) (*Router, *locatedHandler, string, os.FileInfo) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "doc.txt")
+	if err := os.WriteFile(path, []byte("hello\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := &locatedHandler{
+		schemes: []string{"demo"},
+		path:    path,
+		desc:    "located document",
+		doc:     &Document{Path: "demo://thing", FilePath: path, Text: "hello\n"},
+	}
+	router := NewRouter()
+	router.Register(handler)
+	return router, handler, path, info
+}
+
+func TestRouterMetaUsesStatOnly(t *testing.T) {
+	router, handler, _, info := locatedFixture(t)
+	doc, err := router.Read(context.Background(), "demo://thing?meta", ReadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "resource: demo://thing?meta\n" +
+		"scheme: demo\n" +
+		"path: thing\n" +
+		"read: allow\n" +
+		"write: allow\n" +
+		"description: located document\n" +
+		"size: 6\n" +
+		"version: " + versionOf(info)
+	if doc.Text != want {
+		t.Errorf("meta = %q, want %q", doc.Text, want)
+	}
+	if doc.Observed {
+		t.Error("meta marked the document observed")
+	}
+	if handler.reads != 0 {
+		t.Errorf("meta called handler Read %d times", handler.reads)
+	}
+}
+
+func TestRouterIfVersionUsesStatOnly(t *testing.T) {
+	router, handler, path, info := locatedFixture(t)
+	doc, err := router.Read(context.Background(), "demo://thing?ifVersion="+versionOf(info), ReadOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(doc.Text, "unchanged: demo://thing?ifVersion=") || len(doc.Text) >= 200 {
+		t.Errorf("unchanged text = %q", doc.Text)
+	}
+	if !doc.Observed || doc.FilePath != path {
+		t.Errorf("unchanged document = %+v", doc)
+	}
+	if handler.reads != 0 {
+		t.Errorf("equal version called handler Read %d times", handler.reads)
+	}
+
+	if _, err := router.Read(context.Background(), "demo://thing?ifVersion=0-0", ReadOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if handler.reads != 1 {
+		t.Errorf("changed version called handler Read %d times, want 1", handler.reads)
+	}
+}
+
+func TestConditionalReadNeedsLocator(t *testing.T) {
+	router := NewRouter()
+	router.Register(&readOnlyHandler{schemes: []string{"readonly"}})
+	_, err := router.Read(context.Background(), "readonly://x?ifVersion=1-2", ReadOptions{})
+	if err == nil || err.Error() != "conditional read is not supported for readonly://" {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestWriteRejectsSelectors(t *testing.T) {
+	router, _, _, _ := locatedFixture(t)
+	for _, raw := range []string{"demo://thing?meta", "demo://thing#L2"} {
+		_, err := router.Write(context.Background(), raw, "x")
+		if err == nil || err.Error() != "selectors are read-only; remove ?meta, ?ifVersion, or #L" {
+			t.Errorf("Write(%q) error = %v", raw, err)
+		}
 	}
 }

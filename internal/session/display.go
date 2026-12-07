@@ -111,36 +111,24 @@ func (s *Store) ChatRows(projection Projection) []core.ChatMessage {
 			details[p.CallID] = slices.Clone(p.Details)
 		}
 	}
-	marker := "\n\n[Full output persisted to blobs/tool-result/"
 	for i := range rows {
 		result := rows[i].ToolResult
 		if result == nil {
 			continue
 		}
 		rows[i].ToolDetails = displayToolDetails(details[result.ToolCallID])
-		if ValidateStorageID(projection.SessionID()) != nil {
-			continue
-		}
 		for j := range result.Content {
 			block := &result.Content[j]
 			if block.Type != ai.BlockText {
 				continue
 			}
-			_, suffix, ok := strings.Cut(block.Text, marker)
+			// Forked messages keep their original marker; resolve only inside
+			// this session, never by following the marker's session directory.
+			callID, ok := ParseArtifactRef(block.Text)
 			if !ok {
 				continue
 			}
-			// Forked messages keep their original marker; resolve only inside
-			// this session, never by following the marker's session directory.
-			origin, suffix, ok := strings.Cut(suffix, "/")
-			if !ok || ValidateStorageID(origin) != nil {
-				continue
-			}
-			id, _, ok := strings.Cut(suffix, "]")
-			if !ok || ValidateStorageID(id) != nil {
-				continue
-			}
-			if data, err := os.ReadFile(filepath.Join(s.toolResultsDir(projection.SessionID()), id)); err == nil {
+			if data, err := s.ReadToolResult(projection.SessionID(), callID); err == nil {
 				block.Text = string(data)
 			}
 		}

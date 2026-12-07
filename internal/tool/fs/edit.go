@@ -431,6 +431,9 @@ func hookResponse(payload string, targets []*editTarget) map[string]any {
 // and the cwd-relative path for a file.
 func resolveEditTarget(ctx context.Context, raw, cwd string) (path, display string, err error) {
 	t := resource.Parse(raw)
+	if t.HasSelector() {
+		return "", "", &tool.ToolError{Message: "selectors are read-only; remove ?meta, ?ifVersion, or #L"}
+	}
 	if t.Scheme == resource.FileScheme {
 		path = resolveEditPath(t.Path, cwd)
 		return path, displayPath(path, cwd), nil

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/genai-io/san/internal/resource"
 )
 
 var benchmarkResult resultSink
@@ -36,7 +38,10 @@ func runReadBench(b *testing.B, dir, target string) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for b.Loop() {
-		result := (&ReadTool{}).Execute(context.Background(), map[string]any{"file_path": target}, dir)
+		// A fresh owner starts cold: this measures the uncached path even
+		// after the router gained its content cache.
+		ctx := WithFileViews(context.Background(), NewFileViews())
+		result := (&ReadTool{}).Execute(ctx, map[string]any{"file_path": target}, dir)
 		benchmarkResult = resultSink{success: result.Success, lines: len(result.Lines)}
 	}
 }
@@ -49,4 +54,29 @@ func BenchmarkReadPlainPath(b *testing.B) {
 func BenchmarkReadFileURI(b *testing.B) {
 	dir, path := benchmarkFile(b)
 	runReadBench(b, dir, "file://"+path)
+}
+
+func BenchmarkReadCached(b *testing.B) {
+	dir, path := benchmarkFile(b)
+	views := NewFileViews()
+	ctx := resource.WithCache(WithFileViews(context.Background(), views), views.Cache())
+	ctx = resource.WithCWD(ctx, dir)
+	opts := resource.ReadOptions{Offset: 0, Limit: maxReadLines}
+	if _, err := resource.Default().Read(ctx, path, opts); err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for b.Loop() {
+		doc, err := resource.Default().Read(ctx, path, opts)
+		if err != nil {
+			b.Fatal(err)
+		}
+		benchmarkResult = resultSink{success: true, lines: len(doc.Lines)}
+	}
+}
+
+func BenchmarkReadLineSelector(b *testing.B) {
+	dir, path := benchmarkFile(b)
+	runReadBench(b, dir, path+"#L100-L120")
 }

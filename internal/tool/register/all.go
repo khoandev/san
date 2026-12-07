@@ -5,6 +5,7 @@
 package register
 
 import (
+	_ "github.com/genai-io/san/internal/resource/artifact"
 	_ "github.com/genai-io/san/internal/resource/conflict"
 	_ "github.com/genai-io/san/internal/resource/help"
 	_ "github.com/genai-io/san/internal/resource/local"

@@ -53,8 +53,17 @@ func (t *ReadTool) Execute(ctx context.Context, params map[string]any, cwd strin
 	offset := tool.GetInt(params, "offset", 0)
 	limit := tool.GetInt(params, "limit", maxReadLines)
 
+	target := resource.Parse(raw)
+	if err := target.SelectorError(); err != nil {
+		return toolresult.NewErrorResult(t.Name(), err.Error())
+	}
+	opts := target.ApplyOptions(resource.ReadOptions{Offset: offset, Limit: limit})
+	offset, limit = opts.Offset, opts.Limit
+
+	views := observations([]context.Context{ctx})
 	ctx = resource.WithCWD(ctx, cwd)
-	doc, err := resource.Default().Read(ctx, raw, resource.ReadOptions{Offset: offset, Limit: limit})
+	ctx = resource.WithCache(ctx, views.Cache())
+	doc, err := resource.Default().Read(ctx, raw, opts)
 	if err != nil {
 		return toolresult.NewErrorResult(t.Name(), err.Error())
 	}

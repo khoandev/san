@@ -30,7 +30,7 @@ func (p ResultLimiter) Filter(_ context.Context, c sdkagent.PostToolContext) (*s
 	out := c.Result
 	if p.Store != nil && p.SessionID != "" {
 		if err := p.Store.PersistToolResult(p.SessionID, c.Call.ID, full); err == nil {
-			out.Content = ai.TextContent(fmt.Sprintf("%s\n\n[Full output persisted to blobs/tool-result/%s/%s]", preview, p.SessionID, c.Call.ID))
+			out.Content = ai.TextContent(fmt.Sprintf("%s\n\n%s", preview, session.ArtifactRef(c.Call.ID)))
 			return &out, nil
 		}
 	}

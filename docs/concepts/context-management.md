@@ -45,6 +45,16 @@ must be read-only, and a macro qualifies only when every step is read-only.
 Pipes and quoting are fine; expansions, redirections, and fish chaining words
 are not. Failed Sloppy Edit payloads are the main target of error purging.
 
+A protected read is matched after its [selectors](resources.md#selectors) are
+stripped, so `plan://ship?ifVersion=...` stays protected like `plan://ship`.
+Selectors remain part of the call signature, so a conditional read and a full
+read are not collapsed as duplicates.
+
+An oversized tool result keeps a short preview plus a stable
+`artifact://<call-id>` marker. The full body leaves the prompt, and the model
+can read it on demand through the Read tool; the router's bounded content cache
+serves a repeated read without touching the tool again.
+
 ## Request layout
 
 | Request field | What goes in it |
@@ -81,6 +91,7 @@ The full transcript stays intact. Resume loads only the active messages, adds an
 | Hosts and [`reminder.Queue`](../packages/reminder.md) | Hosts register sources; the queue prepares reminder updates for input. |
 | `internal/core/compact.go`, `internal/runtime/compaction.go` | Trigger compaction and restore context. |
 | `internal/runtime/contextprune` | Trim request-only duplicate output and old failed arguments under a cache-cost gate. |
-| `internal/session` | Record requests and reconstruct active messages. |
+| `internal/resource` | Resolve selectors, metadata, conditional reads, and the bounded per-conversation content cache. |
+| `internal/session` | Record requests and reconstruct active messages; persist oversized tool results for `artifact://`. |
 
 Use the [Inspector](../guides/inspector.md) to check that no-op reloads preserve the prefix, published changes reach the next request, and compact or resume doesn't duplicate unchanged reminders. `contextPruning` is opt-out; turn it off when a stable prefix matters more than the tokens it removes.

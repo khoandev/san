@@ -376,6 +376,44 @@ func TestApproveAndExecuteKeepsTheReturnMode(t *testing.T) {
 	}
 }
 
+func TestResumedPlanModeReturnsToTheLaunchMode(t *testing.T) {
+	m := planTestModel(t)
+	m.env.OperationMode = setting.ModeBypassPermissions
+	m.applyResumedOperationMode(setting.ModeReadOnly.PersistenceName())
+
+	if m.env.OperationMode != setting.ModeReadOnly {
+		t.Fatalf("resumed mode = %v, want read-only", m.env.OperationMode)
+	}
+	if m.planReturnMode != setting.ModeBypassPermissions {
+		t.Fatalf("return mode = %v, want the launch YOLO mode", m.planReturnMode)
+	}
+
+	req := &tool.QuestionRequest{
+		Kind:      tool.QuestionKindPlan,
+		Detail:    "## Context\n\nbody",
+		Questions: []tool.Question{{Header: "Ship it"}},
+	}
+	response := &tool.QuestionResponse{Answers: map[int][]string{0: {plantool.ApproveLabel}}}
+	m.handlePlanResponse(req, response)
+
+	if got := m.env.OperationMode; got != setting.ModeBypassPermissions {
+		t.Fatalf("mode after resuming and approving = %v, want YOLO", got)
+	}
+}
+
+func TestAgentRuntimeResetKeepsPlanReturnMode(t *testing.T) {
+	m, _ := resumedModel(t, nil)
+	m.env.OperationMode = setting.ModeReadOnly
+	m.planReturnMode = setting.ModeBypassPermissions
+
+	if err := m.ResetAgentRuntime(); err != nil {
+		t.Fatal(err)
+	}
+	if m.env.OperationMode != setting.ModeReadOnly || m.planReturnMode != setting.ModeBypassPermissions {
+		t.Fatalf("mode = %v return = %v, want plan still returning to YOLO", m.env.OperationMode, m.planReturnMode)
+	}
+}
+
 func TestAdjustPlanOptionsWithholdsKeepNearFullContext(t *testing.T) {
 	hasKeep := func(req *tool.QuestionRequest) bool {
 		for _, option := range req.Questions[0].Options {

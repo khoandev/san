@@ -2,7 +2,7 @@
 
 One router resolves every address the agent reads or writes: a plain file path,
 `file://`, `http(s)://`, and the internal `skill`, `plan`, `memory`, `agent`,
-`proc`, `history`, `local`, `help`, and `conflict` namespaces.
+`proc`, `history`, `local`, `help`, `conflict`, and `artifact` namespaces.
 `internal/resource` owns the scheme registry; each capability owns its handler.
 
 ## Schemes
@@ -20,6 +20,7 @@ One router resolves every address the agent reads or writes: a plain file path,
 | `local://<path>` | Session scratch space | yes | yes |
 | `help://` | Tool reference | yes | no |
 | `conflict://` | Merge-conflict blocks seen by a read | yes | no |
+| `artifact://<call-id>` | Full tool output persisted from a preview | yes | no |
 
 A string without `://` is a file path, so existing tool calls keep their old
 spelling. `Read` and `Write` share one model-facing parameter: `file_path`
@@ -54,6 +55,49 @@ and `base` sections with file line numbers; `conflict://<id>/ours` (or
 through `Edit` on the backing file. A read whose file has conflict markers
 appends `conflicts: N block(s) — conflict://<id>` to its output.
 
+`artifact://` exposes a tool result the runtime spilled because it exceeded
+100 KB. The transcript keeps a short preview plus a marker such as
+`[Full output persisted: artifact://<call-id>]`; the marker is stable, so the
+same call ID keeps addressing the same blob. Bare `artifact://` lists the
+persisted call IDs for the current session; `artifact://<call-id>` reads the
+full body, capped at 5 MiB. A forked conversation resolves a marker inside its
+own session directory, never the directory named in the marker. The scheme is
+read-only, and a missing session or working directory is reported rather than
+guessed.
+
+## Selectors
+
+A target may carry a read selector after its path. Selectors are removed from
+the parsed path but never from the raw spelling, so a URL query that is not a
+control selector stays part of the URL:
+
+| Selector | Meaning |
+|---|---|
+| `#L10` | Read line 10 only |
+| `#L10-L20` | Read lines 10 through 20 |
+| `?meta` | Return resource metadata instead of content |
+| `?ifVersion=<token>` | Return `unchanged:` when the backing file still matches the token; otherwise read it |
+
+Precedence is `ifVersion`, then `meta`, then the line range. `?ifVersion=1-2`
+with two values, or any query key other than `meta` and `ifVersion`, is not a
+selector: it stays in the path exactly as before. A fragment that is not
+`#L<digits>` or `#L<digits>-L<digits>` also stays in the path. A start of 0
+clamps to 1; an end below the start reports
+`invalid line range: #<fragment>`.
+
+Selectors are read-only. `Write` and `Edit` refuse a target that carries one
+with `selectors are read-only; remove ?meta, ?ifVersion, or #L`.
+
+`?meta` returns these lines in order: `resource`, `scheme`, `path`, `read`,
+`write`, `description`, and, when the handler names a backing file and it can
+be stat'ed, `size` and `version`. The version token is the backing file's
+modification time in nanoseconds plus its size, so a conditional read needs a
+stat, not a full read. A handler without a locator reports that conditional
+reads are unsupported.
+
+Metadata and conditional reads never call the handler's `Read`: a handler
+call counter stays unchanged in tests.
+
 ## Paging
 
 `offset` and `limit` paginate every handler that returns text, not just files.
@@ -81,16 +125,32 @@ operations it supports:
 - `Locator` names the backing file so Write can stat and diff before it writes.
 
 A missing capability is the first refusal: Write to `http://`, `skill://`,
-`memory://`, `agent://`, `proc://`, `history://`, `help://`, or `conflict://`
-reports `not writable`, and Edit to a scheme without a locator or writer reports
-`not editable`. A handler
+`memory://`, `agent://`, `proc://`, `history://`, `help://`, `conflict://`, or
+`artifact://` reports `not writable`, and Edit to a scheme without a locator or
+writer reports `not editable`. A handler
 may also declare a read and write `Access` policy. `AccessDeny` refuses the
 operation; `AccessPrompt` requires confirmation unless a session grant or allow
 rule covers the call.
 
 Handlers are stateless. They read on demand from the context the tool supplies
 (working directory, plans directory, scratch directory, tool catalogue, memory
-store, agent registry, conflict registry), so the router never caches content.
+store, agent registry, conflict registry). Content caching lives in the router,
+not in a handler.
+
+## Content cache
+
+The router caches a read only when the handler implements `Locator` and its
+backing file can be stat'ed. The key is the scheme, the cleaned backing path,
+the version token, and the read window. A conversation owns one cache, bounded
+to 8 MiB across at most 64 entries; documents below 8 KiB are not cached.
+Eviction is least-recently-used. Two keys whose content hashes equal share one
+stored document, so the same bytes are not held twice.
+
+A version change misses, so a cached document is never served from a stale
+file. `?meta` and `?ifVersion` bypass the cache entirely. `ResetFileViews`
+clears the cache at the same boundary that forgets observed file state: `/clear`
+and loading another conversation. The TUI uses the default views, ACP uses its
+per-session views, and a one-shot CLI run uses the default process views.
 
 ## Permissions
 
@@ -113,8 +173,6 @@ permitted there, the same as its `<plans dir>/<slug>-plan.md` spelling.
 
 ## Deliberately omitted schemes
 
-- `artifact://`: sessions address tool-result blobs by file path and expose no
-  stable model-facing artifact namespace.
 - `rule://`: San has no rulebook of addressable rule documents; permission
   rules are configuration.
 - `cfg://`: settings files carry provider secrets and environment values, and

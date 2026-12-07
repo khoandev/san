@@ -165,6 +165,22 @@ func (m *model) resolveSessionModel(history session.Projection) (llm.Provider, *
 	return provider, info, nil
 }
 
+// applyResumedOperationMode restores a session's recorded mode. A read-only
+// restore is plan mode with no entry that saw the launch mode, so record the
+// launch mode as the return mode on its behalf.
+func (m *model) applyResumedOperationMode(recorded string) {
+	startup := m.env.OperationMode
+	mode := resumeOperationMode(recorded, startup)
+	if mode == m.env.OperationMode {
+		return
+	}
+	m.env.OperationMode = mode
+	if mode == setting.ModeReadOnly {
+		m.planReturnMode = startup
+	}
+	m.applyOperationMode()
+}
+
 func (m *model) restoreHistory(history session.Projection) error {
 	provider, info, err := m.resolveSessionModel(history)
 	if err != nil {
@@ -222,10 +238,7 @@ func (m *model) restoreHistory(history session.Projection) error {
 	if config.Mode != nil {
 		savedMode = *config.Mode
 	}
-	if mode := resumeOperationMode(savedMode, m.env.OperationMode); mode != m.env.OperationMode {
-		m.env.OperationMode = mode
-		m.applyOperationMode()
-	}
+	m.applyResumedOperationMode(savedMode)
 	// The restored plan is a reminder: emit it unless the restored history still
 	// carries the approved copy.
 	m.features.Reminder.RequeueSystemReminders()

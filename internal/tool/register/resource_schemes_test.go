@@ -14,7 +14,7 @@ import (
 // TestEverySchemeRegistered pins the scheme catalogue every host serves.
 func TestEverySchemeRegistered(t *testing.T) {
 	want := []string{
-		"agent", "conflict", "file", "help", "history", "http",
+		"agent", "artifact", "conflict", "file", "help", "history", "http",
 		"https", "local", "memory", "plan", "proc", "skill",
 	}
 	got := resource.Default().Schemes()

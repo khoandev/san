@@ -37,7 +37,7 @@ func (h *ResourceHandler) Read(ctx context.Context, t resource.Target, _ resourc
 	if err != nil {
 		return nil, err
 	}
-	defer store.Close()
+	defer func() { _ = store.Close() }()
 
 	if t.Path == "" {
 		page, err := store.List(ctx, ListQuery{})

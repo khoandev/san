@@ -16,6 +16,7 @@ import (
 	"github.com/genai-io/san/internal/localfs"
 	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/plugin"
+	"github.com/genai-io/san/internal/resource"
 	resourcehelp "github.com/genai-io/san/internal/resource/help"
 	resourcememory "github.com/genai-io/san/internal/resource/memory"
 	"github.com/genai-io/san/internal/runtime/contextprune"
@@ -358,7 +359,7 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		// it would force a re-read at the worst moment. A plan:// read is
 		// resolved to the backing file so both spellings stay protected.
 		pruneOpts.ProtectReadPath = func(path string) bool {
-			if slug, ok := strings.CutPrefix(path, "plan://"); ok {
+			if slug, ok := strings.CutPrefix(resource.StripSelectors(path), "plan://"); ok {
 				if s, err := planfs.Slug(slug); err == nil {
 					path = planfs.Path(plansDir, s)
 				}

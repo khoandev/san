@@ -93,6 +93,10 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
   `Slash input -> registry lookup -> handler or expanded prompt`
 
+- [Resources](concepts/resources.md) — Resolves every address the agent reads or writes through one router. `Read` accepts line ranges (`#L10-L20`), metadata (`?meta`), and conditional reads (`?ifVersion`); oversized tool output stays available as `artifact://<call-id>` while the prompt holds a preview.
+
+  `One file_path -> scheme router -> bounded content or artifact`
+
 ## Models, behavior, and permissions
 
 - [Models and providers](packages/llm.md) — Separates model choice and credentials from the agent loop. `/models` manages provider connections and model selection. At inference time, a shared client invokes the resolved provider and streams its response back to the runtime.

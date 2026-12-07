@@ -55,9 +55,18 @@ func TestResolveHrefInternalSchemes(t *testing.T) {
 	ctx := resource.WithCWD(context.Background(), root)
 	ctx = planfs.WithDir(ctx, plansDir)
 	ctx = localfs.WithDir(ctx, localDir)
+	if err := os.WriteFile(filepath.Join(root, "note.md"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
+	if got, want := ResolveHref(ctx, "note.md#L2-L3"), "file://"+filepath.ToSlash(filepath.Join(root, "note.md")); got != want {
+		t.Errorf("ResolveHref(note.md#L2-L3) = %q, want %q", got, want)
+	}
 	if got, want := ResolveHref(ctx, "plan://demo"), "file://"+filepath.ToSlash(filepath.Join(plansDir, "demo-plan.md")); got != want {
 		t.Errorf("ResolveHref(plan://demo) = %q, want %q", got, want)
+	}
+	if got, want := ResolveHref(ctx, "plan://demo?meta"), "file://"+filepath.ToSlash(filepath.Join(plansDir, "demo-plan.md")); got != want {
+		t.Errorf("ResolveHref(plan://demo?meta) = %q, want %q", got, want)
 	}
 	if got, want := ResolveHref(ctx, "local://notes/todo.md"), "file://"+filepath.ToSlash(filepath.Join(localDir, "notes", "todo.md")); got != want {
 		t.Errorf("ResolveHref(local://notes/todo.md) = %q, want %q", got, want)

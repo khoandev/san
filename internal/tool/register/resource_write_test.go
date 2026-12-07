@@ -14,6 +14,7 @@ import (
 // applies to every registered scheme, not just a stub.
 func TestOnlyFilesAndPlansAreWritable(t *testing.T) {
 	for _, target := range []string{
+		"artifact://call-1",
 		"http://example.com/page",
 		"https://example.com/page",
 		"skill://demo",
