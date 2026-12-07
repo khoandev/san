@@ -69,9 +69,8 @@ func (m *model) startMemoryInput(parent context.Context, head pendingMessage, ac
 	}
 	startSpinner := !m.needsSpinner()
 	m.memoryInput = r
-	provider, info := m.resolveJudge("")
-	effort := runtime.LowestEffort(provider, m.features.LLM.Store(), info)
-	selector := runtime.Recaller{Provider: provider, Model: info.ModelID, Effort: effort, Recording: r.owner}
+	target := m.tinyTarget()
+	selector := runtime.Recaller{Provider: target.Provider, Model: target.Model, Effort: target.Effort, Recording: r.owner}
 	if svc := m.features.Setting; svc != nil {
 		selector.Timeout = svc.MemoryRecall().Timeout
 		selector.IndexLimits = svc.MemoryPreview()

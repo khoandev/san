@@ -63,13 +63,13 @@ func TestAutopilotModelPickProviderModelThinking(t *testing.T) {
 
 	// Rows: session model, anthropic, openai → openai, filter "mini", then a rung.
 	press(&p, keyDown, keyDown, keyEnter)
-	if p.pickVendor != "openai" {
-		t.Fatalf("pickVendor = %q, want openai", p.pickVendor)
+	if p.model.pickVendor != "openai" {
+		t.Fatalf("pickVendor = %q, want openai", p.model.pickVendor)
 	}
 	typeText(&p, "mini")
 	press(&p, keyEnter)
-	if p.pickModel != "openai/gpt-5-mini" {
-		t.Fatalf("a reasoning model should open its thinking rungs, pickModel = %q", p.pickModel)
+	if p.model.pickModel != "openai/gpt-5-mini" {
+		t.Fatalf("a reasoning model should open its thinking rungs, pickModel = %q", p.model.pickModel)
 	}
 	press(&p, keyDown, keyEnter) // default, low → low
 
@@ -82,7 +82,7 @@ func TestAutopilotModelPickProviderModelThinking(t *testing.T) {
 
 	// A model that doesn't reason skips the rung step and drops the old rung.
 	p.beginModelPick()
-	p.modelCursor = 1 // anthropic
+	p.model.modelCursor = 1 // anthropic
 	press(&p, keyEnter, keyEnter)
 	if p.snap.Model != "anthropic/claude-haiku-4-5" || p.snap.ThinkingEffort != "" {
 		t.Fatalf("model = %q effort = %q, want haiku with no rung", p.snap.Model, p.snap.ThinkingEffort)
@@ -90,7 +90,7 @@ func TestAutopilotModelPickProviderModelThinking(t *testing.T) {
 
 	// The provider list's first row resets to the session model.
 	p.beginModelPick()
-	p.modelCursor = 0
+	p.model.modelCursor = 0
 	press(&p, keyEnter)
 	if p.snap.Model != "" {
 		t.Fatalf("model = %q, want empty (session model)", p.snap.Model)

@@ -45,7 +45,7 @@ Asides follow the same [Context Management principles](context-management.md#pri
 - **Fresh state over cache hits.** Use a read-only snapshot. Changes take effect on the next eligible request; never rewrite an in-flight or historical request.
 - **Apply only the accepted result.** Keep Aside working messages out of main history. Apply a relevant Reminder at the next supported model boundary, or display a Notice without feeding it back to the model. A schema is not permission, and an Aside decision does not replace live runtime checks.
 
-The host supplies the model client or provider and model ID, system prompt, and messages for each call. An Aside can borrow a main snapshot or use only its own task messages. There is no per-Aside settings editor for model or prompt overrides.
+The host supplies the model client or provider and model ID, system prompt, and messages for each call. An Aside can borrow a main snapshot or use only its own task messages. There is no per-Aside settings editor for model or prompt overrides. The `tinyModel` setting, edited with `/tiny`, moves the simple auxiliary calls — Recall, Update, and Suggestion — onto one cheaper connected model; an unset or unresolvable choice keeps the session model.
 
 Verify provider prompt caching using reported `cache_read` and `cache_write` usage; reusing a request prefix does not guarantee a hit. A prompt-cache hit and a cached local memory index are separate behaviors.
 

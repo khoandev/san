@@ -75,10 +75,16 @@ func (m *model) startMemoryUpdate(manual bool) tea.Cmd {
 	if !ok {
 		return nil
 	}
+	// The review request is the main model's completed turn; the proposal that
+	// reads it runs on the tiny model when one is set.
+	updaterProvider, updaterModel := provider, model
+	if target := m.tinyTarget(); target.Provider != nil && target.Model != "" {
+		updaterProvider, updaterModel = target.Provider, target.Model
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	r := &memoryUpdate{owner: owner, store: store, manual: manual, ctx: ctx, cancel: cancel}
 	m.memoryUpdate = r
-	updater := memory.Updater{Provider: provider, Model: model, Recording: owner, IndexLimits: m.features.Setting.MemoryPreview()}
+	updater := memory.Updater{Provider: updaterProvider, Model: updaterModel, Recording: owner, IndexLimits: m.features.Setting.MemoryPreview()}
 	return func() tea.Msg {
 		req, err := prefix.Request(ctx, owner)
 		if err != nil {

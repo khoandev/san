@@ -79,6 +79,9 @@ type BuildParams struct {
 	PluginRoot    func() string // optional session-owned invocation scope
 
 	AutoMemory AutoMemoryConfig
+	// TinyModel resolves the model for simple auxiliary calls (memory recall).
+	// Nil or an empty target keeps the main provider/model.
+	TinyModel func() llm.TinyTarget
 
 	// ShellDirHelp overrides cwd guidance without changing execution behavior.
 	// Empty keeps the default for hosts that apply directory changes.
@@ -418,9 +421,17 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	return ag, pg, nil
 }
 
-// MemoryRecaller uses the main model and the configured Wait budget.
+// MemoryRecaller uses the configured tiny model, or the main model when none is
+// set, and the configured Wait budget.
 func (p BuildParams) MemoryRecaller() Recaller {
-	r := Recaller{Provider: p.Provider, Model: p.ModelID, Effort: LowestEffort(p.Provider, nil, &llm.CurrentModelInfo{ModelID: p.ModelID}), Recording: p.Recording, IndexLimits: p.AutoMemory.IndexLimits}
+	provider, model := p.Provider, p.ModelID
+	effort := llm.LowestEffort(p.Provider, nil, &llm.CurrentModelInfo{ModelID: p.ModelID})
+	if p.TinyModel != nil {
+		if target := p.TinyModel(); target.Provider != nil && target.Model != "" {
+			provider, model, effort = target.Provider, target.Model, target.Effort
+		}
+	}
+	r := Recaller{Provider: provider, Model: model, Effort: effort, Recording: p.Recording, IndexLimits: p.AutoMemory.IndexLimits}
 	if p.AutoMemory.Recall.Mode == setting.MemoryRecallWait {
 		r.Timeout = p.AutoMemory.Recall.Timeout
 		if r.Timeout <= 0 {

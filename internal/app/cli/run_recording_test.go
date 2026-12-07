@@ -25,7 +25,7 @@ import (
 func TestPrintRecordsNativeConversationAndFinalState(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	cwd := t.TempDir()
-	params, err := buildPrintParams(cwd, "")
+	params, err := buildPrintParams(cwd, "", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestPrintUpdatesProjectInstructionsWithoutMemoryUpdate(t *testing.T) {
 		aitest.Asks(ai.ToolCall{ID: "edit", Name: "Edit", Input: `{"payload":"*** SM:EDIT AGENTS.md\n*** SM:FIND\nUse make for builds.\n*** SM:PUT\nUse ninja for builds.\n"}`}),
 		aitest.Says("Updated the repository instructions."),
 	)
-	params, err := buildPrintParams(cwd, "")
+	params, err := buildPrintParams(cwd, "", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestPrintRecallsBeforeInferenceWithoutTools(t *testing.T) {
 		}
 	}
 	driver := aitest.New(aitest.Says(`{"selected_memories":["topic.md"]}`), aitest.Says("print answer"))
-	params, err := buildPrintParams(cwd, "")
+	params, err := buildPrintParams(cwd, "", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

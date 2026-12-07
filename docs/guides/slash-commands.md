@@ -7,6 +7,7 @@ Slash commands are typed directly in the TUI input box. They trigger local UI ac
 | Command | Function |
 |---------|----------|
 | `/models` | Select model and manage provider connections |
+| `/tiny` | Select the model for simple auxiliary calls: memory recall, memory update, and input suggestion |
 | `/persona` | Switch the active persona |
 | `/clear` | Clear chat history |
 | `/fork` | Fork the current conversation; running background tasks stay in the original session |

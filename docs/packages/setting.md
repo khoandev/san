@@ -44,6 +44,7 @@ func (s *Settings) IsGitRepo(cwd string) bool
 func (s *Settings) Reload(cwd string) error
 func (s *Settings) DisabledTools() map[string]bool
 func (s *Settings) SubagentModel() string
+func (s *Settings) TinyModel() TinyModelSettings
 func (s *Settings) SearchProvider() string
 func (s *Settings) SetSearchProvider(provider string)
 func (s *Settings) Hooks() map[string][]Hook
@@ -99,6 +100,15 @@ func ResetDefaultSettings()              // test-only
   main model; `"inherit"` overrides a lower-scope worker-model setting. Named
   custom agent definitions retain their `model:` configuration. Agent tool
   invocations never need a `model` parameter.
+
+- `tinyModel` optionally names one connected model for simple auxiliary calls:
+  memory recall, memory update, and the input suggestion. Example:
+  `{"tinyModel":{"model":"deepseek/deepseek-v4","thinkingEffort":"low"}}`. A
+  bare id stays on the session provider, a `vendor/model` ref routes to that
+  connected provider, and an unresolvable ref falls back to the session model.
+  An empty effort uses the model's lightest rung. `/tiny` edits the same block
+  at user scope; auxiliary calls read it live, so a saved choice reaches the
+  next call.
 
 ## Workspace trust
 

@@ -35,7 +35,7 @@ func Print(userMessage, personaName string) (err error) {
 		return err
 	}
 	warnUntrustedWorkspace(cwd)
-	params, err := buildPrintParams(cwd, personaName)
+	params, err := buildPrintParams(cwd, personaName, llmProvider, modelID)
 	if err != nil {
 		return err
 	}
@@ -64,7 +64,7 @@ func Print(userMessage, personaName string) (err error) {
 	return nil
 }
 
-func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
+func buildPrintParams(cwd, personaName string, provider llm.Provider, model string) (runtime.BuildParams, error) {
 	settings, err := setting.LoadForCwd(cwd)
 	if err != nil {
 		return runtime.BuildParams{}, err
@@ -86,6 +86,11 @@ func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
 		memory = setting.MemoryStoreFor(cwd)
 	}
 	policy := runtime.PermissionPolicy{Settings: settings, Session: permissions}
+	store, err := llm.NewStoreForCwd(cwd)
+	if err != nil {
+		return runtime.BuildParams{}, err
+	}
+	tiny := settings.TinyModel
 	return runtime.BuildParams{
 		AutoMemory:    runtime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
 		ModelID:       settings.Model,
@@ -93,6 +98,9 @@ func buildPrintParams(cwd, personaName string) (runtime.BuildParams, error) {
 		CWD:           cwd,
 		Persona:       parts,
 		DisabledTools: setting.WithDefaultDisabledTools(settings.DisabledTools),
+		TinyModel: func() llm.TinyTarget {
+			return llm.ResolveTinyTarget(context.Background(), store, tiny, provider, model)
+		},
 		// Headless uses the same effective policy; prompts become refusals.
 		PermissionRules:  policy.Decide,
 		CanApproveByHook: policy.CanApproveByHook,

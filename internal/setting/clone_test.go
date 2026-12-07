@@ -54,6 +54,7 @@ func TestCloneCopiesEveryField(t *testing.T) {
 		Persona:                 "ml-researcher",
 		AutoSkill:               skill,
 		AutoPilot:               AutoPilotSettings{Model: "openai/gpt"},
+		TinyModel:               TinyModelSettings{Model: "openai/gpt-5-nano", ThinkingEffort: "low"},
 		LastOperationMode:       "auto",
 	}
 	v := reflect.ValueOf(*src)

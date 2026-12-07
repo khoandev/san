@@ -67,6 +67,7 @@ type Model struct {
 	Settings   PanelPopup        // /settings: appearance, optimization, permissions, general
 	Reflection PanelPopup        // /reflect: Auto Memory and Auto Skill
 	Autopilot  AutopilotSelector // /autopilot: the session copilot
+	TinyModel  TinyModelSelector // /tiny: the model for auxiliary calls
 	Transcript TranscriptViewer  // /history and idle Ctrl+O: inspect session messages and tool results
 	Tasks      TaskViewer        // /tasks: inspect background work and review pending approvals
 	Flow       FlowView          // /flow: management, review, and live runs
@@ -151,6 +152,7 @@ func New(cwd string, width int, matchFunc suggest.Matcher, bindings SelectorBind
 		Tool:       NewToolSelector(bindings.LoadDisabled, bindings.UpdateDisabled, bindings.HeldOn),
 		Settings:   NewSettingsSelector(bindings.Setting),
 		Autopilot:  NewAutopilotSelector(),
+		TinyModel:  NewTinyModelSelector(),
 		Reflection: NewReflectionSelector(bindings.Reflection),
 	}
 }

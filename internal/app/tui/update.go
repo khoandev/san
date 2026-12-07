@@ -82,6 +82,7 @@ func (m *model) overlayPanels() []overlayPanel {
 		&m.userInput.Search,
 		&m.userInput.Settings,
 		&m.userInput.Autopilot,
+		&m.userInput.TinyModel,
 		&m.userInput.Reflection,
 		&m.userInput.Transcript,
 		&m.userInput.Tasks, // Native child detail can sit above a Flow inspector.
@@ -323,6 +324,22 @@ func (m *model) dispatch(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.conv.AddNotice("Autopilot config saved")
 		} else {
 			m.conv.AddNotice("Autopilot config saved · shift+tab to engage")
+		}
+		return m, nil
+	case input.TinyModelSavedMsg:
+		// Auxiliary calls read the setting live, so only persist and reload.
+		if err := setting.UpdateTinyModelAt(msg.Config, setting.ScopeUser); err != nil {
+			log.Logger().Warn("persist tiny model failed", zap.Error(err))
+			m.conv.AddNotice("Tiny model could not be saved: " + err.Error())
+			return m, nil
+		}
+		if err := m.features.Setting.Reload(m.env.CWD); err != nil {
+			log.Logger().Warn("reload settings after tiny-model save failed", zap.Error(err))
+		}
+		if msg.Config.Model == "" {
+			m.conv.AddNotice("Tiny model follows the session model")
+		} else {
+			m.conv.AddNotice("Tiny model set to " + msg.Config.Model)
 		}
 		return m, nil
 	case input.GoalSetMsg:

@@ -43,14 +43,9 @@ type AutopilotSelector struct {
 	live    func() setting.AutoPilotSettings // injected; returns the live session config
 	engaged func() bool                      // injected; whether AutoPilot mode is on
 
-	modelSource  func() []string           // injected; connected "vendor/model" refs
-	effortSource func(ref string) []string // injected; a ref's reasoning rungs
-	models       []string                  // apModel: refs loaded on open
-	pickVendor   string                    // apModel: chosen provider; "" = provider list
-	pickModel    string                    // apModel: chosen "vendor/model"; set = rung list
-	efforts      []string                  // apModel: pickModel's reasoning rungs
-	modelFilter  string                    // apModel: typed filter over pickVendor's models
-	modelCursor  int                       // apModel: selection in modelChoices
+	modelSource func() []string // injected; connected "vendor/model" refs
+	models      []string        // apModel: refs loaded on open
+	model       ModelPicker     // apModel: provider → model → rung picker
 
 	active  bool
 	driving bool // AutoPilot mode was on at Enter; the driving steers act only then
@@ -80,6 +75,7 @@ func NewAutopilotSelector() AutopilotSelector {
 	return AutopilotSelector{
 		prompt:  newChromelessTextarea(),
 		mission: newMissionDialog(),
+		model:   ModelPicker{},
 	}
 }
 

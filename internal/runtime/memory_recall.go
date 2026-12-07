@@ -135,15 +135,6 @@ func (r Recaller) selectNotes(ctx context.Context, store system.MemoryStore, que
 	return nil, nil, nil
 }
 
-// LowestEffort is the model's lightest reasoning rung, "" when it has none: a
-// pick from a short list needs no thought, and every second of it is waited on.
-func LowestEffort(p llm.Provider, store *llm.Store, model *llm.CurrentModelInfo) string {
-	if efforts := llm.ThinkingEffortsForModel(p, store, model); len(efforts) > 0 {
-		return efforts[0]
-	}
-	return ""
-}
-
 func memoryID(m system.Memory) string {
 	return filepath.Base(m.Path)
 }

@@ -170,9 +170,25 @@ type Data struct {
 	// steers, how it drives (model + system prompt), and the mission it steers
 	// toward (JSON key "autoPilot").
 	AutoPilot AutoPilotSettings `json:"autoPilot,omitzero"`
+	// TinyModel selects one connected model for simple auxiliary calls (memory
+	// recall, memory update, input suggestion). Empty keeps the session model.
+	TinyModel TinyModelSettings `json:"tinyModel,omitzero"`
 	// LastOperationMode is the user-wide mode restored when starting a new session.
 	LastOperationMode string `json:"lastOperationMode,omitempty"`
 }
+
+// TinyModelSettings names the model auxiliary calls run on. A bare id stays on
+// the session provider; a "vendor/model" ref routes to that connected provider.
+// An unset or unresolvable ref falls back to the session model.
+type TinyModelSettings struct {
+	Model string `json:"model,omitempty"`
+	// ThinkingEffort is the auxiliary model's reasoning rung. Empty uses the
+	// model's lightest rung.
+	ThinkingEffort string `json:"thinkingEffort,omitempty"`
+}
+
+// IsZero reports whether no tiny model was chosen.
+func (t TinyModelSettings) IsZero() bool { return t.Model == "" && t.ThinkingEffort == "" }
 
 // AutoPilotSettings tunes the autopilot copilot. Every field is optional;
 // empty keeps the built-in defaults (session model + built-in system prompt, no

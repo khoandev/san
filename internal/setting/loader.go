@@ -307,6 +307,12 @@ func UpdateAutoPilotAt(cfg AutoPilotSettings, scope Scope) error {
 	return updateSettingsFile(scope, func(d *Data) { d.AutoPilot = cfg })
 }
 
+// UpdateTinyModelAt persists the tiny-model choice at the requested settings
+// level, rewriting only the tinyModel block.
+func UpdateTinyModelAt(cfg TinyModelSettings, scope Scope) error {
+	return updateSettingsFile(scope, func(d *Data) { d.TinyModel = cfg })
+}
+
 // UpdateLastOperationMode persists the user-wide mode restored when a new
 // session starts.
 func UpdateLastOperationMode(mode OperationMode) error {

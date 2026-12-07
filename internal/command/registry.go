@@ -52,6 +52,7 @@ func builtinCommands() []Info {
 		{Name: "think", Description: "Toggle provider-native thinking effort", Group: "Model & context"},
 		{Name: "flow", Description: "Describe a goal to draft a Flow; review, run and recover saved blueprints", Group: "Agents & automation"},
 		{Name: "search", Description: "Select search engine for web search", Group: "Model & context"},
+		{Name: "tiny", Description: "Select the model for simple auxiliary calls (memory recall, memory update, input suggestion)", Group: "Model & context"},
 		{Name: "settings", Description: "Configure appearance, permissions and other settings", Group: "Settings"},
 		{Name: "autopilot", Description: "Configure the autopilot copilot (steers, system prompt, mission); /goal <text> is the one-line shortcut", Group: "Agents & automation"},
 		{Name: "plan", Description: "Toggle plan mode to research before building (/plan <task>, /plan again or /plan off to leave)", Group: "Agents & automation"},

@@ -31,6 +31,9 @@ func newModel(opts setting.RunOptions) (*model, error) {
 	m.userInput.Autopilot.SetEngagedSource(m.autopilotEngaged)
 	m.userInput.Autopilot.SetModelSource(m.autopilotModelRefs)
 	m.userInput.Autopilot.SetEffortSource(m.autopilotModelEfforts)
+	m.userInput.TinyModel.SetModelSource(m.autopilotModelRefs)
+	m.userInput.TinyModel.SetEffortSource(m.autopilotModelEfforts)
+	m.userInput.TinyModel.SetConfigSource(func() setting.TinyModelSettings { return m.features.Setting.TinyModel() })
 	m.wireReminderProviders()
 	if err := m.applyRunOptions(opts); err != nil {
 		return nil, err

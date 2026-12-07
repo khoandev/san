@@ -125,7 +125,22 @@ func (m *model) promptParams() agentruntime.BuildParams {
 
 		AutoMemory: m.currentAutoMemory(),
 		Skills:     m.features.Skill,
+		TinyModel:  m.tinyTarget,
 	}
+}
+
+// tinyTarget resolves the configured auxiliary model, falling back to the
+// session model. Settings are read live, so a /tiny change applies next call.
+func (m *model) tinyTarget() llm.TinyTarget {
+	var cfg setting.TinyModelSettings
+	if m.features.Setting != nil {
+		cfg = m.features.Setting.TinyModel()
+	}
+	var store *llm.Store
+	if m.features.LLM != nil {
+		store = m.features.LLM.Store()
+	}
+	return llm.ResolveTinyTarget(context.Background(), store, cfg, m.env.LLMProvider, m.env.GetModelID())
 }
 
 func (m *model) buildAgentParams() (agentruntime.BuildParams, error) {

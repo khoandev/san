@@ -56,9 +56,19 @@ func mergeSettings(base, overlay *Data) *Data {
 	result.Persona = coalesce(overlay.Persona, base.Persona)
 	result.AutoSkill = mergeAutoSkill(base.AutoSkill, overlay.AutoSkill)
 	result.AutoPilot = mergeAutoPilot(base.AutoPilot, overlay.AutoPilot)
+	result.TinyModel = mergeTinyModel(base.TinyModel, overlay.TinyModel)
 	result.LastOperationMode = coalesce(overlay.LastOperationMode, base.LastOperationMode)
 
 	return result
+}
+
+// mergeTinyModel coalesces each tiny-model field so an unset overlay field
+// keeps the lower layer's value instead of dropping the block on every Load.
+func mergeTinyModel(base, overlay TinyModelSettings) TinyModelSettings {
+	return TinyModelSettings{
+		Model:          coalesce(overlay.Model, base.Model),
+		ThinkingEffort: coalesce(overlay.ThinkingEffort, base.ThinkingEffort),
+	}
 }
 
 // mergeAutoPilot does a field-level merge of the autopilot config: strings and

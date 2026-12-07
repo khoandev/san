@@ -99,7 +99,7 @@ For ideas that haven't shipped, see [Design exploration](#design-exploration).
 
 ## Models, behavior, and permissions
 
-- [Models and providers](packages/llm.md) — Separates model choice and credentials from the agent loop. `/models` manages provider connections and model selection. At inference time, a shared client invokes the resolved provider and streams its response back to the runtime.
+- [Models and providers](packages/llm.md) — Separates model choice and credentials from the agent loop. `/models` manages provider connections and model selection; `/tiny` picks one cheaper model for simple auxiliary calls (memory recall, memory update, input suggestion). At inference time, a shared client invokes the resolved provider and streams its response back to the runtime.
 
   `Connections and model selection -> inference client -> provider stream`
 

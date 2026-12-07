@@ -144,6 +144,7 @@ func builtinCommandHandlers() map[string]slashCommandHandler {
 		"think":          (*SlashCommandController).handleThinkCommand,
 		"flow":           (*SlashCommandController).handleFlowCommand,
 		"search":         (*SlashCommandController).handleSearchCommand,
+		"tiny":           (*SlashCommandController).handleTinyCommand,
 		"persona":        (*SlashCommandController).handlePersonaCommand,
 		"settings":       (*SlashCommandController).handleSettingsCommand,
 		"autopilot":      (*SlashCommandController).handleAutopilotCommand,
@@ -502,6 +503,12 @@ func (c *SlashCommandController) handleTasksCommand(_ context.Context, _ string)
 		return "Background task viewer is unavailable.", nil, nil
 	}
 	return "", c.env.OpenTasks(), nil
+}
+
+// handleTinyCommand opens the /tiny auxiliary-model picker.
+func (c *SlashCommandController) handleTinyCommand(_ context.Context, _ string) (string, tea.Cmd, error) {
+	c.env.Input.TinyModel.Enter(c.env.Width, c.env.Height)
+	return "", nil, nil
 }
 
 // handleAutopilotCommand opens the /autopilot copilot config popup.

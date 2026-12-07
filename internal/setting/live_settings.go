@@ -215,6 +215,17 @@ func (s *Settings) DisabledTools() map[string]bool {
 	return WithDefaultDisabledTools(s.data.DisabledTools)
 }
 
+// TinyModel returns the model auxiliary calls run on; empty means the session
+// model.
+func (s *Settings) TinyModel() TinyModelSettings {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.data == nil {
+		return TinyModelSettings{}
+	}
+	return s.data.TinyModel
+}
+
 // SubagentModel returns the configured worker model; empty means inherit.
 func (s *Settings) SubagentModel() string {
 	s.mu.RLock()

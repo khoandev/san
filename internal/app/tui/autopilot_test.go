@@ -316,6 +316,10 @@ func newSuggestionModel(t *testing.T, suggest bool, mode setting.OperationMode) 
 	m := &model{autopilot: &atomic.Pointer[autopilotSnapshot]{}}
 	m.features.LLM = &llm.Conn{}
 	m.features.Agent = &runtime.Runtime{}
+	m.features.Agent.SetMessages([]core.Message{
+		core.UserMessage("Next.", nil),
+		core.AssistantMessage("Also done.", "", nil),
+	})
 	m.features.Setting = setting.New(setting.NewData())
 	m.features.MCP = mcp.NewServerSetForTest(nil)
 	m.env.LLMProvider = &autopilotStubProvider{}
@@ -367,8 +371,15 @@ func TestPromptSuggestionMissionVsGeneralInput(t *testing.T) {
 			if msg := cmd().(input.PromptSuggestionMsg); msg.Err != nil {
 				t.Fatal(msg.Err)
 			}
+			opts := m.env.LLMProvider.(*autopilotStubProvider).lastOptions()
+			if opts.SystemPrompt != "" {
+				t.Fatalf("suggestion sent the main system prompt: %q", opts.SystemPrompt)
+			}
+			if len(opts.Messages) != 3 {
+				t.Fatalf("suggestion sent %d messages, want the last user turn plus the prompt", len(opts.Messages))
+			}
 			var sent strings.Builder
-			for _, msg := range m.env.LLMProvider.(*autopilotStubProvider).lastOptions().Messages {
+			for _, msg := range opts.Messages {
 				sent.WriteString(msg.Text())
 			}
 			text := sent.String()

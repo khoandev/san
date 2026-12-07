@@ -13,6 +13,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Resume a stopped turn with `F5` or a click on the footer hint: after an error
   or `Esc`, one exchange reruns over the retained conversation with no added
   message
+- Add the `tinyModel` setting and `/tiny` picker: one user-scoped model for
+  simple auxiliary calls (memory recall, memory update, input suggestion),
+  falling back to the session model when unset
 
 ### Changed
 - Store user configuration under `~/.config/san` instead of `~/.san`; move an

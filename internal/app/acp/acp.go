@@ -179,6 +179,11 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 	if err != nil {
 		return protocol.NewSessionResponse{}, err
 	}
+	tinyStore, err := llm.NewStoreForCwd(req.CWD)
+	if err != nil {
+		return protocol.NewSessionResponse{}, err
+	}
+	tiny := settings.TinyModel
 	modelID := h.model
 	models, _ := h.provider.ListModels(ctx)
 	found := false
@@ -268,6 +273,9 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 		ResultFilter: agentruntime.ResultLimiter{Store: store, SessionID: opened.ID()}.Filter,
 		AutoMemory:   agentruntime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
 		FileCache:    filecache.New(),
+	}
+	s.runtimeBuildParams.TinyModel = func() llm.TinyTarget {
+		return llm.ResolveTinyTarget(context.Background(), tinyStore, tiny, h.provider, modelID)
 	}
 	if history != nil {
 		if generation := history.Config().GenerationOptions; generation != nil {

@@ -1,6 +1,6 @@
 // Suggest: the next input, predicted after each turn and shown as ghost text
-// (Tab accepts it). It is a side request, so it reads the whole conversation
-// at the price of a cache hit.
+// (Tab accepts it). It runs on the tiny model with only the tail of the
+// conversation, so it never touches the main request's cache prefix.
 package tui
 
 import (
@@ -10,9 +10,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/genai-io/san/internal/aside"
 	"github.com/genai-io/san/internal/autopilot"
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/llm"
+	"github.com/genai-io/san/internal/runtime/reminder"
 	"github.com/genai-io/san/internal/session"
+	"github.com/genai-io/sdk-go/pkg/ai"
 )
 
 // onBlur records when the terminal lost focus, deferring the input hint.
@@ -49,18 +53,46 @@ func (m *model) startPromptSuggestion() tea.Cmd {
 		return nil
 	}
 	prompt, details := autopilot.SuggestionPrompt(steering, mission)
-	req := m.newAsideRequest(session.PurposeSuggest, true, prompt, details)
+	target := m.tinyTarget()
+	messages, sidePrompt, ok := suggestionMessages(m.features.Agent.Messages(), prompt, details)
+	if !ok || target.Provider == nil {
+		return nil
+	}
+	scope := m.features.Session.Completion(session.PurposeSuggest, sidePrompt)
 	return m.userInput.PromptSuggestion.Start(func(ctx context.Context) (string, error) {
-		resp, err := req.complete(ctx)
+		opts := llm.CompletionOptions{Model: target.Model, Messages: messages, ThinkingEffort: target.Effort}
+		resp, err := aside.Complete(ctx, target.Provider, opts, scope)
 		if err != nil {
-			closeAside(req.snapshot.Recording())
+			closeAside(scope)
 			return "", err
 		}
-		if finishErr := req.snapshot.Recording().Finish(context.WithoutCancel(ctx)); finishErr != nil {
+		if finishErr := scope.Finish(context.WithoutCancel(ctx)); finishErr != nil {
 			return "", finishErr
 		}
 		return resp.Content.Text(), nil
 	})
+}
+
+// suggestionMessages takes the conversation tail from the last user turn and
+// appends the one-off prompt. Only that prompt is recorded as the side request.
+func suggestionMessages(chain []core.Message, prompt, details string) ([]core.Message, core.Message, bool) {
+	start := -1
+	for i := len(chain) - 1; i >= 0; i-- {
+		if chain[i].Role == ai.RoleUser && !chain[i].Content.Has(ai.BlockToolResult) {
+			start = i
+			break
+		}
+	}
+	if start < 0 {
+		return nil, core.Message{}, false
+	}
+	sidePrompt := core.UserMessage(prompt, nil)
+	if details != "" {
+		sidePrompt.Content = reminder.AppendBlocks(sidePrompt.Content, details)
+	}
+	messages := append(make([]core.Message, 0, len(chain)-start+1), chain[start:]...)
+	messages = append(messages, sidePrompt)
+	return messages, sidePrompt, true
 }
 
 // owedSuggestion fetches the hint skipped while the terminal was unfocused,
