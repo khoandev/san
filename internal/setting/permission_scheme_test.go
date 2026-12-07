@@ -150,6 +150,12 @@ func TestPlanURIPermittedInReadOnlyMode(t *testing.T) {
 	if outside.Behavior != perm.Reject {
 		t.Errorf("escaping plan write = %+v, want a rejection", outside)
 	}
+
+	// Loading a skill only reads its instructions, so planning may use one.
+	skill := settings.HasPermissionToUseTool("Skill", map[string]any{"skill": "go-guidelines"}, session)
+	if skill.Behavior != perm.Permit || skill.Reason != "mode: read-only skill load" {
+		t.Errorf("plan skill load = %+v, want the read-only permit", skill)
+	}
 }
 
 func TestReadURLMatchesLegacyWebFetchRules(t *testing.T) {

@@ -119,7 +119,11 @@ oh-my-pi's `isSafeCommand`, ported verbatim from
 control, service managers, and editors. Redirects that write nothing — output
 to `/dev/null` and file-descriptor duplication such as `2>&1` or `2>&-` — are
 stripped before the list is matched, so silencing or merging output stays a
-read. The classifier is fail-open, so a command the list does not name — a
+read. Quoted text is matched only after masking: `rg "truncate"` searches for
+the word, it does not run `truncate`. The exception is the operand text of a
+command that executes what it is handed (`sh -c`, `eval`, `sudo`, `ssh`,
+`xargs`, the interpreters), which is matched as written inside quotes too.
+The classifier is fail-open, so a command the list does not name — a
 compiler, a build tool, an interpreter, an infrastructure CLI, an
 env-prefixed command — is treated as a read and runs unprompted, in every
 mode. Bash and Fish share it.

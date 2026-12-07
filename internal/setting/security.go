@@ -311,14 +311,95 @@ func stripBenignRedirects(cmd string) string {
 // it matches no readOnlyDestructivePatterns. The classifier is a prompt guard,
 // not a sandbox. oh-my-pi treats an unlisted command as a read, so any command
 // not named above runs unprompted, in every mode.
+//
+// Quoted text is data, not syntax: `rg "truncate"` searches for the word, it
+// does not run truncate. It is masked before matching, except for the arguments
+// of commands that execute their operands (sh -c, eval, sudo, ssh, xargs, the
+// interpreters), where quoting makes nothing inert.
 func IsReadOnlyBashCommand(cmd string) bool {
 	cmd = stripBenignRedirects(cmd)
+	file := parseBashAST(cmd)
+	if file == nil {
+		// Unparsable: keep the conservative whole-text match.
+		return !matchesDestructive(cmd)
+	}
+	if matchesDestructive(quotedData(cmd, file)) {
+		return false
+	}
+	return !matchesDestructive(codeRunnerArgs(file))
+}
+
+func matchesDestructive(text string) bool {
 	for _, pattern := range readOnlyDestructivePatterns {
-		if pattern.MatchString(cmd) {
-			return false
+		if pattern.MatchString(text) {
+			return true
 		}
 	}
-	return true
+	return false
+}
+
+// quotedData blanks the quoted literal spans of cmd. Single quotes are inert,
+// and inside double quotes only expansions run, so command and process
+// substitutions stay visible.
+func quotedData(cmd string, file *syntax.File) string {
+	out := []byte(cmd)
+	var keep [][2]int
+	syntax.Walk(file, func(node syntax.Node) bool {
+		switch n := node.(type) {
+		case *syntax.SglQuoted:
+			maskSpan(out, n.Pos(), n.End())
+		case *syntax.DblQuoted:
+			maskSpan(out, n.Pos(), n.End())
+		case *syntax.CmdSubst, *syntax.ProcSubst, *syntax.ArithmExp, *syntax.ParamExp:
+			keep = append(keep, [2]int{int(n.Pos().Offset()), int(n.End().Offset())})
+		}
+		return true
+	})
+	for _, span := range keep {
+		if span[0] >= 0 && span[1] <= len(cmd) && span[0] < span[1] {
+			copy(out[span[0]:span[1]], cmd[span[0]:span[1]])
+		}
+	}
+	return string(out)
+}
+
+func maskSpan(out []byte, from, to syntax.Pos) {
+	start, end := int(from.Offset()), int(to.Offset())
+	if start < 0 {
+		start = 0
+	}
+	if end > len(out) {
+		end = len(out)
+	}
+	for i := start; i < end; i++ {
+		out[i] = ' '
+	}
+}
+
+// codeRunnerArgs returns the operand text of every command that runs what it
+// is handed: a shell's -c script, eval, sudo, ssh, xargs, an interpreter. That
+// text stays live inside quotes, so it is matched as written.
+func codeRunnerArgs(file *syntax.File) string {
+	var b strings.Builder
+	for _, c := range extractCommandsAST(file) {
+		name, args := c.Name, c.Args
+		for (safeWrapperCommands[name] || execWrapperCommands[name]) && len(args) > 0 {
+			next := 0
+			for next < len(args) && !looksLikeCommand(args[next]) {
+				next++
+			}
+			if next == len(args) {
+				break
+			}
+			name, args = filepath.Base(args[next]), args[next+1:]
+		}
+		if !runsCode(name) && name != "awk" {
+			continue
+		}
+		b.WriteString(strings.Join(args, " "))
+		b.WriteByte('\n')
+	}
+	return b.String()
 }
 
 // CommonAllowPatterns contains commonly allowed patterns.

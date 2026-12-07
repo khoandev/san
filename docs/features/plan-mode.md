@@ -9,7 +9,8 @@ The plan is a session-local artifact, not inline tool output.
 While plan mode is on:
 
 - The working tree and the system are read-only. Writing tools are denied and
-  state-changing shell commands fail the read-only classifier.
+  state-changing shell commands fail the read-only classifier. Read-only tools
+  stay available, including `Skill`: loading a skill reads instruction text.
 - The only writable location is the session's plans directory. The canonical
   plan is `<plans dir>/<slug>-plan.md`, also readable and writable as
   `plan://<slug>`; `plan.md` is the default alias. A plan file is never deleted

@@ -476,6 +476,10 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 		if core.IsMCPToolName(toolName) {
 			return decide(perm.Permit, "mode", "mode: read-only MCP tool")
 		}
+		// Loading a skill reads instruction text; planning researches with skills.
+		if toolName == "Skill" {
+			return decide(perm.Permit, "mode", "mode: read-only skill load")
+		}
 		return decide(perm.Reject, "mode", "mode: read-only; write the plan to <plans dir> and submit its slug")
 	case ModeDontAsk:
 		return decide(perm.Reject, "mode", "mode: don't ask (auto-deny)")

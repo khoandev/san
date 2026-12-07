@@ -123,6 +123,11 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		// Redirects that write nothing stay reads.
 		"echo hi 2>&1",
 		"cat x 2>/dev/null",
+		// Quoted text is data handed to the command, not shell syntax.
+		`rg -n "func truncateShellOutput|maxShell|truncate" internal/tool/fs`,
+		`grep -rn "rm cp mv" docs`,
+		`git log --grep "truncate"`,
+		`echo "x > y"`,
 	}
 	for _, cmd := range readOnly {
 		if !IsReadOnlyBashCommand(cmd) {
@@ -186,10 +191,28 @@ func TestIsReadOnlyBashCommand(t *testing.T) {
 		"emacs x",
 		"code .",
 		"subl x",
+		// Quoting does not make an executed operand inert.
+		`sh -c "rm -rf /tmp/x"`,
+		`bash -c 'git commit -m x'`,
+		`timeout 5 sh -c 'rm -rf /tmp/x'`,
+		`ssh host "rm -rf /"`,
+		`python3 -c 'import os; os.system("rm -rf /tmp/x")'`,
+		`xargs rm -rf`,
+		`find . -exec rm -rf {} \;`,
 	}
 	for _, cmd := range notReadOnly {
 		if IsReadOnlyBashCommand(cmd) {
 			t.Errorf("IsReadOnlyBashCommand(%q) = true, want false", cmd)
 		}
+	}
+}
+
+// A command substitution runs even when it sits inside double quotes.
+func TestIsReadOnlyBashCommandKeepsQuotedSubstitutions(t *testing.T) {
+	if IsReadOnlyBashCommand(`echo "$(rm -rf /tmp/x)"`) {
+		t.Error("a quoted command substitution was treated as data")
+	}
+	if !IsReadOnlyBashCommand(`echo "$(cat go.mod | wc -l)"`) {
+		t.Error("a quoted read-only substitution was treated as destructive")
 	}
 }
