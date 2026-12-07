@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/tool/fs/sloppy"
 	"github.com/genai-io/san/internal/tool/perm"
 )
@@ -367,7 +368,7 @@ func ModeDefault(toolName string, mode OperationMode) PermissionDecision {
 		if core.IsMCPToolName(toolName) {
 			return decide(perm.Permit, "mode", "mode: read-only MCP tool")
 		}
-		return decide(perm.Reject, "mode", "mode: read-only; no writes (plan mode ends with SubmitPlan)")
+		return decide(perm.Reject, "mode", "mode: read-only; write the plan to <plans dir> and submit its slug")
 	case ModeDontAsk:
 		return decide(perm.Reject, "mode", "mode: don't ask (auto-deny)")
 	default: // ModeNormal
@@ -402,6 +403,20 @@ func modeDefaultDecision(toolName string, args map[string]any, session *SessionP
 	mode := ModeNormal
 	if session != nil {
 		mode = session.Mode
+	}
+	if session != nil && mode == ModeReadOnly && session.PlansDir != "" {
+		if paths := ruleFilePaths(toolName, args); len(paths) > 0 {
+			inside := true
+			for _, path := range paths {
+				if !planfs.Contains(session.PlansDir, path) {
+					inside = false
+					break
+				}
+			}
+			if inside {
+				return decide(perm.Permit, "mode", "mode: read-only plan artifact")
+			}
+		}
 	}
 	return ModeDefaultForCall(toolName, args, mode)
 }

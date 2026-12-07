@@ -12,6 +12,7 @@ import (
 	"github.com/genai-io/san/internal/infra/filecache"
 	"github.com/genai-io/san/internal/infra/proc"
 	"github.com/genai-io/san/internal/llm"
+	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/plugin"
 	"github.com/genai-io/san/internal/runtime/contextprune"
 	"github.com/genai-io/san/internal/runtime/reminder"
@@ -36,6 +37,9 @@ type BuildParams struct {
 
 	CWD     string
 	CWDFunc func() string // dynamic CWD for tool execution; falls back to CWD if nil
+	// PlansDir is the session-local plan artifact directory. Tools receive it
+	// through the tool context so SubmitPlan can read a slug-addressed file.
+	PlansDir string
 
 	// Stream timeout tuning. Zero values (default) use the core defaults:
 	// FirstChunkTimeout = 5m, IdleTimeout = 3m.
@@ -230,6 +234,9 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		if p.Tracker != nil {
 			ctx = todo.WithStore(ctx, p.Tracker)
 		}
+		if p.PlansDir != "" {
+			ctx = planfs.WithDir(ctx, p.PlansDir)
+		}
 		if p.FileViews != nil {
 			return fs.WithFileViews(ctx, p.FileViews)
 		}
@@ -312,6 +319,12 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 	}
 	pruneOpts := contextprune.DefaultOptions()
 	pruneOpts.Enabled = contextPruningEnabled
+	if p.PlansDir != "" {
+		plansDir := p.PlansDir
+		// A plan-file read is the plan the executor must keep in view; pruning
+		// it would force a re-read at the worst moment.
+		pruneOpts.ProtectReadPath = func(path string) bool { return planfs.Contains(plansDir, path) }
+	}
 	pruner := contextprune.New(pruneOpts)
 	cfg := core.Config{
 		ID: "main",

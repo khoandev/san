@@ -141,9 +141,18 @@ func (m *model) applyRunOptions(opts setting.RunOptions) error {
 		}
 	}
 
+	// A restored read-only mode is plan mode; it needs the plans directory just
+	// like an explicit entry does.
+	if m.env.OperationMode == setting.ModeReadOnly && m.planEnabled() {
+		m.preparePlansDir()
+	}
 	// Last, so a resumed session's recorded mode does not overwrite the flag.
-	if opts.Plan {
-		m.enterPlanMode()
+	if opts.Plan || m.features.Setting.PlanDefaultOnStartup() {
+		if m.planEnabled() {
+			m.enterPlanMode()
+		} else if opts.Plan {
+			m.conv.AddNotice("Plan mode is disabled in settings (planEnabled: false).")
+		}
 	}
 
 	return nil

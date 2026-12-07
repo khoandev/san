@@ -8,7 +8,7 @@
 |------|----------|
 | `san` | Launch interactive TUI |
 | `san -p "prompt"` | Non-interactive: print response to stdout, no TUI |
-| `san --plan "task"` | Start in plan mode (read-only), planning the task |
+| `san --plan "task"` | Start in plan (read-only), planning the task |
 | `san -c` | Resume the most recent session |
 | `san -r` | Pick a session from a list |
 | `san -r <id>` | Resume a specific session directly |
@@ -22,7 +22,7 @@
 
 - **Interactive mode**: full TUI with input box, streaming output, and status bar.
 - **Print mode (`-p`)**: `san -p ""` reads a prompt from stdin. An empty or whitespace-only prompt exits with an error instead of opening the TUI.
-- **Plan mode**: the status bar shows `▤ read-only`; every writing tool is denied, so the model can only research. It ends by calling `SubmitPlan`, which draws the plan above an approval prompt. The review offers four answers: implement in the same conversation, start a fresh session from the plan alone, compact the conversation then implement, or keep planning. Any approval returns to the previous mode; rejection takes free-text feedback and keeps plan mode on. Shift+Tab cycles normal → accept-edits → autopilot → plan (YOLO follows when enabled); the approved plan survives compaction and resume. In the TUI, `/plan` toggles the mode (a second `/plan` leaves it), `/plan <task>` enters it and starts planning that task, and `/plan off` leaves it. Approval needs the TUI: a `-p` run has no review channel, so `SubmitPlan` reports the plan in its reply instead.
+- **Plan mode**: the status bar shows `▤ read-only`; the working tree is denied while the session's plans directory stays writable, so the model writes `<session dir>/plans/<slug>-plan.md` and calls `SubmitPlan` with the slug. The plan file is drawn above a five-answer review: execute fresh, compact then execute, keep the research, refine with feedback, or save and keep the review open. Approve-and-keep-context is withheld above 95% context. Any approval returns to the previous mode; refine keeps plan mode on. Shift+Tab cycles normal → accept-edits → autopilot → plan (YOLO follows when enabled); the approved plan survives compaction and resume, and `/plan-review` reopens the newest file. In the TUI, `/plan` toggles the mode (a second `/plan` leaves it), `/plan <task>` enters it and starts planning that task, and `/plan off` leaves it. `--plan` and `planDefaultOnStartup` are ignored when `planEnabled` is false. Approval needs the TUI: a `-p` run has no review channel, so `SubmitPlan` reports the plan in its reply instead. See [plan mode](../features/plan-mode.md).
 - **Session resume (`-r`)**: a scrollable session picker is shown before the TUI starts.
 
 ## Automated Tests
@@ -43,8 +43,11 @@ TestSession_ContinueRestoresMessages — -c restores all messages in correct ord
 
 Plan mode's gate is the read-only gate, covered by `TestReadOnlyMode_BlocksWriteTools`,
 `TestReadOnlyMode_AllowsReadTools`, and `TestReadOnlyMode_ShellCommands` in
-`internal/setting/permission_test.go`. The submission flow is covered by
-`internal/tool/plan/submitplan_test.go`.
+`internal/setting/permission_test.go`; `TestReadOnlyModePermitsOnlyThePlansDirectory`
+covers the plan-directory exception. The submission flow is covered by
+`internal/tool/plan/submitplan_test.go`, the review and `/plan-review` by
+`internal/app/tui/plan_test.go`, and slug/containment by
+`internal/planfs/planfs_test.go`.
 
 ## Interactive Tests (tmux)
 

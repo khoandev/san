@@ -191,8 +191,13 @@ type model struct {
 	// planToolUsedThisTurn records an AskUserQuestion or SubmitPlan call, so a
 	// plan-mode turn that used one is left alone at turn end.
 	planToolUsedThisTurn bool
-	// planNudged bounds planNudgeCmd to one corrective turn per stretch.
-	planNudged bool
+	// planNudgeCount bounds planNudgeCmd to planReminderMax corrective turns
+	// per stretch; a stubborn model cannot loop.
+	planNudgeCount int
+	// planReview is a host-owned review of a plan file, opened by
+	// /plan-review. It has no waiting tool call, so its answers are handled
+	// directly instead of through the tool response path.
+	planReview *planReviewHost
 	// planExec is an approval whose execution turn has not opened yet — the
 	// fresh-session and compact-then-implement handoffs.
 	planExec *planExecution

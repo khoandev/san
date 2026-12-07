@@ -155,6 +155,11 @@ func (m *model) replaceSession(opened *session.Session) error {
 	}
 	m.features.Session = opened
 	m.features.sessionID = opened.ID()
+	if m.env.SessionPermissions != nil && m.features.SessionStore != nil {
+		// Every session carries its plan directory, so SubmitPlan and the
+		// permission gate have it whether or not plan mode was entered first.
+		m.env.SessionPermissions.SetPlansDir(m.features.SessionStore.PlansDir(opened.ID()))
+	}
 	if changed {
 		m.bindMainBroker(opened)
 	}

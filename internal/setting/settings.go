@@ -134,6 +134,19 @@ type Data struct {
 	// and /help. Opt-in: off unless set true. Read via
 	// Settings.SkillCommands().
 	SkillCommands *bool `json:"skillCommands,omitempty"`
+	// PlanEnabled turns plan mode on: the read-only contract, the SubmitPlan
+	// tool, and the plan review. Opt-out: on unless set false. Read via
+	// Settings.PlanEnabled().
+	PlanEnabled *bool `json:"planEnabled,omitempty"`
+	// PlanDefaultOnStartup enters plan mode when a session starts. Opt-in: off
+	// unless set true. Read via Settings.PlanDefaultOnStartup().
+	PlanDefaultOnStartup *bool `json:"planDefaultOnStartup,omitempty"`
+	// PlanAutosave copies an approved plan to a durable file. Opt-in: off
+	// unless set true. Read via Settings.PlanAutosave().
+	PlanAutosave *bool `json:"planAutosave,omitempty"`
+	// PlanAutosaveDir overrides the autosave directory. Empty uses
+	// <cwd>/.san/plans. Read via Settings.PlanAutosaveDir().
+	PlanAutosaveDir string `json:"planAutosaveDir,omitempty"`
 	// ThinkingDisplay selects how the model's reasoning is drawn: "full",
 	// "collapsed", or "hidden" (see the ThinkingDisplay* constants). Empty or
 	// unrecognized resolves to DefaultThinkingDisplay. Read via
@@ -586,6 +599,10 @@ type SessionPermissions struct {
 	// ShouldAvoidPrompts is set for headless/async subagents that cannot
 	// show interactive dialogs. When true, ask → deny automatically.
 	ShouldAvoidPrompts bool
+
+	// PlansDir is the session-local plan artifact directory. In read-only mode
+	// a write inside it is admitted; everything else in the working tree is not.
+	PlansDir string
 }
 
 func NewSessionPermissions() *SessionPermissions {
@@ -620,7 +637,17 @@ func (sp *SessionPermissions) Snapshot() *SessionPermissions {
 		AllowedPatterns:    maps.Clone(sp.AllowedPatterns),
 		WorkingDirectories: slices.Clone(sp.WorkingDirectories),
 		ShouldAvoidPrompts: sp.ShouldAvoidPrompts,
+		PlansDir:           sp.PlansDir,
 	}
+}
+
+// SetPlansDir points the session at its plan artifact directory. It is a
+// write-side helper so the UI goroutine never mutates the snapshot fields
+// without the lock.
+func (sp *SessionPermissions) SetPlansDir(dir string) {
+	sp.mu.Lock()
+	defer sp.mu.Unlock()
+	sp.PlansDir = dir
 }
 
 // ResetPosture clears the blanket allowances and returns to Normal mode. One
@@ -901,6 +928,9 @@ func (s *Data) Clone() *Data {
 	dst.MacroCommands = clonePtr(s.MacroCommands)
 	dst.ContextPruning = clonePtr(s.ContextPruning)
 	dst.SkillCommands = clonePtr(s.SkillCommands)
+	dst.PlanEnabled = clonePtr(s.PlanEnabled)
+	dst.PlanDefaultOnStartup = clonePtr(s.PlanDefaultOnStartup)
+	dst.PlanAutosave = clonePtr(s.PlanAutosave)
 	dst.BashPreviewLines = clonePtr(s.BashPreviewLines)
 	dst.AgentPreviewLines = clonePtr(s.AgentPreviewLines)
 	empty := NewData() // the maps are never nil on a clone

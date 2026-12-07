@@ -115,6 +115,9 @@ type acpSession struct {
 	agents             *subagent.Registry
 	models             []llm.ModelInfo
 	tracker            *todo.Store
+	// planReturnMode is the mode plan mode returns to when the client leaves it
+	// by asking for normal.
+	planReturnMode setting.OperationMode
 }
 
 func (h *acpHost) create(ctx context.Context, req protocol.NewSessionRequest) (acp.CreateSessionResult, error) {
@@ -250,6 +253,7 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 	policy := s.permissions.ForDirectory(req.CWD)
 	s.runtimeBuildParams = agentruntime.BuildParams{SessionID: opened.ID(), CWD: req.CWD, Provider: h.provider, ModelID: modelID,
 		MaxTokens: setting.DefaultMaxTokens, Skills: skills, Plugins: plugins, PluginRoot: s.runtime.PluginRoot,
+		PlansDir:  store.PlansDir(opened.ID()),
 		MCPTools:  mcp.AsCoreTools(servers.ToolSchemas(), servers),
 		FileViews: fs.NewFileViews(), ShellDirHelp: acpShellDirHelp,
 		ToolResponse: func(callID string, response any) { s.toolResponses.Store(callID, response) },
@@ -277,7 +281,7 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 			if !h.forms {
 				s.runtimeBuildParams.DisabledTools[schema.Name] = true
 			}
-		case "Read", "Write", "Edit", "Bash", "Fish", "PowerShell", "Glob", "Grep", "Skill", "Agent", "TaskCreate", "TaskGet", "TaskUpdate":
+		case "Read", "Write", "Edit", "Bash", "Fish", "PowerShell", "Glob", "Grep", "Skill", "Agent", "TaskCreate", "TaskGet", "TaskUpdate", "SubmitPlan":
 		default:
 			s.runtimeBuildParams.DisabledTools[schema.Name] = true
 		}

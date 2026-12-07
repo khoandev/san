@@ -12,7 +12,12 @@ func TestCustomPaletteNamesResolveToAdvertisedCommand(t *testing.T) {
 		{Name: "review", Namespace: "ci", Description: "plugin review"},
 		{Name: "review", Description: "project review"},
 	}}
-	matches := r.Matching("/review")
+	var matches []Info
+	for _, entry := range r.Matching("/review") {
+		if _, ok := r.LookupPromptCommand(entry.Name); ok {
+			matches = append(matches, entry)
+		}
+	}
 	if len(matches) != 2 {
 		t.Fatalf("matches = %+v", matches)
 	}

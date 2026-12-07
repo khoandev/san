@@ -1,26 +1,41 @@
-// Plan mode: a read-only turn that ends with SubmitPlan, the approval kinds
-// that leave it, and the approved plan re-emitted as a reminder so compaction
-// cannot drop it.
+// Plan mode: a read-only turn that ends with a plan file and SubmitPlan, the
+// approval kinds that leave it, the approved plan re-emitted as a reminder so
+// compaction cannot drop it, and /plan-review to reopen the newest plan file.
 package tui
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"go.uber.org/zap"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/core"
+	"github.com/genai-io/san/internal/infra/confdir"
 	"github.com/genai-io/san/internal/infra/log"
+	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
 	plantool "github.com/genai-io/san/internal/tool/plan"
 )
+
+// planReminderMax bounds the corrective turns planNudgeCmd may open per
+// planning stretch.
+const planReminderMax = 3
+
+// planKeepContextDisablePercent is the context fill above which the
+// approve-and-keep-context answer is withheld: the research it would reuse is
+// about to be compacted away.
+const planKeepContextDisablePercent = 95
 
 // planSnapshot reads the recorded plan. A nil store means nothing was recorded,
 // which is what a hand-built model in a test sees.
@@ -41,6 +56,25 @@ func (m *model) setPlan(p session.PlanState) {
 	m.plan.Store(&p)
 }
 
+// planEnabled reports whether plan mode is available in this session.
+func (m *model) planEnabled() bool {
+	return m.features.Setting == nil || m.features.Setting.PlanEnabled()
+}
+
+// plansDir is the session-local plan artifact directory, or "" when no session
+// is open yet.
+func (m *model) plansDir() string {
+	if sp := m.env.SessionPermissions; sp != nil {
+		if dir := sp.Snapshot().PlansDir; dir != "" {
+			return dir
+		}
+	}
+	if m.features.SessionStore != nil && m.features.Session != nil {
+		return m.features.SessionStore.PlansDir(m.features.Session.ID())
+	}
+	return ""
+}
+
 // planReminder is the approved plan as the model sees it: once when approved,
 // and again whenever compaction clears what came before.
 func (m *model) planReminder() string {
@@ -53,6 +87,9 @@ func (m *model) planReminder() string {
 		title = "Plan"
 	}
 	plan := "\n\n# " + title + "\n\n" + p.Body
+	if p.Path != "" {
+		plan += "\n\nDurable copy at " + p.Path + "; if the inline plan is compressed or lost, re-read that file."
+	}
 	if m.env.OperationMode == setting.ModeReadOnly {
 		// A draft survives compaction and resume so a revision never restarts
 		// from nothing; an approved plan is reference, not an order.
@@ -71,19 +108,28 @@ func (m *model) planReminder() string {
 
 // planModeReminder is the working contract of plan mode. It rides a reminder
 // rather than the system prompt so entering and leaving the mode costs no
-// prompt-prefix rebuild.
+// prompt-prefix rebuild. The plans directory is interpolated so the model knows
+// the one place it may write.
 func (m *model) planModeReminder() string {
-	if m.env.OperationMode != setting.ModeReadOnly {
+	if m.env.OperationMode != setting.ModeReadOnly || !m.planEnabled() {
 		return ""
 	}
-	reminder := planContract
+	dir := m.plansDir()
+	if dir == "" {
+		dir = "the session plans directory"
+	}
+	reminder := fmt.Sprintf(planContract, dir)
 	if m.planSnapshot().Body != "" {
 		reminder += planReentryContract
 	}
 	return reminder
 }
 
-const planContract = "Plan mode is on: the read-only posture. Reads and read-only shell commands are allowed — Read, Grep, Glob, and inspection such as `ls`, `cat`, `rg`, `git status`, `git log`, `git diff`. Anything that can write is denied: never create, edit, delete, or rename a working-tree file, and never ask the user to leave plan mode.\n\n" +
+const planContract = "Plan mode is on: read-only research that ends with a plan file and SubmitPlan.\n\n" +
+	"## Ground rules\n\n" +
+	"- The working tree and the system are read-only: never create, edit, delete, or rename a working-tree file, and never run a state-changing command. Read, Grep, Glob, and inspection commands (`ls`, `cat`, `rg`, `git status`, `git log`, `git diff`) are allowed.\n" +
+	"- The only writable location is the session plans directory `%s`. The canonical plan is `<plans dir>/<slug>-plan.md`; `plan.md` is the default alias. Write it with Write or Edit. Never delete or rename a plan file.\n" +
+	"- Submit with SubmitPlan and the slug; the slug must match the file name. Never ask for approval in prose or through AskUserQuestion.\n\n" +
 	"## Ground every claim\n\n" +
 	"- Discoverable facts — paths, symbols, signatures, behavior, config — come from Read, Grep, Glob, or read-only shell commands, read this session. Mark anything left unconfirmed as `unverified — confirm first`; never state a guess as settled.\n" +
 	"- Preferences and tradeoffs — intent, UX, scope edges, simplicity versus performance — are not derivable from code. Ask for them early with AskUserQuestion: 2 to 4 mutually exclusive options, the recommended one first.\n\n" +
@@ -92,7 +138,7 @@ const planContract = "Plan mode is on: the read-only posture. Reads and read-onl
 	"- Never ask what exploration can answer.\n" +
 	"- Unanswered questions take the recommended default, recorded under Assumptions.\n\n" +
 	"## What a plan must be\n\n" +
-	"An execution spec, not a design doc. An engineer who never saw this conversation must execute it top to bottom without making a design decision. Depth follows the change: a one-file fix is a few bullets.\n\n" +
+	"An execution spec, not a design doc. An engineer who never saw this conversation must execute it top to bottom without making a design decision. Decision-completeness beats brevity; depth follows the change, so a one-file fix is a few bullets. Record findings in the file as you learn them; never defer all writing to the end.\n\n" +
 	"Required sections:\n\n" +
 	"- `## Context` — the literal request and the end state it asks for, 2 to 4 sentences. Every requested outcome maps to a step; add nothing beyond the ask.\n" +
 	"- `## Approach` — ordered steps grouped by behavior, never by file. Each step names the exact file and symbol, the new behavior, the existing code to reuse, and the exact signature or literal for anything new. A rename or signature change lists every callsite, or the exact `grep` that returns them. Every new path states its empty, missing, conflict, and error handling.\n" +
@@ -101,11 +147,13 @@ const planContract = "Plan mode is on: the read-only posture. Reads and read-onl
 	"- `## Final acceptance` — one line per requested outcome: the outcome in the user's words, then the exact check that proves it (command and expected observable output, or the manual step and what to look for). End with the whole-task gate: what must be true before you report completion. After implementation, report evidence per item; never claim done on a partial check.\n" +
 	"- `## Assumptions` — user-overridable choices only, each with its default.\n\n" +
 	"Omit decision-free filler: non-goals, alternatives considered, risks, future work, cleanup tails.\n\n" +
+	"## Workflow\n\n" +
+	"Use parallel work (understand, design, review, write) by default. Switch to iterative work (explore, interview, update, calibrate) when the request is large or unspecified.\n\n" +
 	"## Ending the turn\n\n" +
 	"- A turn ends two ways only: AskUserQuestion, or SubmitPlan.\n" +
 	"- Never request approval in prose. Only SubmitPlan asks the user to approve.\n" +
 	"- Keep asking until the plan is decision-complete, then submit it.\n" +
-	"- The review offers four answers: Approve and implement (this conversation, with the research), Approve and start a fresh session (a new session from the plan alone), Approve and compact context (summarize this conversation first, then build), Keep planning (revise).\n" +
+	"- The review offers five answers: Approve and execute (approve and start a fresh session from the plan alone), Approve and compact context (summarize this conversation first, then build), Approve and keep context (carry out the plan here, reusing the research), Other (refine the plan with free-text feedback), and Save plan (write the plan to disk; the review stays open).\n" +
 	"- On approval, implement from the submitted plan. On rejection, revise and submit again. Never start editing while plan mode is on."
 
 // planReentryContract keeps a new request primary when a plan from an earlier
@@ -116,15 +164,16 @@ const planReentryContract = "\n\n## Re-entry\n\n" +
 	"- A different task: keep the plan as reference, plan the new request, and fold any needed correction into the new plan.\n" +
 	"- Unfinished or broken old work: fix it inside the new plan; never replace the new request with the old fix."
 
-// planNudgeCmd admits one corrective turn when plan mode went idle without a
-// question or a plan — the model answering in prose instead of working. It fires
-// once per planning stretch and re-arms on the next AskUserQuestion or
-// SubmitPlan, so a stubborn model cannot loop.
+// planNudgeCmd admits up to planReminderMax corrective turns when plan mode went
+// idle without a question or a plan — the model answering in prose instead of
+// working. It re-arms on the next AskUserQuestion or SubmitPlan, so a stubborn
+// model cannot loop forever.
 func (m *model) planNudgeCmd(turnUsedTool bool) tea.Cmd {
-	if m.env.OperationMode != setting.ModeReadOnly || turnUsedTool || m.planNudged {
+	if m.env.OperationMode != setting.ModeReadOnly || turnUsedTool || !m.planEnabled() ||
+		m.planNudgeCount >= planReminderMax {
 		return nil
 	}
-	m.planNudged = true
+	m.planNudgeCount++
 	msg, _ := m.conv.Append(core.ChatMessage{
 		Role:    core.ChatUser,
 		Content: planNudge,
@@ -134,7 +183,7 @@ func (m *model) planNudgeCmd(turnUsedTool bool) tea.Cmd {
 
 const planNudge = "Plan-mode turn ended without a required tool call. Choose exactly one next action now:\n\n" +
 	"1. Call AskUserQuestion to settle a remaining preference or tradeoff, or\n" +
-	"2. Call SubmitPlan with the complete, decision-complete plan.\n\n" +
+	"2. Call SubmitPlan with the slug of the complete, decision-complete plan file.\n\n" +
 	"Never answer in prose."
 
 // planExecutionPrompt opens execution after an approval that cleared or
@@ -156,6 +205,9 @@ const planCompactionFocus = "Prepare to execute the approved plan. Distill the p
 // starts planning that task. Entering before submitting puts the gate in place
 // for the very first research step.
 func (m *model) planCommand(args string) (string, tea.Cmd) {
+	if !m.planEnabled() {
+		return "Plan mode is disabled in settings (planEnabled: false).", nil
+	}
 	task := strings.TrimSpace(args)
 	lower := strings.ToLower(task)
 	if lower == "save" || strings.HasPrefix(lower, "save ") {
@@ -174,7 +226,7 @@ func (m *model) planCommand(args string) (string, tea.Cmd) {
 			return "Plan mode off.", nil
 		}
 		m.enterPlanMode()
-		return "Plan mode on: read-only research, then SubmitPlan for approval.", nil
+		return "Plan mode on: read-only research, write the plan file, then SubmitPlan for approval.", nil
 	}
 	if m.env.OperationMode != setting.ModeReadOnly {
 		m.enterPlanMode()
@@ -211,10 +263,20 @@ func (m *model) savePlan(target string) (string, tea.Cmd) {
 	if title == "" {
 		title = "Plan"
 	}
-	if err := os.WriteFile(path, []byte("# "+title+"\n\n"+p.Body+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(planMarkdown(title, p.Body)), 0o644); err != nil {
 		return "Plan not saved: " + err.Error(), nil
 	}
 	return "Plan saved to " + path + ".", nil
+}
+
+// planMarkdown renders a plan for a durable file. A submitted plan body already
+// opens with its own level-1 heading, so the title is only prepended when it is
+// missing; otherwise the saved file would repeat the heading.
+func planMarkdown(title, body string) string {
+	if strings.HasPrefix(strings.TrimSpace(body), "# ") {
+		return body + "\n"
+	}
+	return "# " + title + "\n\n" + body + "\n"
 }
 
 // planSaveStem derives a kebab-case filename stem from a plan title.
@@ -241,16 +303,109 @@ func planSaveStem(title string) string {
 	return stem
 }
 
+// planAutosaveCandidates bounds how many numbered variants autosave may try
+// before it falls back to a timestamped name.
+const planAutosaveCandidates = 1000
+
+// saveApprovedPlan copies a reviewed plan to its durable autosave path: the
+// configured directory, else <cwd>/.san/plans. It returns the written path.
+func (m *model) saveApprovedPlan(req *tool.QuestionRequest) (string, error) {
+	body := strings.TrimSpace(m.planSnapshot().Body)
+	title := m.planSnapshot().Title
+	if req != nil {
+		// The review request is the plan the user saw; the session snapshot may
+		// be an older draft.
+		body = strings.TrimSpace(req.Detail)
+		title = planTitle(req)
+	}
+	if body == "" {
+		return "", errors.New("nothing to save yet: submit a plan first")
+	}
+	if title == "" {
+		title = "Plan"
+	}
+	dir := m.planAutosaveDir()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	return writePlanAutosave(dir, title, planMarkdown(title, body))
+}
+
+// planAutosaveDir resolves the configured autosave directory: "~" expanded and
+// a relative path resolved against the working directory.
+func (m *model) planAutosaveDir() string {
+	dir := ""
+	if m.features.Setting != nil {
+		dir = strings.TrimSpace(m.features.Setting.PlanAutosaveDir())
+	}
+	if dir == "" {
+		return filepath.Join(m.env.CWD, confdir.Name, "plans")
+	}
+	if dir == "~" || strings.HasPrefix(dir, "~/") {
+		if home, err := os.UserHomeDir(); err == nil {
+			dir = filepath.Join(home, strings.TrimPrefix(dir, "~"))
+		}
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(m.env.CWD, dir)
+	}
+	return dir
+}
+
+// writePlanAutosave claims a file without overwriting an earlier plan:
+// <STEM>_PLAN.md, then <STEM>-<n>_PLAN.md, then a timestamped fallback.
+func writePlanAutosave(dir, title, content string) (string, error) {
+	stem := strings.ToUpper(planSaveStem(title))
+	for i := 0; i < planAutosaveCandidates; i++ {
+		name := stem + "_PLAN.md"
+		if i > 0 {
+			name = fmt.Sprintf("%s-%d_PLAN.md", stem, i)
+		}
+		path := filepath.Join(dir, name)
+		file, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+		if err != nil {
+			if errors.Is(err, fs.ErrExist) {
+				continue
+			}
+			return "", err
+		}
+		_, writeErr := file.WriteString(content)
+		closeErr := file.Close()
+		if writeErr != nil {
+			return path, writeErr
+		}
+		return path, closeErr
+	}
+	path := filepath.Join(dir, fmt.Sprintf("%d-%s_PLAN.md", time.Now().UnixNano(), stem))
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		return "", err
+	}
+	return path, nil
+}
+
 // enterPlanMode switches to the read-only posture, remembering where to return.
+// The read-only mode is not persisted as the next session's default: it is a
+// planning posture, not a working one.
 func (m *model) enterPlanMode() {
-	if m.env.OperationMode == setting.ModeReadOnly {
+	if m.env.OperationMode == setting.ModeReadOnly || !m.planEnabled() {
 		return
 	}
+	m.preparePlansDir()
 	m.planReturnMode = m.env.OperationMode
-	m.planNudged = false
+	m.planNudgeCount = 0
 	m.env.OperationMode = setting.ModeReadOnly
 	m.applyOperationMode()
-	m.persistOperationMode()
+}
+
+// preparePlansDir points the permission policy at the session's plans
+// directory, the only location plan mode may write.
+func (m *model) preparePlansDir() {
+	if m.features.Session == nil {
+		return
+	}
+	if dir, err := m.features.Session.PlansDir(context.Background()); err == nil && dir != "" {
+		m.env.SessionPermissions.SetPlansDir(dir)
+	}
 }
 
 // exitPlanMode returns to the mode the user planned from.
@@ -292,7 +447,174 @@ func planTitle(req *tool.QuestionRequest) string {
 // showPlanRequest puts the submitted plan in the scrollback before the
 // approval prompt, so a long plan stays readable and reviewable.
 func (m *model) showPlanRequest(req *tool.QuestionRequest) {
+	m.adjustPlanOptions(req)
 	m.conv.AddNotice(chat.PlanNotice(planTitle(req), req.Detail))
+}
+
+// adjustPlanOptions withholds approve-and-keep-context once the context is
+// nearly full: the research it would reuse is about to be compacted away. It is
+// idempotent, so a re-shown review keeps the same answers.
+func (m *model) adjustPlanOptions(req *tool.QuestionRequest) {
+	adjustPlanOptionsAt(req, m.planContextPercent())
+}
+
+// adjustPlanOptionsAt applies the context rule to a known fill, so a caller can
+// test the threshold without a live agent.
+func adjustPlanOptionsAt(req *tool.QuestionRequest, percent int) {
+	if len(req.Questions) == 0 || percent <= planKeepContextDisablePercent {
+		return
+	}
+	options := req.Questions[0].Options
+	kept := make([]tool.QuestionOption, 0, len(options))
+	for _, option := range options {
+		if option.Label != plantool.ApproveLabel {
+			kept = append(kept, option)
+		}
+	}
+	if len(kept) == len(options) {
+		return
+	}
+	req.Questions[0].Options = kept
+	req.Questions[0].Question += fmt.Sprintf("\n\nContext is over %d%% full; approve-and-keep-context is unavailable.", planKeepContextDisablePercent)
+}
+
+// planContextPercent is the context-window fill, or 0 when the window or the
+// live agent is unavailable.
+func (m *model) planContextPercent() int {
+	if m.features.LLM == nil || m.features.Agent == nil || m.features.MCP == nil {
+		return 0
+	}
+	usage := m.contextUsage()
+	if usage.ContextWindow <= 0 {
+		return 0
+	}
+	used := usage.ContextTokens
+	if used <= 0 {
+		used = usage.SystemPrompt + usage.Tools + usage.MCPTools + usage.Skills + usage.MemoryFiles + usage.Messages
+	}
+	return used * 100 / usage.ContextWindow
+}
+
+// planReviewHost is a plan review opened by /plan-review. It has no waiting
+// tool call, so its answers are resolved by the model itself.
+type planReviewHost struct {
+	request *tool.QuestionRequest
+}
+
+// planReviewCommand reopens the newest plan file for review while plan mode is
+// on. The answer is handled by handlePlanReviewResponse.
+func (m *model) planReviewCommand() (string, tea.Cmd) {
+	if !m.planEnabled() {
+		return "Plan mode is disabled in settings (planEnabled: false).", nil
+	}
+	if m.env.OperationMode != setting.ModeReadOnly {
+		return "Plan mode is not active.", nil
+	}
+	dir := m.plansDir()
+	if dir == "" {
+		return "No plan to review yet — write <plans dir>/<slug>-plan.md first.", nil
+	}
+	files, err := planfs.List(dir)
+	if err != nil {
+		return "Cannot list plans: " + err.Error(), nil
+	}
+	if len(files) == 0 {
+		return "No plan to review yet — write " + dir + "/<slug>-plan.md first.", nil
+	}
+	path := files[0]
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "Cannot read " + path + ": " + err.Error(), nil
+	}
+	body := strings.TrimSpace(string(data))
+	if body == "" {
+		return "Plan file " + path + " is empty.", nil
+	}
+	req := &tool.QuestionRequest{
+		ID:     tool.GenerateRequestID(),
+		Kind:   tool.QuestionKindPlan,
+		Detail: body,
+		Path:   path,
+		Questions: []tool.Question{{
+			Header:   planFileTitle(path, body),
+			Question: "How should this plan proceed?",
+			Options:  plantool.ReviewOptions(),
+		}},
+	}
+	m.adjustPlanOptions(req)
+	m.planReview = &planReviewHost{request: req}
+	prompt := &chat.UserPromptRequest{
+		Question: &chat.QuestionRequestMsg{
+			Request: req,
+			Reply:   make(chan *tool.QuestionResponse, 1),
+		},
+	}
+	return "", m.enqueueUserPrompt(prompt)
+}
+
+// planFileTitle names a plan file by its first level-1 heading, else its slug.
+func planFileTitle(path, body string) string {
+	for line := range strings.SplitSeq(body, "\n") {
+		if heading, ok := strings.CutPrefix(strings.TrimSpace(line), "# "); ok {
+			if heading = strings.TrimSpace(heading); heading != "" {
+				return heading
+			}
+		}
+	}
+	name := strings.TrimSuffix(filepath.Base(path), ".md")
+	name = strings.TrimSuffix(name, "-plan")
+	if name == "" {
+		return "Plan"
+	}
+	return name
+}
+
+// handlePlanReviewResponse resolves an answer to a host-owned review. It keeps
+// the review open on Save, drives the execution handoff on approval, and turns
+// refine feedback into the next planning turn.
+func (m *model) handlePlanReviewResponse(host *planReviewHost, response *tool.QuestionResponse) tea.Cmd {
+	if response == nil || response.Cancelled {
+		m.planReview = nil
+		m.finishUserPrompt()
+		m.conv.AddNotice("Plan review dismissed; plan mode is still on.")
+		return m.advanceUserPrompts()
+	}
+	answer := ""
+	if len(response.Answers[0]) > 0 {
+		answer = strings.Join(response.Answers[0], ", ")
+	}
+	verdict := plantool.VerdictFor(answer)
+	if verdict == plantool.VerdictSave {
+		if path, err := m.saveApprovedPlan(host.request); err != nil {
+			m.conv.AddNotice("Plan not saved: " + err.Error())
+		} else {
+			m.conv.AddNotice("Plan saved to " + path + "; the review is still open.")
+		}
+		m.conv.Modal.Question.ShowFrom(host.request, m.env.Width, "")
+		return nil
+	}
+	m.planReview = nil
+	m.handlePlanResponse(host.request, response)
+	m.finishUserPrompt()
+	advance := m.advanceUserPrompts()
+	switch verdict {
+	case plantool.VerdictFresh, plantool.VerdictCompact:
+		return tea.Batch(m.applyPlanApproval(host.request, verdict), advance)
+	case plantool.VerdictImplement:
+		msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: planExecutionPrompt()}).ToMessage()
+		return tea.Batch(m.SubmitToAgent(msg), advance)
+	default:
+		feedback := strings.TrimSpace(answer)
+		if feedback == plantool.ReviseLabel {
+			feedback = ""
+		}
+		if feedback == "" {
+			m.conv.AddNotice("Plan mode is still on: say what should change, then submit the plan again.")
+			return advance
+		}
+		msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: feedback}).ToMessage()
+		return tea.Batch(m.SubmitToAgent(msg), advance)
+	}
 }
 
 // handlePlanResponse records the verdict and leaves plan mode on approval. The
@@ -306,8 +628,15 @@ func (m *model) handlePlanResponse(req *tool.QuestionRequest, resp *tool.Questio
 	if !resp.Cancelled && len(resp.Answers[0]) > 0 {
 		verdict = plantool.VerdictFor(resp.Answers[0][0])
 	}
-	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Approved: verdict.Approved()})
+	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Path: req.Path, Approved: verdict.Approved()})
 	if verdict.Approved() {
+		if m.features.Setting != nil && m.features.Setting.PlanAutosave() {
+			if path, err := m.saveApprovedPlan(req); err != nil {
+				m.conv.AddNotice("Plan not autosaved: " + err.Error())
+			} else {
+				m.conv.AddNotice("Plan autosaved to " + path + ".")
+			}
+		}
 		m.exitPlanMode()
 	}
 	return verdict
@@ -360,7 +689,7 @@ func (m *model) restartFromPlan(req *tool.QuestionRequest) tea.Cmd {
 	}
 	// Re-record the plan after the session switch: /clear reset the plan state
 	// along with the old conversation.
-	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Approved: true})
+	m.recordPlan(session.PlanState{Title: planTitle(req), Body: req.Detail, Path: req.Path, Approved: true})
 	m.showPlanRequest(req)
 	msg, _ := m.conv.Append(core.ChatMessage{Role: core.ChatUser, Content: planExecutionPrompt()}).ToMessage()
 	return tea.Batch(clearCmd, m.SubmitToAgent(msg))

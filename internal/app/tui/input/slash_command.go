@@ -78,6 +78,8 @@ type SlashCommandEnv struct {
 	// PlanCommand runs /plan: enter plan mode, optionally with the task to
 	// plan, or leave it with /plan off.
 	PlanCommand func(args string) (string, tea.Cmd)
+	// PlanReview reopens the newest plan file for review while planning.
+	PlanReview func() (string, tea.Cmd)
 	// ContextUsage measures what currently occupies the model's context
 	// window. It lives on the model because it reads the live agent session.
 	ContextUsage func() chat.ContextUsage
@@ -147,6 +149,7 @@ func builtinCommandHandlers() map[string]slashCommandHandler {
 		"autopilot":      (*SlashCommandController).handleAutopilotCommand,
 		"goal":           (*SlashCommandController).handleGoalCommand,
 		"plan":           (*SlashCommandController).handlePlanCommand,
+		"plan-review":    (*SlashCommandController).handlePlanReviewCommand,
 		"name":           (*SlashCommandController).handleNameCommand,
 		"trust":          (*SlashCommandController).handleTrustCommand,
 		"btw":            (*SlashCommandController).handleBtwCommand,
@@ -548,6 +551,15 @@ func (c *SlashCommandController) handlePlanCommand(_ context.Context, args strin
 		return "Plan mode is not available in this session.", nil, nil
 	}
 	notice, cmd := c.env.PlanCommand(args)
+	return notice, cmd, nil
+}
+
+// handlePlanReviewCommand reopens the newest plan file in the review prompt.
+func (c *SlashCommandController) handlePlanReviewCommand(context.Context, string) (string, tea.Cmd, error) {
+	if c.env.PlanReview == nil {
+		return "Plan mode is not available in this session.", nil, nil
+	}
+	notice, cmd := c.env.PlanReview()
 	return notice, cmd, nil
 }
 

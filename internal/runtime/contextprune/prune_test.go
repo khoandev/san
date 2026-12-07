@@ -86,6 +86,56 @@ func TestDeduplicationKeepsLatestOutput(t *testing.T) {
 	}
 }
 
+// planConversation holds two reads of the same plan file and two reads of a
+// working-tree file, so both prune strategies have a candidate.
+func planConversation(multiplier int) []core.Message {
+	return []core.Message{
+		userMsg("u1", "first"),
+		assistantMsg("a1", ai.ToolCall{ID: "p1", Name: "Read", Input: `{"file_path":"/plans/ship-plan.md"}`}),
+		resultMsg("r1", "p1", "Read", bigText(multiplier), false),
+		assistantMsg("a2", ai.ToolCall{ID: "p2", Name: "Read", Input: `{"file_path":"/plans/ship-plan.md"}`}),
+		resultMsg("r2", "p2", "Read", bigText(multiplier), false),
+
+		userMsg("u2", "second"),
+		assistantMsg("a3", ai.ToolCall{ID: "w1", Name: "Read", Input: `{"file_path":"main.go"}`}),
+		resultMsg("r3", "w1", "Read", bigText(multiplier), false),
+	}
+}
+
+func TestPlanFileReadsSurvivePruning(t *testing.T) {
+	isPlan := func(path string) bool { return strings.HasPrefix(path, "/plans/") }
+
+	// Duplicate strategy: the older plan read would normally be replaced.
+	opts := testOptions()
+	opts.ProtectReadPath = isPlan
+	out := New(opts).Apply(planConversation(16), 1_000_000)
+	for _, i := range []int{2, 4} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(16) {
+			t.Errorf("plan result %d was pruned: %q", i, got)
+		}
+	}
+
+	// High-water strategy: a large old result is dropped unless protected.
+	urgent := testOptions()
+	urgent.HighWaterRatio = 0.1
+	urgent.ProtectReadPath = isPlan
+	out = New(urgent).Apply(planConversation(100), 100)
+	for _, i := range []int{2, 4} {
+		if got := out[i].ToolResults()[0].Text(); got != bigText(100) {
+			t.Errorf("plan result %d was pruned at high water: %q", i, got)
+		}
+	}
+	if got := out[7].ToolResults()[0].Text(); !strings.Contains(got, "output removed") {
+		t.Errorf("non-plan result survived: %q", got)
+	}
+
+	// Without the matcher the same conversation still prunes.
+	unprotected := New(testOptions()).Apply(planConversation(16), 1_000_000)
+	if got := unprotected[2].ToolResults()[0].Text(); !strings.Contains(got, "duplicate") {
+		t.Errorf("non-plan duplicate was not pruned: %q", got)
+	}
+}
+
 func TestDecisionsStayStableAcrossRequests(t *testing.T) {
 	msgs := duplicateConversation()
 	pruner := New(testOptions())

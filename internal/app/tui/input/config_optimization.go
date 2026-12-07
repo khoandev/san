@@ -47,6 +47,12 @@ type AutoLearnSavedMsg struct {
 	On bool
 }
 
+// PlanSavedMsg is emitted after a plan-mode switch is persisted.
+type PlanSavedMsg struct {
+	Kind string
+	On   bool
+}
+
 type optimizationKind int
 
 const (
@@ -54,6 +60,9 @@ const (
 	optimizationMacro
 	optimizationContextPruning
 	optimizationAutoLearn
+	optimizationPlanEnabled
+	optimizationPlanStartup
+	optimizationPlanAutosave
 )
 
 // optimizationOption is one boolean preference row. on is the working preview;
@@ -75,6 +84,9 @@ func optimizationOptions() []optimizationOption {
 		{section: "TOKEN", label: "Macro", kind: optimizationMacro, desc: "Batch known shell commands in one call"},
 		{section: "TOKEN", label: "Context", kind: optimizationContextPruning, desc: "Drop duplicate and failed tool output near the context limit"},
 		{section: "LEARNING", label: "Auto Learn", kind: optimizationAutoLearn, desc: "Save one durable lesson from each Auto Skill review"},
+		{section: "PLAN", label: "Plan mode", kind: optimizationPlanEnabled, desc: "Read-only research ending with a reviewed plan file"},
+		{section: "PLAN", label: "Start in plan", kind: optimizationPlanStartup, desc: "Enter plan mode when a new session starts"},
+		{section: "PLAN", label: "Autosave plans", kind: optimizationPlanAutosave, desc: "Copy an approved plan to a durable file"},
 	}
 }
 
@@ -106,6 +118,12 @@ func (p *optimizationPanel) Enter() {
 			p.options[i].saved = p.settings == nil || p.settings.ContextPruning()
 		case optimizationAutoLearn:
 			p.options[i].saved = p.settings == nil || p.settings.AutoLearn()
+		case optimizationPlanEnabled:
+			p.options[i].saved = p.settings == nil || p.settings.PlanEnabled()
+		case optimizationPlanStartup:
+			p.options[i].saved = p.settings != nil && p.settings.PlanDefaultOnStartup()
+		case optimizationPlanAutosave:
+			p.options[i].saved = p.settings != nil && p.settings.PlanAutosave()
 		}
 	}
 	p.resetPreviews()
@@ -185,6 +203,27 @@ func (p *optimizationPanel) apply(opt optimizationOption) (tea.Cmd, bool) {
 		}
 		p.options[p.cursor].saved = opt.on
 		return func() tea.Msg { return AutoLearnSavedMsg{On: opt.on} }, true
+	case optimizationPlanEnabled:
+		if err := setting.SavePlanEnabled(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return PlanSavedMsg{Kind: "plan mode", On: opt.on} }, true
+	case optimizationPlanStartup:
+		if err := setting.SavePlanDefaultOnStartup(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return PlanSavedMsg{Kind: "Start in plan", On: opt.on} }, true
+	case optimizationPlanAutosave:
+		if err := setting.SavePlanAutosave(opt.on); err != nil {
+			p.err = fmt.Errorf("couldn't save: %w", err)
+			return nil, false
+		}
+		p.options[p.cursor].saved = opt.on
+		return func() tea.Msg { return PlanSavedMsg{Kind: "plan autosave", On: opt.on} }, true
 	}
 	return nil, false
 }
@@ -216,6 +255,12 @@ func (p *optimizationPanel) Render(width, _ int) string {
 		b.WriteString(appearanceDescStyle.Render("Runs only near the context limit and spaces passes, so cached input is rarely rewritten."))
 	case optimizationAutoLearn:
 		b.WriteString(appearanceDescStyle.Render("Lessons go to project memory during an Auto Skill review; skill changes still apply when off."))
+	case optimizationPlanEnabled:
+		b.WriteString(appearanceDescStyle.Render("Off removes the plan contract, review, and SubmitPlan; read-only remains a plain permission mode."))
+	case optimizationPlanStartup:
+		b.WriteString(appearanceDescStyle.Render("Applies to the next new session; --plan still overrides it."))
+	case optimizationPlanAutosave:
+		b.WriteString(appearanceDescStyle.Render("Writes approved plans to .san/plans, or planAutosaveDir when set."))
 	default:
 		b.WriteString(appearanceDescStyle.Render("RTK (Rust Token Killer) must be on PATH. Applies to the next shell command."))
 	}

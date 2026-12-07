@@ -55,6 +55,7 @@ func builtinCommands() []Info {
 		{Name: "settings", Description: "Configure appearance, permissions and other settings", Group: "Settings"},
 		{Name: "autopilot", Description: "Configure the autopilot copilot (steers, system prompt, mission); /goal <text> is the one-line shortcut", Group: "Agents & automation"},
 		{Name: "plan", Description: "Toggle plan mode to research before building (/plan <task>, /plan again or /plan off to leave)", Group: "Agents & automation"},
+		{Name: "plan-review", Description: "Reopen the newest plan file for review while planning", Group: "Agents & automation"},
 		{Name: "trust", Description: "Trust this folder so its own hooks, MCP servers, plugins and allow rules apply", Group: "Settings"},
 		{Name: "name", Description: "Name this session", Group: "Session"},
 		{Name: "quit", Description: "Exit the application", Group: "Session"},

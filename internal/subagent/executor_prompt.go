@@ -14,6 +14,11 @@ import (
 
 func effectiveToolConstraints(config *AgentConfig, permMode PermissionMode, schemas []core.ToolSchema) []string {
 	var constraints []string
+	if NormalizePermissionMode(string(permMode)) == PermissionExplore {
+		// A read-only worker has no plan file and no review channel: it reports
+		// the plan in its answer for the parent to submit.
+		constraints = append(constraints, "Read-only planning: never create, edit, delete, move, or copy files; never run state-changing commands. Describe plan changes in your response text and end with `### Critical Files for Implementation`.")
+	}
 	for _, schema := range schemas {
 		if NormalizePermissionMode(string(permMode)) == PermissionExplore && tool.IsShellTool(schema.Name) {
 			constraints = append(constraints, schema.Name+" limited to commands classified as read-only")

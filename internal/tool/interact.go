@@ -31,6 +31,7 @@ type QuestionRequest struct {
 	ID        string
 	Kind      string
 	Detail    string // host-only body for Kind, never rendered inside the prompt
+	Path      string // host-only artifact path for Kind (the reviewed plan file)
 	Questions []Question
 }
 

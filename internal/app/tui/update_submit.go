@@ -314,6 +314,10 @@ func (m *model) SubmitToAgent(msg core.Message) tea.Cmd {
 
 // submit is SubmitToAgent for any message, a harness one included.
 func (m *model) submit(p pendingMessage) tea.Cmd {
+	// A new user turn re-arms the plan-mode nudge budget.
+	if p.FromUser {
+		m.planNudgeCount = 0
+	}
 	if m.deferFlowMainInput(p) {
 		return tea.Batch(m.CommitMessages()...)
 	}

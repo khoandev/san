@@ -88,7 +88,7 @@ func (m *model) OnToolResult(tr core.ToolResult) *core.ToolResult {
 	// re-arms the idle nudge for the next stretch.
 	if tr.ToolName == tool.ToolSubmitPlan || tr.ToolName == tool.ToolAskUserQuestion {
 		m.planToolUsedThisTurn = true
-		m.planNudged = false
+		m.planNudgeCount = 0
 	}
 
 	sideEffect := tool.PopSideEffect(tr.ToolCallID)

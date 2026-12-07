@@ -150,7 +150,7 @@ func TestOptimizationPanelOffPersistsFalse(t *testing.T) {
 func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
 	p := newOptimizationPanel(nil)
 	p.Enter()
-	if len(p.options) != 4 || p.options[1].label != "Macro" || !p.options[1].on {
+	if len(p.options) != 7 || p.options[1].label != "Macro" || !p.options[1].on {
 		t.Fatalf("macro row = %+v, want a second row defaulting on", p.options)
 	}
 	if p.options[2].label != "Context" || !p.options[2].on {
@@ -158,6 +158,15 @@ func TestOptimizationPanelMacroDefaultsOn(t *testing.T) {
 	}
 	if p.options[3].label != "Auto Learn" || !p.options[3].on {
 		t.Fatalf("lesson row = %+v, want a fourth row defaulting on", p.options[3])
+	}
+	if p.options[4].label != "Plan mode" || !p.options[4].on {
+		t.Fatalf("plan row = %+v, want a fifth row defaulting on", p.options[4])
+	}
+	if p.options[5].label != "Start in plan" || p.options[5].on {
+		t.Fatalf("start-in-plan row = %+v, want off by default", p.options[5])
+	}
+	if p.options[6].label != "Autosave plans" || p.options[6].on {
+		t.Fatalf("autosave row = %+v, want off by default", p.options[6])
 	}
 	if p.cursor != 0 || p.Dirty() {
 		t.Fatal("panel should open on RTK with no pending change")

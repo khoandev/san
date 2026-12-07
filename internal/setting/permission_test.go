@@ -1,6 +1,7 @@
 package setting
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -1360,5 +1361,46 @@ func TestDirectoryChangeInSubshellDoesNotChangeParent(t *testing.T) {
 		if isRootOrHomeRemoval(cmd) {
 			t.Errorf("isolated directory change affected the parent: %q", cmd)
 		}
+	}
+}
+
+// TestReadOnlyModePermitsOnlyThePlansDirectory guards the one write plan mode
+// admits: the session's plan artifacts, never the working tree.
+func TestReadOnlyModePermitsOnlyThePlansDirectory(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "plans")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	settings := &Data{}
+	session := &SessionPermissions{
+		Mode:            ModeReadOnly,
+		PlansDir:        dir,
+		AllowedTools:    map[string]bool{},
+		AllowedPatterns: map[string]bool{},
+	}
+
+	inside := settings.HasPermissionToUseTool("Edit", editArgs(filepath.Join(dir, "ship-plan.md")), session)
+	if inside.Behavior != perm.Permit || inside.Reason != "mode: read-only plan artifact" {
+		t.Errorf("plan artifact = %+v, want a permit naming the artifact", inside)
+	}
+	writeInside := settings.HasPermissionToUseTool("Write", map[string]any{"file_path": filepath.Join(dir, "plan.md")}, session)
+	if writeInside.Behavior != perm.Permit {
+		t.Errorf("plan Write = %+v, want a permit", writeInside)
+	}
+
+	for name, path := range map[string]string{
+		"working tree":   filepath.Join(t.TempDir(), "main.go"),
+		"parent escape":  filepath.Join(dir, "..", "main.go"),
+		"prefix sibling": filepath.Join(dir+"-evil", "ship-plan.md"),
+	} {
+		got := settings.HasPermissionToUseTool("Edit", editArgs(path), session)
+		if got.Behavior != perm.Reject || !strings.Contains(got.Reason, "read-only") {
+			t.Errorf("%s = %+v, want a read-only rejection", name, got)
+		}
+	}
+
+	shell := settings.HasPermissionToUseTool("Bash", map[string]any{"command": "rm x"}, session)
+	if shell.Behavior != perm.Reject || !strings.Contains(shell.Reason, "read-only") {
+		t.Errorf("shell rm = %+v, want a read-only rejection", shell)
 	}
 }

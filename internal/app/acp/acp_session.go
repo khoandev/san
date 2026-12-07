@@ -9,16 +9,33 @@ import (
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
+	"github.com/genai-io/san/internal/tool"
 	"github.com/genai-io/san/internal/tool/toolresult"
 	"github.com/genai-io/sdk-go/pkg/acp"
 	"github.com/genai-io/sdk-go/pkg/acp/protocol"
 )
 
 func (s *acpSession) modes() protocol.SessionModeState {
-	return protocol.SessionModeState{CurrentModeID: protocol.SessionModeID(s.permissions.CurrentMode().PersistenceName()), AvailableModes: []protocol.SessionMode{
+	available := []protocol.SessionMode{
 		{ID: "normal", Name: "Normal", Description: protocol.Some("Native permission rules and interactive approvals")},
 		{ID: "auto-accept", Name: "Auto-accept", Description: protocol.Some("Native auto-accept rules; explicit deny and ask rules still apply")},
-	}}
+	}
+	if setting.New(s.permissions.settings).PlanEnabled() && !s.runtimeBuildParams.DisabledTools[tool.ToolSubmitPlan] {
+		available = append(available, protocol.SessionMode{
+			ID: "plan", Name: "Plan",
+			Description: protocol.Some("Read-only research and planning; ends with SubmitPlan approval"),
+		})
+	}
+	current := s.permissions.CurrentMode()
+	currentID := current.PersistenceName()
+	if current == setting.ModeReadOnly {
+		// Plan mode is advertised as "plan"; "read-only" is not an available ID.
+		currentID = "plan"
+	}
+	return protocol.SessionModeState{
+		CurrentModeID:  protocol.SessionModeID(currentID),
+		AvailableModes: available,
+	}
 }
 
 func (h *acpHost) setMode(ctx context.Context, req protocol.SetSessionModeRequest) (protocol.SetSessionModeResponse, error) {
@@ -31,14 +48,33 @@ func (h *acpHost) setMode(ctx context.Context, req protocol.SetSessionModeReques
 	if err := s.requireConfigIdle(); err != nil {
 		return protocol.SetSessionModeResponse{}, err
 	}
+	current := s.permissions.CurrentMode()
 	var mode setting.OperationMode
 	switch req.ModeID {
 	case "normal":
 		mode = setting.ModeNormal
 	case "auto-accept":
 		mode = setting.ModeAutoAccept
+	case "plan":
+		if !setting.New(s.permissions.settings).PlanEnabled() || s.runtimeBuildParams.DisabledTools[tool.ToolSubmitPlan] {
+			return protocol.SetSessionModeResponse{}, &acp.Error{Code: -32602, Message: "plan mode is disabled"}
+		}
+		dir, err := s.nativeSession.Session.PlansDir(ctx)
+		if err != nil {
+			return protocol.SetSessionModeResponse{}, err
+		}
+		s.permissions.SetPlansDir(dir)
+		if current != setting.ModeReadOnly {
+			s.planReturnMode = current
+		}
+		mode = setting.ModeReadOnly
 	default:
-		return protocol.SetSessionModeResponse{}, &acp.Error{Code: -32602, Message: "unsupported mode: only normal and auto-accept are available; bypass and autopilot are not supported"}
+		return protocol.SetSessionModeResponse{}, &acp.Error{Code: -32602, Message: "unsupported mode: only normal, auto-accept, and plan are available; bypass and autopilot are not supported"}
+	}
+	// Leaving plan mode by asking for normal returns to the mode planning began
+	// from; an explicit other mode wins.
+	if current == setting.ModeReadOnly && req.ModeID == "normal" && s.planReturnMode != setting.ModeReadOnly {
+		mode = s.planReturnMode
 	}
 	if err := ctx.Err(); err != nil {
 		return protocol.SetSessionModeResponse{}, err

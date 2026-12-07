@@ -161,6 +161,7 @@ func (m *model) buildAgentParams() (agentruntime.BuildParams, error) {
 	params.Provider = m.env.LLMProvider
 	params.Recording = rec
 	params.SessionID = rec.ID()
+	params.PlansDir = m.features.SessionStore.PlansDir(rec.ID())
 	params.ModelID = m.env.GetModelID()
 	params.MaxTokens = m.sessionMaxOutput()
 	params.ThinkingEffort = m.env.EffectiveThinkingEffort()
@@ -337,7 +338,12 @@ func firstValidDuration(vals ...string) time.Duration {
 // disabledTools respects configured worker-messaging disables. Group sessions
 // additionally hold SendMessage on so their members remain reachable.
 func (m *model) disabledTools() map[string]bool {
-	return maps.Clone(m.features.Setting.DisabledTools())
+	disabled := maps.Clone(m.features.Setting.DisabledTools())
+	if !m.planEnabled() {
+		// Without plan mode there is no review to submit to.
+		disabled[tool.ToolSubmitPlan] = true
+	}
+	return disabled
 }
 
 // disabledToolsSignature is a stable fingerprint of the effective disabled-tool
@@ -584,7 +590,8 @@ func (m *model) ResetAgentRuntime() error {
 	m.continueReady = false
 	m.setPlan(session.PlanState{})
 	m.planReturnMode = setting.ModeNormal
-	m.planNudged = false
+	m.planNudgeCount = 0
+	m.planReview = nil
 	m.planExec = nil
 	m.cancelMemoryInput()
 	m.cancelAutopilot()

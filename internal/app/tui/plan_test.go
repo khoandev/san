@@ -1,14 +1,17 @@
 package tui
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/genai-io/san/internal/app/tui/chat"
 	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/hook"
+	"github.com/genai-io/san/internal/planfs"
 	"github.com/genai-io/san/internal/session"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/subagent"
@@ -92,6 +95,43 @@ func TestHandlePlanResponseKeepsThePlanAndRecordsTheVerdict(t *testing.T) {
 	}
 }
 
+func TestApprovedPlanAutosavesOnlyWhenEnabled(t *testing.T) {
+	newModel := func(autosave bool) *model {
+		m := planTestModel(t)
+		data := setting.NewData()
+		data.PlanAutosave = &autosave
+		m.features.Setting = setting.New(data)
+		m.env.OperationMode = setting.ModeReadOnly
+		m.planReturnMode = setting.ModeNormal
+		return m
+	}
+	approve := &tool.QuestionResponse{Answers: map[int][]string{0: {plantool.ApproveLabel}}}
+	req := func() *tool.QuestionRequest {
+		return &tool.QuestionRequest{
+			Kind:      tool.QuestionKindPlan,
+			Detail:    "# Ship it\n\nbody",
+			Questions: []tool.Question{{Header: "Ship it"}},
+		}
+	}
+
+	off := newModel(false)
+	off.handlePlanResponse(req(), approve)
+	if files, err := planfs.List(off.planAutosaveDir()); err != nil || len(files) != 0 {
+		t.Fatalf("autosave off wrote %v, %v", files, err)
+	}
+
+	on := newModel(true)
+	on.handlePlanResponse(req(), approve)
+	files, err := planfs.List(on.planAutosaveDir())
+	if err != nil || len(files) != 1 {
+		t.Fatalf("autosave on wrote %v, %v", files, err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil || strings.Count(string(data), "# Ship it") != 1 {
+		t.Fatalf("autosaved plan = %q, %v; want one title", data, err)
+	}
+}
+
 func TestHandlePlanResponseIgnoresPlainQuestions(t *testing.T) {
 	m := &model{}
 	if got := m.handlePlanResponse(&tool.QuestionRequest{}, &tool.QuestionResponse{}); got != plantool.VerdictRevise {
@@ -162,7 +202,7 @@ func TestPlanModeReminderStatesTheContract(t *testing.T) {
 		"AskUserQuestion", "SubmitPlan", "Never request approval in prose",
 		"without making a design decision", "unverified — confirm first",
 		"## Approach", "## Verification", "## Final acceptance",
-		"Approve and start a fresh session", "Approve and compact context",
+		"Approve and execute", "Approve and compact context", "Save plan",
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("plan-mode reminder missing %q:\n%s", want, got)
@@ -200,6 +240,27 @@ func TestPlanSaveWritesThePlan(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(m.env.CWD, "docs", "plan.md")); err != nil {
 		t.Fatalf("explicit save: %v", err)
+	}
+}
+
+func TestPlanSaveDoesNotDuplicateTheTitle(t *testing.T) {
+	m := &model{}
+	m.env.CWD = t.TempDir()
+	m.setPlan(session.PlanState{Title: "Add hello.txt", Body: "# Add hello.txt\n\n## Context\n\nbody"})
+	if notice, _ := m.planCommand("save"); !strings.Contains(notice, "Plan saved") {
+		t.Fatalf("save notice = %q", notice)
+	}
+	saved, err := os.ReadFile(filepath.Join(m.env.CWD, "notes", "active", "add-hello-txt.md"))
+	if err != nil {
+		t.Fatalf("read saved plan: %v", err)
+	}
+	if got := strings.Count(string(saved), "# Add hello.txt"); got != 1 {
+		t.Fatalf("saved plan repeats the title %d times:\n%s", got, saved)
+	}
+	if path, err := m.saveApprovedPlan(nil); err != nil {
+		t.Fatalf("autosave: %v", err)
+	} else if data, err := os.ReadFile(path); err != nil || strings.Count(string(data), "# Add hello.txt") != 1 {
+		t.Fatalf("autosaved plan = %q, %v; want one title", data, err)
 	}
 }
 
@@ -285,6 +346,179 @@ func TestRestartFromPlanStartsANewSession(t *testing.T) {
 	}
 	if !conversationHas(m, "/plan Ship it") {
 		t.Fatalf("conversation = %+v, want the plan notice in the new session", m.conv.Messages)
+	}
+}
+
+func TestAdjustPlanOptionsWithholdsKeepNearFullContext(t *testing.T) {
+	hasKeep := func(req *tool.QuestionRequest) bool {
+		for _, option := range req.Questions[0].Options {
+			if option.Label == plantool.ApproveLabel {
+				return true
+			}
+		}
+		return false
+	}
+
+	atLimit := &tool.QuestionRequest{Questions: []tool.Question{{Question: "How should this plan proceed?", Options: plantool.ReviewOptions()}}}
+	adjustPlanOptionsAt(atLimit, planKeepContextDisablePercent)
+	if !hasKeep(atLimit) {
+		t.Fatalf("keep option dropped at %d%%", planKeepContextDisablePercent)
+	}
+
+	over := &tool.QuestionRequest{Questions: []tool.Question{{Question: "How should this plan proceed?", Options: plantool.ReviewOptions()}}}
+	adjustPlanOptionsAt(over, planKeepContextDisablePercent+1)
+	if hasKeep(over) {
+		t.Fatal("keep option survived above the threshold")
+	}
+	if len(over.Questions[0].Options) != 4 {
+		t.Fatalf("options = %d, want the other four", len(over.Questions[0].Options))
+	}
+	if !strings.Contains(over.Questions[0].Question, "over 95% full") {
+		t.Fatalf("question = %q, want the context notice", over.Questions[0].Question)
+	}
+	// Idempotent: a re-shown review keeps the same answers.
+	adjustPlanOptionsAt(over, planKeepContextDisablePercent+1)
+	if len(over.Questions[0].Options) != 4 || strings.Count(over.Questions[0].Question, "over 95% full") != 1 {
+		t.Fatal("second adjustment duplicated the removal or the notice")
+	}
+}
+
+func TestPlanSaveKeepsTheReviewOpen(t *testing.T) {
+	m := userPromptModel()
+	m.features.Setting = setting.New(setting.NewData())
+	m.env.CWD = t.TempDir()
+	m.env.OperationMode = setting.ModeReadOnly
+	m.setPlan(session.PlanState{Title: "Ship it", Body: "## Context\n\nbody"})
+
+	req := &tool.QuestionRequest{
+		ID:        "plan",
+		Kind:      tool.QuestionKindPlan,
+		Detail:    "## Context\n\nbody",
+		Questions: []tool.Question{{Header: "Ship it", Question: "How should this plan proceed?", Options: plantool.ReviewOptions()}},
+	}
+	request := &chat.UserPromptRequest{
+		Context: context.Background(),
+		Owner:   m.conv.AgentToUI,
+		Question: &chat.QuestionRequestMsg{
+			Request: req,
+			Reply:   make(chan *tool.QuestionResponse, 1),
+		},
+	}
+	m.enqueueUserPrompt(request)
+
+	m.handleQuestionResponse(chat.QuestionResponseMsg{Request: req, Response: &tool.QuestionResponse{
+		RequestID: req.ID,
+		Answers:   map[int][]string{0: {plantool.SaveLabel}},
+	}})
+
+	select {
+	case response := <-request.Question.Reply:
+		t.Fatalf("Save answered the waiting tool call with %+v", response)
+	default:
+	}
+	if m.userPrompts.active != request {
+		t.Fatal("Save closed the active prompt")
+	}
+	if !m.conv.Modal.Question.IsActive() {
+		t.Fatal("Save did not re-show the review")
+	}
+	files, err := planfs.List(m.planAutosaveDir())
+	if err != nil || len(files) != 1 {
+		t.Fatalf("autosave files = %v, %v; want the saved plan", files, err)
+	}
+}
+
+func TestPlanReviewRefusals(t *testing.T) {
+	m := userPromptModel()
+	m.features.Setting = setting.New(setting.NewData())
+	if notice, _ := m.planReviewCommand(); !strings.Contains(notice, "not active") {
+		t.Fatalf("outside plan mode = %q", notice)
+	}
+	m.env.OperationMode = setting.ModeReadOnly
+	if notice, _ := m.planReviewCommand(); !strings.Contains(notice, "No plan to review") {
+		t.Fatalf("without a plans directory = %q", notice)
+	}
+	m.env.SessionPermissions.SetPlansDir(t.TempDir())
+	if notice, _ := m.planReviewCommand(); !strings.Contains(notice, "No plan to review") {
+		t.Fatalf("with an empty plans directory = %q", notice)
+	}
+}
+
+func TestPlanReviewOpensTheNewestPlan(t *testing.T) {
+	m := userPromptModel()
+	m.features.Setting = setting.New(setting.NewData())
+	m.env.OperationMode = setting.ModeReadOnly
+	dir := t.TempDir()
+	m.env.SessionPermissions.SetPlansDir(dir)
+
+	base := time.Unix(1_700_000_000, 0)
+	write := func(name string, mod time.Time) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte("# "+name+"\n\n## Context\n\nbody"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, mod, mod); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	write("older-plan.md", base)
+	newest := write("newer-plan.md", base.Add(time.Minute))
+
+	notice, _ := m.planReviewCommand()
+	if notice != "" {
+		t.Fatalf("review notice = %q, want a shown review", notice)
+	}
+	if m.planReview == nil || m.planReview.request == nil || m.planReview.request.Path != newest {
+		t.Fatalf("review = %+v, want %s", m.planReview, newest)
+	}
+}
+
+func TestShiftTabIntoPlanModePreparesThePlansDirectory(t *testing.T) {
+	m, _ := resumedModel(t, nil)
+	m.features.Setting = setting.New(setting.NewData())
+	m.env.OperationMode = setting.ModeAutoPilot
+	m.cycleOperationMode()
+
+	if m.env.OperationMode != setting.ModeReadOnly {
+		t.Fatalf("mode = %v, want read-only", m.env.OperationMode)
+	}
+	if dir := m.env.SessionPermissions.Snapshot().PlansDir; dir == "" {
+		t.Fatal("Shift+Tab into plan mode left no writable plans directory")
+	}
+	if m.planReturnMode != setting.ModeAutoPilot {
+		t.Fatalf("return mode = %v, want autopilot", m.planReturnMode)
+	}
+}
+
+func TestPlanNudgeCapAndReset(t *testing.T) {
+	m := userPromptModel()
+	m.features.Setting = setting.New(setting.NewData())
+	m.env.OperationMode = setting.ModeReadOnly
+
+	for i := 1; i <= planReminderMax; i++ {
+		m.planNudgeCmd(false)
+		if m.planNudgeCount != i {
+			t.Fatalf("count after nudge %d = %d", i, m.planNudgeCount)
+		}
+	}
+	m.planNudgeCmd(false)
+	if m.planNudgeCount != planReminderMax {
+		t.Fatal("nudge budget did not stop at the cap")
+	}
+	m.planNudgeCmd(true)
+	if m.planNudgeCount != planReminderMax {
+		t.Fatal("a turn that used a plan tool was nudged")
+	}
+
+	// A new user turn re-arms the budget.
+	m.submit(pendingMessage{Message: core.UserMessage("next", nil), FromUser: true})
+	if m.planNudgeCount != 0 {
+		t.Fatalf("count = %d, want a reset on the new user turn", m.planNudgeCount)
+	}
+	m.planNudgeCmd(false)
+	if m.planNudgeCount != 1 {
+		t.Fatal("nudge budget was not re-armed")
 	}
 }
 

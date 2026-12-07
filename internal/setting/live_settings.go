@@ -105,6 +105,42 @@ func (s *Settings) SkillCommands() bool {
 	return s.data != nil && s.data.SkillCommands != nil && *s.data.SkillCommands
 }
 
+// PlanEnabled reports whether plan mode is available: the read-only contract,
+// the SubmitPlan tool, and the plan review. Opt-out: on unless
+// "planEnabled": false is set.
+func (s *Settings) PlanEnabled() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data == nil || s.data.PlanEnabled == nil || *s.data.PlanEnabled
+}
+
+// PlanDefaultOnStartup reports whether a new session enters plan mode.
+// Opt-in: off unless "planDefaultOnStartup": true is set.
+func (s *Settings) PlanDefaultOnStartup() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data != nil && s.data.PlanDefaultOnStartup != nil && *s.data.PlanDefaultOnStartup
+}
+
+// PlanAutosave reports whether an approved plan is copied to a durable file.
+// Opt-in: off unless "planAutosave": true is set.
+func (s *Settings) PlanAutosave() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.data != nil && s.data.PlanAutosave != nil && *s.data.PlanAutosave
+}
+
+// PlanAutosaveDir returns the configured autosave directory, or "" for the
+// project default (<cwd>/.san/plans).
+func (s *Settings) PlanAutosaveDir() string {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.data == nil {
+		return ""
+	}
+	return s.data.PlanAutosaveDir
+}
+
 // AutoMemory reports whether agent-written memory is on. Opt-out: on unless
 // "autoMemory": false is set. SAN_DISABLE_AUTO_MEMORY=1 turns it off.
 func (s *Settings) AutoMemory() bool {

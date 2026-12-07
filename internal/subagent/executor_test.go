@@ -383,13 +383,16 @@ func TestExploreBriefDescribesEffectiveReadOnlyBashConstraint(t *testing.T) {
 	}
 	constraints := effectiveToolConstraints(config, PermissionExplore, []core.ToolSchema{{Name: "Read"}, {Name: "Bash"}})
 
+	if len(constraints) == 0 || !strings.Contains(constraints[0], "Read-only planning: never create, edit, delete, move, or copy files") {
+		t.Fatalf("tool constraints = %#v, want the read-only planning brief", constraints)
+	}
 	if !slices.Contains(constraints, "Bash limited to commands classified as read-only") {
 		t.Fatalf("tool constraints = %#v, want read-only Bash policy", constraints)
 	}
 	if slices.Contains(constraints, "Bash(git diff*)") {
 		t.Fatalf("tool constraints should describe effective policy, got %#v", constraints)
 	}
-	if constraints := effectiveToolConstraints(config, PermissionExplore, []core.ToolSchema{{Name: "Read"}}); len(constraints) != 0 {
+	if constraints := effectiveToolConstraints(config, PermissionExplore, []core.ToolSchema{{Name: "Read"}}); slices.Contains(constraints, "Bash limited to commands classified as read-only") {
 		t.Fatalf("constraints describe an unavailable shell: %#v", constraints)
 	}
 }

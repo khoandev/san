@@ -117,6 +117,7 @@ type AutopilotProgress struct {
 type PlanState struct {
 	Title    string `json:"title,omitempty"`
 	Body     string `json:"body"`
+	Path     string `json:"path,omitempty"`
 	Approved bool   `json:"approved,omitempty"`
 }
 

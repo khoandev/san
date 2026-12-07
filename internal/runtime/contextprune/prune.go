@@ -99,6 +99,10 @@ type Options struct {
 	// CooldownTurns spaces automatic passes, so one conversation does not pay a
 	// cache rewrite on every user turn.
 	CooldownTurns int
+	// ProtectReadPath keeps a Read result whose path satisfies it. Plan files
+	// are the case: the executor must see the approved plan verbatim. Nil
+	// protects nothing.
+	ProtectReadPath func(path string) bool
 }
 
 // DefaultOptions returns the shipped policy.
@@ -256,7 +260,7 @@ func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTu
 			// before a file changed, and its text is what tells the model why.
 			continue
 		}
-		if protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) {
+		if protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) || protectedRead(meta, p.opts.ProtectReadPath) {
 			continue
 		}
 		sig := signature(meta.call.Name, meta.call.Input)
@@ -301,7 +305,7 @@ func (p *Pruner) plan(calls map[string]callMeta, outputs []outputMeta, currentTu
 				continue
 			}
 			meta, ok := calls[out.callID]
-			if !ok || protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) {
+			if !ok || protectedTools[meta.call.Name] || !idempotent(meta.call.Name, meta.call.Input) || protectedRead(meta, p.opts.ProtectReadPath) {
 				continue
 			}
 			if protectedAge(currentTurn, out.turn, urgentProtectTurns) {
@@ -333,6 +337,27 @@ type callMeta struct {
 	call     ai.ToolCall
 	msgIndex int
 	turn     int
+}
+
+// protectedRead reports whether a Read result must survive pruning because its
+// path is protected.
+func protectedRead(meta callMeta, protect func(string) bool) bool {
+	if protect == nil || meta.call.Name != "Read" {
+		return false
+	}
+	return protect(readPath(meta.call.Input))
+}
+
+// readPath extracts a Read call's file_path. A malformed input protects
+// nothing.
+func readPath(input string) string {
+	var args struct {
+		FilePath string `json:"file_path"`
+	}
+	if json.Unmarshal([]byte(input), &args) != nil {
+		return ""
+	}
+	return args.FilePath
 }
 
 type outputMeta struct {

@@ -97,6 +97,58 @@ func TestACPLoadNativeStateAndModes(t *testing.T) {
 	}
 }
 
+func TestACPPlanModeGating(t *testing.T) {
+	f := newACPFixture(t, aitest.New(), nil)
+	id := f.session(t, t.TempDir())
+	s := f.host.sessions[id]
+
+	hasPlan := func() bool {
+		for _, mode := range s.modes().AvailableModes {
+			if mode.ID == "plan" {
+				return true
+			}
+		}
+		return false
+	}
+	if !hasPlan() {
+		t.Fatal("plan mode not advertised while enabled")
+	}
+
+	no, yes := false, true
+	s.permissions.settings.PlanEnabled = &no
+	if hasPlan() {
+		t.Fatal("plan mode advertised while disabled")
+	}
+	var response protocol.SetSessionModeResponse
+	if err := f.client.Call(f.ctx, "session/set_mode", protocol.SetSessionModeRequest{SessionID: id, ModeID: "plan"}, &response); err == nil {
+		t.Fatal("plan mode admitted while disabled")
+	}
+
+	s.permissions.settings.PlanEnabled = &yes
+	if err := f.client.Call(f.ctx, "session/set_mode", protocol.SetSessionModeRequest{SessionID: id, ModeID: "auto-accept"}, &response); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.client.Call(f.ctx, "session/set_mode", protocol.SetSessionModeRequest{SessionID: id, ModeID: "plan"}, &response); err != nil {
+		t.Fatal(err)
+	}
+	if s.permissions.CurrentMode() != setting.ModeReadOnly {
+		t.Fatalf("mode = %v, want read-only", s.permissions.CurrentMode())
+	}
+	if s.permissions.PlansDir == "" {
+		t.Fatal("plan mode did not point at the session plans directory")
+	}
+	if got := s.modes().CurrentModeID; got != "plan" {
+		t.Fatalf("current mode id = %q, want plan", got)
+	}
+
+	if err := f.client.Call(f.ctx, "session/set_mode", protocol.SetSessionModeRequest{SessionID: id, ModeID: "normal"}, &response); err != nil {
+		t.Fatal(err)
+	}
+	if s.permissions.CurrentMode() != setting.ModeAutoAccept {
+		t.Fatalf("mode after leaving plan = %v, want the previous auto-accept", s.permissions.CurrentMode())
+	}
+}
+
 type acpModelsProvider struct{ acpTestProvider }
 
 func (acpModelsProvider) ListModels(context.Context) ([]llm.ModelInfo, error) {

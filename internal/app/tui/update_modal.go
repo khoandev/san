@@ -13,18 +13,30 @@ import (
 	"github.com/genai-io/san/internal/infra/log"
 	"github.com/genai-io/san/internal/setting"
 	"github.com/genai-io/san/internal/tool"
+	plantool "github.com/genai-io/san/internal/tool/plan"
 )
 
 func (m *model) cycleOperationMode() tea.Cmd {
 	allowBypass := m.features.Setting.AllowBypass()
 	previous := m.env.OperationMode
-	m.env.OperationMode = m.env.OperationMode.NextWithBypass(allowBypass)
+	next := previous.NextWithBypass(allowBypass)
+	if next == setting.ModeReadOnly && !m.planEnabled() {
+		// Read-only is plan mode; with the feature off it is not a stop in the
+		// cycle. NextWithBypass never returns read-only twice in a row.
+		next = next.NextWithBypass(allowBypass)
+	}
+	m.env.OperationMode = next
 	if m.env.OperationMode == setting.ModeReadOnly {
 		m.planReturnMode = previous
+		m.preparePlansDir()
 	}
 	m.modeHintUntil = time.Now().Add(modeHintFor)
 	m.applyOperationMode()
-	m.persistOperationMode()
+	// Read-only is a planning posture, not the mode a new session should start
+	// in; keep the mode the user will return to.
+	if m.env.OperationMode != setting.ModeReadOnly {
+		m.persistOperationMode()
+	}
 	// Landing on AutoPilot surfaces the opening proposal (Suggest) — but debounce
 	// it: the cycle wraps through AutoPilot, so a gesture that only passes through
 	// it must not fire a wasted LLM call. Confirm the user actually rested here
@@ -102,6 +114,23 @@ func (m *model) handleQuestionResponse(msg chat.QuestionResponseMsg) tea.Cmd {
 		response = &tool.QuestionResponse{RequestID: msg.Request.ID, Cancelled: true}
 	}
 	if response == nil || response.RequestID != msg.Request.ID {
+		return nil
+	}
+	// A host-owned review has no waiting tool call, so its answers are resolved
+	// here instead of being forwarded.
+	if host := m.planReview; host != nil && host.request == msg.Request {
+		return m.handlePlanReviewResponse(host, response)
+	}
+	// Save writes the plan and leaves the review open: the waiting tool call
+	// keeps its channel, and the same prompt comes back for a real decision.
+	if msg.Request.Kind == tool.QuestionKindPlan && !response.Cancelled && len(response.Answers[0]) > 0 &&
+		plantool.VerdictFor(response.Answers[0][0]) == plantool.VerdictSave {
+		if path, err := m.saveApprovedPlan(msg.Request); err != nil {
+			m.conv.AddNotice("Plan not saved: " + err.Error())
+		} else {
+			m.conv.AddNotice("Plan saved to " + path + "; the review is still open.")
+		}
+		m.conv.Modal.Question.ShowFrom(msg.Request, m.env.Width, req.Source.Label())
 		return nil
 	}
 	verdict := m.handlePlanResponse(msg.Request, response)

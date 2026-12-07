@@ -3,7 +3,7 @@ package setting
 // RunOptions configures the interactive host.
 type RunOptions struct {
 	Prompt    string // initial prompt for interactive TUI
-	Plan      bool   // start in plan mode (read-only research, plan review)
+	Plan      bool   // Start in plan (read-only research, plan review)
 	PluginDir string
 	Persona   string // persona name to activate on startup
 	Continue  bool   // resume most recent session

@@ -46,6 +46,7 @@ func (m *model) slashCommandEnv() input.SlashCommandEnv {
 		ResetTokens:       m.env.ResetTokens,
 		GetGoal:           func() string { return strings.TrimSpace(m.env.AutoPilot.Mission) },
 		PlanCommand:       m.planCommand,
+		PlanReview:        m.planReviewCommand,
 		ContextUsage:      m.contextUsage,
 
 		// Model actions

@@ -553,6 +553,28 @@ func SaveContextPruning(on bool) error {
 	return updateSettingsFile(ScopeUser, func(d *Data) { d.ContextPruning = &on })
 }
 
+// SavePlanEnabled persists the plan-mode availability switch to
+// ~/.config/san/settings.json, as an explicit value so turning it off sticks.
+func SavePlanEnabled(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.PlanEnabled = &on })
+}
+
+// SavePlanDefaultOnStartup persists whether a new session starts in plan mode.
+func SavePlanDefaultOnStartup(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.PlanDefaultOnStartup = &on })
+}
+
+// SavePlanAutosave persists whether approved plans are copied to a durable file.
+func SavePlanAutosave(on bool) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.PlanAutosave = &on })
+}
+
+// SavePlanAutosaveDir persists the autosave directory. An empty value restores
+// the project default.
+func SavePlanAutosaveDir(dir string) error {
+	return updateSettingsFile(ScopeUser, func(d *Data) { d.PlanAutosaveDir = dir })
+}
+
 // SaveAutoLearn persists the lesson-capture switch to
 // ~/.config/san/settings.json, as an explicit value so turning it off sticks.
 func SaveAutoLearn(on bool) error {
