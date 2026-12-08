@@ -92,12 +92,13 @@ func buildPrintParams(cwd, personaName string, provider llm.Provider, model stri
 	}
 	tiny := settings.TinyModel
 	return runtime.BuildParams{
-		AutoMemory:    runtime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
-		ModelID:       settings.Model,
-		MaxTokens:     setting.DefaultMaxTokens,
-		CWD:           cwd,
-		Persona:       parts,
-		DisabledTools: setting.WithDefaultDisabledTools(settings.DisabledTools),
+		AutoMemory:       runtime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
+		CompactionPolicy: setting.New(settings).Compaction,
+		ModelID:          settings.Model,
+		MaxTokens:        setting.DefaultMaxTokens,
+		CWD:              cwd,
+		Persona:          parts,
+		DisabledTools:    setting.WithDefaultDisabledTools(settings.DisabledTools),
 		TinyModel: func() llm.TinyTarget {
 			return llm.ResolveTinyTarget(context.Background(), store, tiny, provider, model)
 		},

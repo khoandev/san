@@ -79,6 +79,9 @@ type BuildParams struct {
 	PluginRoot    func() string // optional session-owned invocation scope
 
 	AutoMemory AutoMemoryConfig
+	// CompactionPolicy is read before inference; nil uses the default policy.
+	CompactionPolicy func() core.CompactionPolicy
+
 	// TinyModel resolves the model for simple auxiliary calls (memory recall).
 	// Nil or an empty target keeps the main provider/model.
 	TinyModel func() llm.TinyTarget
@@ -318,7 +321,7 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 		scope := p.Recording.Completion(session.PurposeCompaction)
 		result := scope.Compaction("")
 		text := core.BuildCompactionText(msgs)
-		resp, err := compactClient.Complete(ctx, system.CompactPrompt(), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
+		resp, err := compactClient.Complete(ctx, system.ResolveCompactPrompt(p.CompactionPolicy), []core.Message{core.UserMessage(text, nil)}, nil, core.CompactMaxTokens, scope.Admission())
 		if err != nil {
 			return result, err
 		}
@@ -383,7 +386,7 @@ func buildAgent(p BuildParams, opts ...buildOption) (core.Agent, *PermissionGate
 			Shape:   shape,
 		},
 		Compaction: core.CompactionConfig{
-			Budget:    client.ContextBudget,
+			Budget:    client.CompactionThresholdFunc(p.CompactionPolicy),
 			Summarize: compactFunc,
 		},
 		System: sys,

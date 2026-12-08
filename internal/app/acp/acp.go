@@ -270,9 +270,10 @@ func (h *acpHost) open(ctx context.Context, req protocol.NewSessionRequest, resu
 		PermissionRules:  policy.Decide,
 		CanApproveByHook: policy.CanApproveByHook,
 		HookEngine:       s.hooks, Recording: opened,
-		ResultFilter: agentruntime.ResultLimiter{Store: store, SessionID: opened.ID()}.Filter,
-		AutoMemory:   agentruntime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
-		FileCache:    filecache.New(),
+		ResultFilter:     agentruntime.ResultLimiter{Store: store, SessionID: opened.ID()}.Filter,
+		AutoMemory:       agentruntime.AutoMemoryConfig{Store: memory, Recall: settings.MemoryRecall(), IndexLimits: settings.MemoryPreview()},
+		CompactionPolicy: setting.New(settings).Compaction,
+		FileCache:        filecache.New(),
 	}
 	s.runtimeBuildParams.TinyModel = func() llm.TinyTarget {
 		return llm.ResolveTinyTarget(context.Background(), tinyStore, tiny, h.provider, modelID)

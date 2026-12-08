@@ -21,6 +21,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/genai-io/san/internal/core"
 	"github.com/genai-io/san/internal/infra/confdir"
 )
 
@@ -103,6 +104,9 @@ type Data struct {
 	// legitimately slow prompt gate (e.g. a network-backed secret scanner). A
 	// valid time.Duration string (e.g. "5s", "20s"); empty = the 5s default.
 	HookUITimeout string `json:"hookUITimeout,omitempty"`
+	// Compaction replaces the entire lower-priority policy when present.
+	Compaction *core.CompactionPolicy `json:"compaction,omitempty"`
+
 	// ContextBar toggles the visual context-usage bar ([██████░░░░] 71%) in
 	// the status line. Pointer so an explicit "off" persists distinctly from
 	// "unset"; nil (unset) means off — the bar is opt-in. The numeric
@@ -936,6 +940,7 @@ func (s *Data) Clone() *Data {
 	dst.AutoMemory = clonePtr(s.AutoMemory)
 	dst.AutoLearn = clonePtr(s.AutoLearn)
 	dst.MemoryUpdate = clonePtr(s.MemoryUpdate)
+	dst.Compaction = cloneCompactionPolicy(s.Compaction)
 	dst.ContextBar = clonePtr(s.ContextBar)
 	dst.GitBar = clonePtr(s.GitBar)
 	dst.OptimizationBar = clonePtr(s.OptimizationBar)

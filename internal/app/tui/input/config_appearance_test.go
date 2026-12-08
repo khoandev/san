@@ -175,24 +175,22 @@ func TestAppearancePanelContextBarSavesAndEmits(t *testing.T) {
 }
 
 // TestSettingsSelectorTabSwitchesPanels confirms tab / shift+tab cycle
-// /settings's panels (and wrap). The shell's tab switching was dormant while
-// /settings hosted a single panel; it now hosts Appearance, Optimization,
-// Permissions, General and Models.
+// /settings's panels (and wrap).
 func TestSettingsSelectorTabSwitchesPanels(t *testing.T) {
 	c := NewSettingsSelector(nil)
 	c.Enter(120, 40)
 	if got := c.ActivePanel().Title(); got != "appearance" {
 		t.Fatalf("default panel = %q, want appearance", got)
 	}
-	for _, want := range []string{"optimization", "permissions", "general", "models", "appearance"} {
+	for _, want := range []string{"optimization", "permissions", "general", "models", "Compaction", "appearance"} {
 		c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab})
 		if got := c.ActivePanel().Title(); got != want {
 			t.Fatalf("after tab = %q, want %s", got, want)
 		}
 	}
 	c.HandleKeypress(tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}) // wrap back
-	if got := c.ActivePanel().Title(); got != "models" {
-		t.Fatalf("after shift+tab wrap = %q, want models", got)
+	if got := c.ActivePanel().Title(); got != "Compaction" {
+		t.Fatalf("after shift+tab wrap = %q, want Compaction", got)
 	}
 }
 
